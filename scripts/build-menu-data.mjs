@@ -22,6 +22,7 @@ function parseArgs(argv) {
 const args = parseArgs(process.argv.slice(2));
 const ROOT = args.root;
 const MANIFEST = path.join(ROOT, 'design-menu.manifest.json');
+const COMPONENTS = path.join(ROOT, 'design-menu.components.json');
 const OUTPUT = args.out || path.join(ROOT, 'design-menu.data.js');
 
 const validSections = new Set(['web', 'app', 'layout', 'palette', 'type', 'reference']);
@@ -65,6 +66,32 @@ if (!Array.isArray(manifest.sections) || !manifest.sections.length) fail('sectio
 if (!Array.isArray(manifest.entries) || !manifest.entries.length) fail('entries missing');
 if (!manifest.selection_rules) fail('selection_rules missing');
 
+let components = null;
+if (!exists(COMPONENTS)) {
+  fail('design-menu.components.json is missing');
+} else {
+  components = JSON.parse(fs.readFileSync(COMPONENTS, 'utf8'));
+  if (!components || components.schema !== 'design-menu-components/1') fail('component system schema must be "design-menu-components/1"');
+  if (!Array.isArray(components.families) || !components.families.length) fail('component families missing');
+  const familyIds = new Set();
+  for (const family of components.families || []) {
+    if (!family.id || familyIds.has(family.id)) fail(`component family id missing or duplicate: ${family.id || '(empty)'}`);
+    familyIds.add(family.id);
+    for (const key of ['atlas_id', 'name', 'name_zh', 'group', 'summary', 'default_variant']) {
+      if (!family[key] || typeof family[key] !== 'string') fail(`component family ${family.id}: missing ${key}`);
+    }
+    if (!Array.isArray(family.variants) || family.variants.length < 2) fail(`component family ${family.id}: needs at least 2 variants`);
+    const variantIds = new Set();
+    for (const variant of family.variants || []) {
+      if (!variant.id || variantIds.has(variant.id)) fail(`component family ${family.id}: variant id missing or duplicate`);
+      variantIds.add(variant.id);
+      if (!variant.label || !variant.hint) fail(`component family ${family.id}/${variant.id}: missing label or hint`);
+    }
+    if (!variantIds.has(family.default_variant)) fail(`component family ${family.id}: default_variant ${family.default_variant} not found`);
+  }
+}
+const familyIdSet = new Set((components?.families || []).map((f) => f.id));
+
 const sectionIds = new Set((manifest.sections || []).map((s) => s.id));
 for (const s of manifest.sections || []) {
   if (!validSections.has(s.id)) fail(`unknown section: ${s.id}`);
@@ -94,10 +121,35 @@ for (const s of manifest.sections || []) {
   if (sectionCount[s.id] !== s.count && s.count !== undefined) fail(`section ${s.id}: count ${s.count} but ${sectionCount[s.id]} entries`);
 }
 
+const recipeSet = components?.recipes || {};
+for (const id of Object.keys(recipeSet)) {
+  if (!ids.has(id)) fail(`component recipe: unknown Design Menu id ${id}`);
+}
+for (const entry of manifest.entries || []) {
+  const recipe = recipeSet[entry.id];
+  if (!recipe) { fail(`${entry.id}: component recipe missing`); continue; }
+  if (!Array.isArray(recipe.components) || recipe.components.length < 4 || recipe.components.length > 6) {
+    fail(`${entry.id}: component recipe needs 4–6 component ids`);
+    continue;
+  }
+  if (new Set(recipe.components).size !== recipe.components.length) fail(`${entry.id}: duplicate components in recipe`);
+  if (!recipe.components.includes('button')) fail(`${entry.id}: component recipe must include button`);
+  for (const slug of recipe.components) {
+    if (!familyIdSet.has(slug)) fail(`${entry.id}: unknown component "${slug}"`);
+  }
+  if (!recipe.note || typeof recipe.note !== 'string') fail(`${entry.id}: component_note missing`);
+}
+
 const data = JSON.parse(JSON.stringify(manifest));
 data.sections = data.sections.map((s) => ({ ...s, count: sectionCount[s.id] || 0 }));
 data.images_checked_at = manifest.generated_at || "unknown";
+data.component_system = components;
 for (const entry of data.entries) {
+  const recipe = recipeSet[entry.id];
+  if (recipe) {
+    entry.components = recipe.components;
+    entry.component_note = recipe.note;
+  }
   const map = imageMap[entry.section] || {};
   const images = {};
   for (const [kind, templates] of Object.entries(map)) {

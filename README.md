@@ -6,9 +6,9 @@ A lean, index-driven Agent Skill for building and reviewing frontend UI with a n
 
 **Core idea:** do not dump a huge design spec or prewritten component code into `SKILL.md`. Instead, give every style, motion, component and layout a stable name/ID. A prompt can say `ST-02 Ink + MO-08 Toast Slide + CP-01 UiToast`, and the agent looks up only those entries, opens only their source files, then verifies the rendered page with Playwright screenshots.
 
-**New in v1.1.0 — Design Menu:** a visual "点菜" page with 78 curated cards (20 websites, 20 apps, 12 layouts, 8 palettes, 8 type pairings, 10 references). Pick a few dishes, copy one prompt, and the agent resolves only those IDs. Open <https://bufapinglun.github.io/indexed-frontend-design/design-menu.html>.
+**New in v1.2.0 — Design Menu Studio:** open any of the 78 curated cards (20 websites, 20 apps, 12 layouts, 8 palettes, 8 type pairings, 10 references) into a large reviewable studio: a re-drawn live preview on the left, its 4–6 recommended components on the right. Click a component to spotlight and centre it in the preview, flip any of the 20 component families / 54 variant styles to see a live re-render, order ("点菜") individual component dishes, and copy one `DM1` prompt that resolves only the chosen cards and component variants. Open <https://bufapinglun.github.io/indexed-frontend-design/design-menu.html>.
 
-**中文简介：** 一个索引驱动的 Agent Skill——用命名图鉴、封闭设计 tokens 和真实 Playwright 渲染检查来构建/审阅前端 UI。v1.1.0 内置 78 张带图、可点菜的 Design Menu。完整中文说明见 [README.zh-CN.md](./README.zh-CN.md)。
+**中文简介：** 一个索引驱动的 Agent Skill——用命名图鉴、封闭设计 tokens 和真实 Playwright 渲染检查来构建/审阅前端 UI。v1.2.0 内置 78 张带图、可点菜的 Design Menu，并升级为 Studio：左边实时重绘预览，右边组件选配（20 个组件族 / 54 个款式），组件也能单独点菜。完整中文说明见 [README.zh-CN.md](./README.zh-CN.md)。
 
 ## References we studied
 
@@ -93,6 +93,7 @@ agents/openai.yaml             Codex UI metadata
 scripts/
   atlas-lookup.mjs             Token-saving lookup by ID / name / alias
   menu-lookup.mjs              Lookup only picked Design Menu IDs (WEB/APP/LAY/PAL/TYP/REF)
+  component-lookup.mjs         Lookup only picked component dish variants (family:variant)
   build-tokens.mjs             Validate DESIGN.tokens.json and generate design-tokens.css
   build-atlas-data.mjs         Validate atlas.manifest.json and generate atlas.data.js
   build-menu-data.mjs          Validate design-menu.manifest.json and emit design-menu.data.js
@@ -112,6 +113,8 @@ assets/
   selftest/                    Fixtures used by design-check.mjs --selftest
 design-menu.html               Design Menu page (live site root redirects here)
 design-menu.css / .js          Page styles and interactions
+design-studio.css / .js        Studio split view, live preview, component picker
+design-menu.components.json    20 component families, 54 variant styles, 78 recipes
 design-menu.data.js            Generated data used by the page
 design-menu.manifest.json      Design Menu source of truth (schema design-menu/1)
 ```
@@ -169,18 +172,24 @@ Open the live page: <https://bufapinglun.github.io/indexed-frontend-design/desig
 
 1. Browse six shelves: **官网风格** 20 · **App 界面** 20 · **页面版式** 12 · **配色色板** 8 · **字体气质** 8 · **参考书架** 10.
 2. Pick: one primary style (Web/App share the slot), ≤2 layouts, ≤1 palette, ≤1 typography pairing, ≤3 references, **≤8 total**. The page tells you when a slot is full and lets you undo replacements.
-3. Optional 80-character note → **生成 prompt** → copy the `DM1` prompt.
-4. Paste the prompt to your agent. When the skill is installed, the agent runs `menu-lookup.mjs` for the IDs and reads only those entries.
+3. **Open the Studio:** click a card's image or its detail button. The left pane re-draws a live page from the card's palette and type; the right pane lists its 4–6 recommended components. Click a component to scroll and spotlight its block, try its variant chips to re-render immediately, and use **点菜组件** to add that one component variant to the prompt (≤6). **参考原图** shows the captured references; **设计详情** keeps the full card prompt, facts and source notes.
+4. Optional 80-character note → **生成 prompt** → copy the `DM1` prompt.
+5. Paste the prompt to your agent. When the skill is installed, the agent runs `menu-lookup.mjs` for card IDs and `component-lookup.mjs` for component dishes, and reads only those entries.
 
 ```bash
 node "<skill-dir>/scripts/menu-lookup.mjs" "WEB-03,LAY-02,PAL-02,TYP-01" --root <project-root>
 node "<skill-dir>/scripts/menu-lookup.mjs" --list --section web
 node "<skill-dir>/scripts/menu-lookup.mjs" "WEB-03,LAY-02" --json
+node "<skill-dir>/scripts/component-lookup.mjs" "CP-12:outline,CP-14:boxed" --root <project-root>
+node "<skill-dir>/scripts/component-lookup.mjs" --list
+node "<skill-dir>/scripts/component-lookup.mjs" --family button
 ```
 
-The page is fully static: no analytics, remote fonts or API calls; it only opens source links when clicked. Selection and theme live only in your browser's `localStorage`. Screenshots are design research references — see the copyright note below, [`REFERENCES.md`](./REFERENCES.md) and `references/design-menu.md`.
+The page is fully static: no analytics, remote fonts or API calls; it only opens source links when clicked. Selection, component dishes and theme live only in your browser's `localStorage`. Screenshots are design research references — see the copyright note below, [`REFERENCES.md`](./REFERENCES.md) and `references/design-menu.md`.
 
 Content notes: 78 entries, schema `design-menu/1`; every card now has a cover. Confidence is 64 high / 14 medium / 0 low. `APP-03` (Overcast) and `APP-06` (Calm) were backfilled from official iPhone/iPad App Store screenshots and remain medium because these are store promo screenshots rather than live captures and motion is unverified. Every medium card carries its reason in `notes`; open the detail dialog or filter by keyword.
+
+The Studio adds **20 component families** (CP-01…CP-20), **54 variant styles** and a **4–6 component recipe per card** in `design-menu.components.json`. A recipe is a recommended starting set, not a claim that the original site has exactly that inventory. A component dish is written `family:variant` (for example `CP-12:outline` → DsButton · 描边). Its palette/type come from the card named on its `组件点菜` line; only the picked variant is implemented, not extra components.
 
 To rebuild the page data after editing the manifest:
 
@@ -219,6 +228,8 @@ Design Menu IDs:
 | `TYP` | Typography | 8 | 1 |
 | `REF` | Reference shelf | 10 | 3 |
 
+Component dishes from the Studio use `family:variant` or `CP-xx:variant` (for example `CP-12:outline`). They are optional (≤6 per prompt), do not consume the 8-card cap, and are resolved with `component-lookup.mjs`. Their palette and type come from the card named on that dish's `组件点菜` line; they never add unselected components.
+
 See `references/design-menu.md` for the full `DM1` protocol, precedence and confidence notes.
 
 Example prompts:
@@ -238,6 +249,7 @@ Review this page with the visual QA checklist and fix contrast, spacing and mobi
 | Validate atlas + emit data | `node "<skill-dir>/scripts/build-atlas-data.mjs" --root <project>` |
 | Lookup by ID/name | `node "<skill-dir>/scripts/atlas-lookup.mjs" "MO-08" --root <project>` |
 | Design Menu lookup | `node "<skill-dir>/scripts/menu-lookup.mjs" "WEB-03,LAY-02,PAL-02" --root <project>` |
+| Component dish lookup | `node "<skill-dir>/scripts/component-lookup.mjs" "CP-12:outline,CP-14:boxed" --root <project>` |
 | Rebuild Design Menu data | `node "<skill-dir>/scripts/build-menu-data.mjs" --root <project>` |
 | Static audit only | `node "<skill-dir>/scripts/design-check.mjs" --root <project> --static-only` |
 | Full audit + screenshots | `node "<skill-dir>/scripts/design-check.mjs" --root <project>` |
@@ -290,7 +302,7 @@ To extend a scale intentionally, edit `DESIGN.tokens.json`, update the approved 
 ## Privacy and security
 
 - No telemetry, analytics, remote fonts, CDN scripts or network calls in the audit/lookup/token scripts.
-- `design-menu.html` is static and local-first: no remote fonts, analytics or API calls; it only opens source links when clicked. Theme and selection are stored in `localStorage` (`dm.theme`, `design-menu-v1`).
+- `design-menu.html` is static and local-first: no remote fonts, analytics or API calls; it only opens source links when clicked. Theme, selection and component dishes are stored in `localStorage` (`dm.theme`, `design-menu-v1`, `design-menu-components-v1`).
 - `design-check.mjs` launches a local browser and writes screenshots/reports only under `<project>/.design/`.
 - `run-with-codex.sh` is the only optional network step and uses the local Codex CLI/auth you already configured; it copies auth into a temporary `CODEX_HOME` that is deleted on exit.
 - `install-skill.sh` creates symlinks in your home directory; use `--help` first and inspect the script.
@@ -305,8 +317,8 @@ The public package is checked with:
 - `design-check.mjs --selftest` → 13/13 violation classes detected
 - full `design-check.mjs` on the starter page → PASS, 0 errors / 0 warnings, 8 renders (2 themes × 4 viewports)
 - full `design-check.mjs` on `design-menu.html` → PASS, 0 errors / 0 warnings, 8 renders (2 themes × 4 viewports; 320/375/768/1440)
-- DM1 prompt length: worst-case 8-ID selection = 1018 chars before a note; + an 80-char note = 1097 chars, under the 1100 hard cap
-- interaction test: selecting, replacing, undo, section limits, prompt copy, search, theme, localStorage persistence
+- DM1 prompt length: worst-case 8 cards + 6 component dishes + 80-char note = 1531 chars, under the 1600 hard cap (8 cards alone: 1018 / 1097 chars)
+- interaction test: selecting, replacing, undo, section limits, prompt copy, search, theme, localStorage persistence; Studio open/motion, component spotlight + centring, all 54 variant re-renders, component dish add/remove, details switch and `component-lookup`
 - manual privacy scan for local paths, private project names, emails, tokens and credentials
 
 ## License and attribution

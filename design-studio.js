@@ -1,0 +1,508 @@
+/* design-studio.js — live Design Menu preview for one selected design card.
+   Pure renderer: no storage, no selection state, no network.
+   Menu state / dialog wiring live in design-menu.js. */
+(function () {
+  'use strict';
+
+  const DATA = window.DESIGN_MENU;
+  if (!DATA || !DATA.component_system) return;
+
+  const FAMILIES = new Map((DATA.component_system.families || []).map((f) => [f.id, f]));
+  const SECTION_LABEL = new Map((DATA.sections || []).map((s) => [s.id, s.label]));
+
+  const HERO_LINES = {
+    web: ['把复杂，做得更轻。', '让好想法，被一眼看见。', '留白里，总有一个重点。', '为下一步，留出空间。'],
+    app: ['今天，也从容一点。', '把注意力，留给重要的事。', '小事做轻，大事做稳。', '按自己的节奏来。'],
+    layout: ['一种排布，一种节奏。', '让内容，找到自己的位置。', '先想清楚，再开始排。', '好页面，从骨架开始。'],
+    palette: ['颜色先说话。', '一套色，一种语气。', '让颜色有秩序。', '先选对颜色。'],
+    type: ['字的语气，就是界面的语气。', '把层级写在字里。', '读得舒服，才看得下去。', '字的节奏。'],
+    reference: ['把标准，做成日常。', '有依据的好看。', '把经验，变成方法。', '让判断有据可依。'],
+  };
+
+  function esc(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function numOf(id) {
+    const m = /-(\d+)$/.exec(id || '');
+    return m ? Number(m[1]) : 0;
+  }
+
+  // ── Colour helpers (dynamic palette only; presentation lives in CSS) ──
+  function parseHex(value) {
+    let h = String(value || '').trim().replace(/^#/, '');
+    if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+    if (!/^[0-9a-f]{6}$/i.test(h)) return null;
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+  function toHex(rgb) {
+    return '#' + rgb.map((n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0')).join('');
+  }
+  function luminance(rgb) {
+    const channel = (v) => {
+      const x = v / 255;
+      return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2]);
+  }
+  function contrast(a, b) {
+    if (!a || !b) return 1;
+    const la = luminance(a), lb = luminance(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  }
+  function mix(a, b, t) {
+    return [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * t);
+  }
+  function readable(color, bg, ink, target = 4.5) {
+    if (!color || !bg) return ink;
+    if (contrast(color, bg) >= target) return color;
+    for (let t = 0.2; t <= 1.001; t += 0.1) {
+      const candidate = mix(color, ink, Math.min(1, t));
+      if (contrast(candidate, bg) >= target) return candidate;
+    }
+    return ink;
+  }
+  function pickText(candidates, bg, fallback) {
+    let best = fallback;
+    let bestRatio = contrast(fallback, bg);
+    for (const c of candidates) {
+      if (!c) continue;
+      const ratio = contrast(c, bg);
+      if (ratio > bestRatio) { best = c; bestRatio = ratio; }
+    }
+    return best;
+  }
+  function safeFamily(name) {
+    const first = String(name || '').split(/\s*\/\s*/)[0].split(/[（(]/)[0].trim();
+    if (!first) return '';
+    if (/^(serif|sans-serif|monospace|system-ui|ui-|inherit|initial|unset|revert)/i.test(first)) return first;
+    return `"${first.replace(/"/g, '')}"`;
+  }
+  function typeStacks(entry) {
+    const type = entry.type || {};
+    const displayName = entry.display || type.display || '';
+    const fallback = entry.fallback || type.fallback || '';
+    const parts = String(fallback).split(/\s+\/\s+/);
+    const displayFallback = parts.length > 1 ? parts[0] : (parts[0] || '');
+    const bodyFallback = parts.length > 1 ? parts[parts.length - 1] : (parts[0] || '');
+    const displayHead = safeFamily(displayName);
+    return {
+      display: [displayHead, displayFallback].filter(Boolean).join(', ') || 'var(--font-family-sans)',
+      body: bodyFallback || 'var(--font-family-sans)',
+    };
+  }
+  function normalizeTheme(entry) {
+    const palette = Array.isArray(entry.palette) ? entry.palette : [];
+    const roles = new Map();
+    for (const p of palette) {
+      const c = parseHex(p && p.hex);
+      if (c) roles.set(String(p.role || '').toLowerCase(), c);
+    }
+    if (!roles.size) return null;
+
+    let bg = roles.get('bg') || roles.get('surface') || roles.get('surface-2') || roles.get('surface-alt') || roles.values().next().value;
+    let surface = roles.get('surface') || roles.get('surface-2') || roles.get('surface-alt') || null;
+    if (!bg) bg = surface || [246, 243, 236];
+    if (!surface || toHex(surface) === toHex(bg)) {
+      const surfaceAlt = roles.get('surface-alt') || roles.get('surface-2') || roles.get('card');
+      surface = surfaceAlt && toHex(surfaceAlt) !== toHex(bg) ? surfaceAlt : mix(bg, [255, 255, 255], 0.6);
+      if (contrast(surface, bg) < 1.05) surface = mix(bg, [255, 255, 255], 0.3);
+      if (luminance(bg) > 0.55) surface = mix(bg, [255, 255, 255], 0.9);
+      else surface = mix(bg, [255, 255, 255], 0.11);
+    }
+    const inkCandidates = [roles.get('ink'), roles.get('text'), roles.get('contrast')].filter(Boolean);
+    const ink = pickText(inkCandidates, bg, contrast([0, 0, 0], bg) >= contrast([255, 255, 255], bg) ? [0, 0, 0] : [255, 255, 255]);
+    const mutedCandidates = [roles.get('text'), roles.get('muted'), roles.get('neutral'), roles.get('lavender')].filter(Boolean);
+    const muted = readable(pickText(mutedCandidates, bg, ink), bg, ink, 4.5);
+    const accent = roles.get('accent') || roles.get('highlight') || roles.get('accent-2') || roles.get('secondary') || ink;
+    const accent2 = roles.get('accent-2') || roles.get('secondary') || roles.get('highlight') || roles.get('accent-3') || accent;
+    const accentText = readable(accent, bg, ink, 4.5);
+    const onAccent = contrast(accent, [255, 255, 255]) >= contrast(accent, [0, 0, 0]) ? [255, 255, 255] : [0, 0, 0];
+    const onAccent2 = contrast(accent2, [255, 255, 255]) >= contrast(accent2, [0, 0, 0]) ? [255, 255, 255] : [0, 0, 0];
+    const lineRole = roles.get('border') || roles.get('line');
+    const line = lineRole || mix(ink, bg, 0.19);
+    const soft = mix(accent, surface, 0.86);
+    return {
+      bg: toHex(bg),
+      surface: toHex(surface),
+      ink: toHex(ink),
+      muted: toHex(muted),
+      accent: toHex(accent),
+      accentText: toHex(accentText),
+      accent2: toHex(accent2),
+      onAccent: toHex(onAccent),
+      onAccent2: toHex(onAccent2),
+      line: toHex(line),
+      soft: toHex(soft),
+      dark: luminance(bg) < 0.28,
+    };
+  }
+  function applyTheme(node, entry) {
+    const theme = normalizeTheme(entry);
+    if (theme) {
+      const vars = {
+        '--dmp-bg': theme.bg,
+        '--dmp-surface': theme.surface,
+        '--dmp-ink': theme.ink,
+        '--dmp-muted': theme.muted,
+        '--dmp-accent': theme.accent,
+        '--dmp-accent-text': theme.accentText,
+        '--dmp-accent2': theme.accent2,
+        '--dmp-on-accent': theme.onAccent,
+        '--dmp-on-accent2': theme.onAccent2,
+        '--dmp-line': theme.line,
+        '--dmp-soft': theme.soft,
+      };
+      for (const [key, value] of Object.entries(vars)) node.style.setProperty(key, value);
+      node.dataset.dmpTone = theme.dark ? 'dark' : 'light';
+    } else {
+      node.dataset.dmpTone = document.documentElement.dataset.theme === 'ink' ? 'dark' : 'light';
+    }
+    const stacks = typeStacks(entry);
+    if (stacks.display) node.style.setProperty('--dmp-font-display', stacks.display);
+    if (stacks.body) node.style.setProperty('--dmp-font-body', stacks.body);
+  }
+
+  // ── Small shared render helpers ───────────────────────────────────────
+  function block(entry, family, index, variant, body) {
+    return `<section class="dmp-block dmp-block--${family.id}" data-dmp-family="${esc(family.id)}" data-dmp-variant="${esc(variant)}">
+      <div class="dmp-block__meta">
+        <span class="dmp-block__num">${String(index + 1).padStart(2, '0')}</span>
+        <span class="dmp-block__heading">${esc(family.name_zh)}</span>
+        <span class="dmp-block__atlas">${esc(family.atlas_id)} · ${esc(family.name)}</span>
+      </div>
+      ${body}
+    </section>`;
+  }
+  function btn(text, kind, arrow) {
+    return `<span class="dmp-btn dmp-btn--${kind}">${esc(text)}${arrow ? ' <span class="dmp-arrow" aria-hidden="true">→</span>' : ''}</span>`;
+  }
+
+  // ── One renderer per component family ────────────────────────────────
+  const RENDER = {};
+
+  RENDER.button = (v) => `<div class="dmp-actions dmp-actions--${v}">
+    ${btn('开始体验', 'primary', true)}
+    ${btn('看看示例', 'secondary')}
+    ${btn('稍后再说', 'ghost')}
+    <span class="dmp-btn dmp-btn--icon" aria-hidden="true">↗</span>
+  </div>
+  <p class="dmp-caption">主操作只留一个；触控目标保持 ≥ 44px。</p>`;
+
+  RENDER.field = (v) => {
+    if (v === 'search') return `<div class="dmp-field dmp-field--search">
+      <span class="dmp-field__leading" aria-hidden="true">⌕</span>
+      <span class="dmp-field__placeholder">搜索灵感、模板或组件…</span>
+      <span class="dmp-field__key">⌘ K</span>
+    </div>
+    <div class="dmp-suggest"><span>今天的热门</span><span>极简仪表盘</span><span>编辑式排版</span><span>低饱和配色</span></div>`;
+    if (v === 'area') return `<div class="dmp-field dmp-field--area">
+      <span class="dmp-field__label">告诉我们，你想做什么</span>
+      <span class="dmp-field__area">例如：一个安静、可以慢慢看的个人作品集首页…</span>
+      <span class="dmp-field__hint">已输入 24 / 200 字</span>
+    </div>`;
+    return `<div class="dmp-field dmp-field--${v}">
+      <span class="dmp-field__label">留下邮箱，收到下一期</span>
+      <div class="dmp-field__control">
+        <span class="dmp-field__placeholder">you@morrow.studio</span>
+        <span class="dmp-field__submit">${v === 'underline' ? '订阅 →' : '订阅'}</span>
+      </div>
+      <span class="dmp-field__hint">每周一封，随时退订。</span>
+    </div>`;
+  };
+
+  RENDER.card = (v) => {
+    const cards = [
+      ['新', '把日常，收进一页', '清晰的层级，让信息自己找到位置。', '5 分钟阅读'],
+      ['录', '一个更安静的工作台', '少一点干扰，多一点可以专注的空间。', '设计笔记'],
+      ['集', '留白如何形成节奏', '从一行标题，到一整个页面的呼吸。', '第 07 篇'],
+    ];
+    const art = v === 'split'
+      ? cards.slice(0, 2).map(([tag, title, copy, meta]) => `<article class="dmp-card dmp-card--split">
+          <div class="dmp-card__text">
+            <span class="dmp-card__tag">${esc(tag)}</span>
+            <h3>${esc(title)}</h3><p>${esc(copy)}</p><span class="dmp-card__meta">${esc(meta)} →</span>
+          </div>
+          <div class="dmp-card__art dmp-card__art--${esc(tag)}"></div>
+        </article>`).join('')
+      : cards.map(([tag, title, copy, meta]) => `<article class="dmp-card">
+          <div class="dmp-card__art dmp-card__art--${esc(tag)}"></div>
+          <span class="dmp-card__tag">${esc(tag)}</span>
+          <h3>${esc(title)}</h3><p>${esc(copy)}</p><span class="dmp-card__meta">${esc(meta)} →</span>
+        </article>`).join('');
+    return `<div class="dmp-cards dmp-cards--${v}">${art}</div>`;
+  };
+
+  RENDER.badge = (v) => `<div class="dmp-badges dmp-badges--${v}">
+    <span class="dmp-badge">新发布</span><span class="dmp-badge">精选</span><span class="dmp-badge">Beta</span>
+    <span class="dmp-badge">已保存</span><span class="dmp-badge">3 项更新</span>
+  </div>`;
+
+  RENDER.table = (v) => `<div class="dmp-tablewrap">
+    <table class="dmp-table dmp-table--${v}">
+      <thead><tr><th>项目</th><th>负责人</th><th>状态</th><th>更新</th></tr></thead>
+      <tbody>
+        <tr><td>留白计划</td><td>林见</td><td><span class="dmp-tag">进行中</span></td><td>12 分钟前</td></tr>
+        <tr><td>组件词典</td><td>方予</td><td><span class="dmp-tag dmp-tag--done">已完成</span></td><td>今天 09:40</td></tr>
+        <tr><td>类型实验</td><td>沈知</td><td><span class="dmp-tag dmp-tag--wait">待确认</span></td><td>昨天</td></tr>
+        <tr><td>模块地图</td><td>周遇</td><td><span class="dmp-tag">进行中</span></td><td>12 月 22 日</td></tr>
+      </tbody>
+    </table>
+    <div class="dmp-tablefoot"><span>共 4 条记录</span><span>查看全部 →</span></div>
+  </div>`;
+
+  RENDER.alert = (v) => {
+    const config = {
+      info: ['i', '新版本已准备好', '页面组件与样式已同步，可以先看一眼再发布。'],
+      success: ['✓', '保存成功', '这次改动已经收进「留白计划」。'],
+      warning: ['!', '还有一项需要确认', '在发布前，请检查 2 个仍未完成的条目。'],
+    }[v] || ['i', '提示', '这是一条提示。'];
+    return `<div class="dmp-alert dmp-alert--${v}">
+      <span class="dmp-alert__icon" aria-hidden="true">${esc(config[0])}</span>
+      <div><span class="dmp-alert__title">${esc(config[1])}</span><span class="dmp-alert__text">${esc(config[2])}</span></div>
+      <span class="dmp-alert__close" aria-hidden="true">×</span>
+    </div>`;
+  };
+
+  RENDER.toast = (v) => {
+    const config = {
+      success: ['✓', '已保存到草稿', '刚刚'],
+      error: ['!', '上传失败，请重试', '网络连接中断'],
+      action: ['↺', '已移到回收站', '撤销'],
+    }[v] || ['✓', '已保存', '刚刚'];
+    return `<div class="dmp-toastrow"><div class="dmp-toast dmp-toast--${v}">
+      <span class="dmp-toast__icon" aria-hidden="true">${esc(config[0])}</span>
+      <div class="dmp-toast__copy"><span class="dmp-toast__title">${esc(config[1])}</span><span class="dmp-toast__meta">${esc(config[2])}</span></div>
+      ${v === 'action' ? '<span class="dmp-toast__action">撤销</span>' : '<span class="dmp-toast__close" aria-hidden="true">×</span>'}
+    </div></div>`;
+  };
+
+  RENDER.number = (v) => {
+    if (v === 'trio') return `<div class="dmp-metrics dmp-metrics--trio">
+      <div class="dmp-metric"><span class="dmp-metric__value">128</span><span class="dmp-metric__label">个灵感已收集</span></div>
+      <div class="dmp-metric"><span class="dmp-metric__value">36<small>%</small></span><span class="dmp-metric__label">本周完成率</span></div>
+      <div class="dmp-metric"><span class="dmp-metric__value">4.9</span><span class="dmp-metric__label">平均体验分</span></div>
+    </div>`;
+    if (v === 'trend') return `<div class="dmp-metric dmp-metric--trend">
+      <span class="dmp-metric__label">本周阅读</span>
+      <span class="dmp-metric__value">12,480</span>
+      <span class="dmp-metric__delta">↑ 18.4%</span>
+      <span class="dmp-metric__period">较上周 · 7 天</span>
+    </div>`;
+    return `<div class="dmp-metric dmp-metric--single">
+      <span class="dmp-metric__label">已经发生的好事情</span>
+      <span class="dmp-metric__value">128</span>
+      <span class="dmp-metric__period">从今年一月开始计数</span>
+    </div>`;
+  };
+
+  RENDER.carousel = (v) => {
+    const items = [
+      ['01', '田野笔记', '把风、光与路收进一页。'],
+      ['02', '低饱和的下午', '让颜色退后一步，内容就出来了。'],
+      ['03', '手写与留白', '纸的温度，可以是一种界面语言。'],
+    ];
+    return `<div class="dmp-carousel dmp-carousel--${v}">
+      <div class="dmp-carousel__track">
+        ${items.map(([n, t, d]) => `<article class="dmp-tile"><span class="dmp-tile__num">${n}</span><div class="dmp-tile__art"></div><h3>${esc(t)}</h3><p>${esc(d)}</p></article>`).join('')}
+      </div>
+      <div class="dmp-cdots" aria-hidden="true"><span class="is-on"></span><span></span><span></span></div>
+    </div>`;
+  };
+
+  RENDER.command = (v) => `<div class="dmp-command dmp-command--${v}">
+    <div class="dmp-command__bar"><span class="dmp-command__search" aria-hidden="true">⌕</span><span class="dmp-command__input">搜索命令、页面或组件…</span><span class="dmp-kbd">⌘ K</span></div>
+    <div class="dmp-command__list">
+      <div class="dmp-command__group">跳转</div>
+      <div class="dmp-command__row is-on"><span>打开工作台</span><span class="dmp-command__path">/工作台</span><span class="dmp-command__enter">↵</span></div>
+      <div class="dmp-command__row"><span>查看本周记录</span><span class="dmp-command__path">/记录</span></div>
+      <div class="dmp-command__row"><span>切换配色</span><span class="dmp-command__path">/外观</span></div>
+      <div class="dmp-command__group">动作</div>
+      <div class="dmp-command__row"><span>新建页面</span><span class="dmp-command__path">N</span></div>
+    </div>
+  </div>`;
+
+  RENDER.otp = (v) => `<div class="dmp-otp-wrap">
+    <span class="dmp-otp__label">输入验证码</span>
+    <div class="dmp-otp dmp-otp--${v}" aria-hidden="true">
+      <span class="dmp-otp__cell">4</span><span class="dmp-otp__cell">8</span><span class="dmp-otp__cell is-on">2</span>
+      <span class="dmp-otp__cell">·</span><span class="dmp-otp__cell">·</span><span class="dmp-otp__cell">·</span>
+    </div>
+    <span class="dmp-otp__hint">验证码已发送到 •••• 4821 · 02:41 后可重发</span>
+  </div>`;
+
+  function dayGrid(selected, inRange) {
+    const cells = [];
+    // December 2026 starts on Tuesday (UTC); sample dates only, no live clock.
+    const first = new Date(Date.UTC(2026, 11, 1)).getUTCDay();
+    for (let i = 0; i < first; i++) cells.push('<span class="dmp-day dmp-day--pad"></span>');
+    for (let d = 1; d <= 31; d++) {
+      const classes = ['dmp-day'];
+      if (selected === d) classes.push('is-selected');
+      if (inRange && d >= inRange[0] && d <= inRange[1]) classes.push('is-range');
+      if (d === 25) classes.push('is-today');
+      if (d === 7 || d === 14 || d === 21) classes.push('has-event');
+      cells.push(`<span class="${classes.join(' ')}">${d}</span>`);
+    }
+    while (cells.length % 7) cells.push('<span class="dmp-day dmp-day--pad"></span>');
+    return `<div class="dmp-days">${['日','一','二','三','四','五','六'].map((d) => `<span class="dmp-dayhead">${d}</span>`).join('')}${cells.join('')}</div>`;
+  }
+
+  RENDER.calendar = (v) => {
+    if (v === 'range') return `<div class="dmp-calbox dmp-calbox--range">
+      <div class="dmp-cal__fields"><span><small>入住</small>12 月 18 日</span><span><small>离店</small>12 月 23 日</span></div>
+      <div class="dmp-cal__head"><span class="dmp-cal__arrow">‹</span><strong>2026 年 12 月</strong><span class="dmp-cal__arrow">›</span></div>
+      ${dayGrid(null, [18, 23])}
+    </div>`;
+    return `<div class="dmp-calbox dmp-calbox--picker">
+      <div class="dmp-cal__head"><span class="dmp-cal__arrow">‹</span><strong>2026 年 12 月</strong><span class="dmp-cal__arrow">›</span></div>
+      ${dayGrid(18)}
+      <div class="dmp-cal__foot"><span>12 月 18 日 · 周五</span><span class="dmp-cal__confirm">选择</span></div>
+    </div>`;
+  };
+
+  RENDER.dropzone = (v) => `<div class="dmp-drop dmp-drop--${v}">
+    <span class="dmp-drop__icon" aria-hidden="true">↑</span>
+    <div><span class="dmp-drop__title">把文件拖到这里</span><span class="dmp-drop__hint">或点击选择 · PDF / PNG / MD</span></div>
+    <span class="dmp-drop__browse">选择文件</span>
+  </div>
+  <ul class="dmp-filelist">
+    <li><span class="dmp-filelist__dot"></span><span>品牌指南.pdf</span><span>2.4 MB</span></li>
+    <li><span class="dmp-filelist__dot"></span><span>页面草稿.png</span><span>860 KB</span></li>
+  </ul>`;
+
+  RENDER.map = (v) => `<div class="dmp-map dmp-map--${v}">
+    <svg class="dmp-map__canvas" viewBox="0 0 640 250" role="presentation" aria-hidden="true">
+      <path class="dmp-map__water" d="M0 195 C95 165 130 226 225 206 S395 153 478 180 592 240 640 205 V250 H0Z"/>
+      <path class="dmp-map__road" d="M36 70 C175 16 229 120 322 92 S494 20 610 82"/>
+      <path class="dmp-map__road" d="M56 246 C132 176 190 170 296 153 S450 124 610 198"/>
+      <path class="dmp-map__road dmp-map__road--thin" d="M147 0 C192 54 250 70 302 105 S389 190 464 250"/>
+      <path class="dmp-map__road dmp-map__road--thin" d="M470 0 C448 52 451 99 488 135 S531 168 540 250"/>
+    </svg>
+    <span class="dmp-map__pin" aria-hidden="true"></span>
+    <div class="dmp-map__card"><span class="dmp-map__eyebrow">MORROW STUDIO</span><strong>旧金山 · Mission District</strong><span>15 分钟可以到达 · 周一至周五 10:00–18:00</span></div>
+  </div>`;
+
+  RENDER.sortable = (v) => {
+    const items = ['整理今天的灵感', '读一篇排版笔记', '给首页换一个开头', '把草稿发给朋友'];
+    return `<div class="dmp-sortable dmp-sortable--${v}">
+      ${items.map((t, i) => `<div class="dmp-sortrow"><span class="dmp-sortrow__handle" aria-hidden="true">${v === 'numbered' ? String(i + 1).padStart(2, '0') : '⠿'}</span><span class="dmp-sortrow__check">✓</span><span class="dmp-sortrow__text">${esc(t)}</span><span class="dmp-sortrow__more">⋯</span></div>`).join('')}
+    </div>`;
+  };
+
+  RENDER.popover = (v) => `<div class="dmp-pop dmp-pop--${v}">
+    <span class="dmp-pop__anchor">${v === 'tip' ? '<span class="dmp-pop__info">?</span> 页面设置' : '更多操作 <span aria-hidden="true">⌄</span>'}</span>
+    <div class="dmp-pop__panel">
+      ${v === 'tip'
+        ? '<span class="dmp-pop__title">小提示</span><span>按 ⌘K 可以随时打开命令面板。</span>'
+        : '<span class="dmp-pop__item">复制链接</span><span class="dmp-pop__item">加入收藏</span><span class="dmp-pop__rule"></span><span class="dmp-pop__item">移到文件夹</span><span class="dmp-pop__item dmp-pop__item--danger">删除草稿</span>'}
+    </div>
+  </div>`;
+
+  RENDER.timeline = (v) => {
+    const items = [['09:30', '录入', '把今天的三个小目标写下来。'], ['11:10', '笔记', '把灵感放进一张卡片，慢慢展开。'], ['14:20', '完成', '周报草稿已经归档。']];
+    return `<div class="dmp-timeline dmp-timeline--${v}">
+      ${items.map(([time, label, text]) => `<article class="dmp-timeline__item"><time>${time}</time><span class="dmp-timeline__dot" aria-hidden="true"></span><div><span class="dmp-timeline__label">${label}</span><p>${esc(text)}</p></div></article>`).join('')}
+    </div>`;
+  };
+
+  RENDER.summary = (v) => v === 'single'
+    ? `<div class="dmp-summary dmp-summary--single"><span class="dmp-summary__glyph">→</span><span class="dmp-summary__main"><small>下一项</small><strong>10:00 产品评审会</strong></span><span class="dmp-summary__meta">还有 25 分钟</span></div>`
+    : `<div class="dmp-summary dmp-summary--trio">
+        <div class="dmp-summary__card"><span class="dmp-summary__glyph">✓</span><small>待办</small><strong>4</strong><span>今天</span></div>
+        <div class="dmp-summary__card"><span class="dmp-summary__glyph">→</span><small>下一项</small><strong>14:00</strong><span>产品评审</span></div>
+        <div class="dmp-summary__card"><span class="dmp-summary__glyph">○</span><small>活动</small><strong>3</strong><span>已安排</span></div>
+      </div>`;
+
+  RENDER.month = (v) => {
+    if (v === 'week') return `<div class="dmp-week">
+      <div class="dmp-week__head"><span>12 月 22 — 28 日</span><span>本周</span></div>
+      <div class="dmp-week__grid">
+        ${['一 22','二 23','三 24','四 25','五 26','六 27','日 28'].map((d, i) => `<div class="dmp-week__day${i === 3 ? ' is-today' : ''}"><span>${d}</span>${i === 1 || i === 3 ? `<b>${i === 1 ? '排版工作坊' : '每周复盘'}</b>` : ''}${i === 4 ? '<b class="dmp-week__soft">读一篇好文章</b>' : ''}</div>`).join('')}
+      </div>
+    </div>`;
+    return `<div class="dmp-month">
+      <div class="dmp-cal__head"><span class="dmp-cal__arrow">‹</span><strong>2026 年 12 月</strong><span class="dmp-cal__arrow">›</span></div>
+      ${dayGrid(25)}
+      <div class="dmp-month__foot"><span>3 项安排</span><span>本月</span></div>
+    </div>`;
+  };
+
+  RENDER.pending = (v) => `<div class="dmp-pending dmp-pending--${v}">
+    <span class="dmp-pending__source">来自 12 月 25 日的记录</span>
+    <div class="dmp-pending__body">
+      <span class="dmp-pending__dot"></span>
+      <div><span class="dmp-pending__label">待确认</span><p>明天 10:00，和朋友在街角咖啡店吃午饭。</p></div>
+    </div>
+    <div class="dmp-pending__actions"><span class="dmp-btn dmp-btn--primary">确认</span><span class="dmp-btn dmp-btn--ghost">忽略</span></div>
+  </div>`;
+
+  // ── Page assembly ─────────────────────────────────────────────────────
+  function hero(entry) {
+    const section = entry.section || 'web';
+    const arr = HERO_LINES[section] || HERO_LINES.web;
+    const line = arr[(numOf(entry.id) + arr.length) % arr.length] || arr[0];
+    const sym = entry.section === 'app' ? 'APP SAMPLE' : 'SAMPLING';
+    return `<header class="dmp-top">
+        <span class="dmp-brand"><span class="dmp-brand__mark" aria-hidden="true"></span>Morrow</span>
+        <span class="dmp-top__nav">工作台<span>记录</span><span>方法</span></span>
+        <span class="dmp-top__avatar" aria-hidden="true">M</span>
+      </header>
+      <section class="dmp-hero">
+        <p class="dmp-eyebrow">${sym} · ${esc(entry.id)} / ${esc(entry.name)}</p>
+        <h1 class="dmp-title">${esc(line)}</h1>
+        <p class="dmp-lead">${esc(entry.summary)}</p>
+        <p class="dmp-hero__meta">${esc(SECTION_LABEL.get(entry.section) || '')} · ${esc(entry.name_zh)} · 实时示意，不是原站复刻</p>
+      </section>`;
+  }
+
+  function footer(entry) {
+    let host = '';
+    if (entry.source_url) {
+      try { host = new URL(entry.source_url).hostname.replace(/^www\./, ''); } catch {}
+    }
+    return `<footer class="dmp-footer">
+      <span>${esc(entry.id)} · ${esc(entry.name_zh)}</span>
+      <span>${host ? '参考 ' + esc(host) + ' · ' : ''}Design Menu 实时示意</span>
+    </footer>`;
+  }
+
+  function renderPreview(entry, getVariant) {
+    const root = document.createElement('div');
+    root.className = `dmp dmp--${entry.section || 'web'}`;
+    root.dataset.dmpEntry = entry.id;
+    applyTheme(root, entry);
+
+    const parts = [];
+    const recipe = (entry.components || []).map((id) => FAMILIES.get(id)).filter(Boolean);
+    recipe.forEach((family, index) => {
+      const chosen = typeof getVariant === 'function' ? getVariant(family.id) : null;
+      const vs = family.variants || [];
+      const variant = vs.some((v) => v.id === chosen) ? chosen : family.default_variant;
+      const render = RENDER[family.id];
+      if (!render) return;
+      parts.push(block(entry, family, index, variant, render(variant)));
+    });
+    if (!parts.length) {
+      parts.push('<p class="dmp-empty">这张卡还没有组件归类。</p>');
+    }
+    root.innerHTML = `${hero(entry)}
+      <div class="dmp-stream">${parts.join('')}</div>
+      ${footer(entry)}`;
+    root.setAttribute('role', 'img');
+    root.setAttribute('aria-label', `用 ${entry.name_zh} 风格重绘的实时示意页面，包含 ${recipe.length} 个组件。`);
+    return root;
+  }
+
+  window.DesignStudio = {
+    families: FAMILIES,
+    family: (id) => FAMILIES.get(id) || null,
+    theme: normalizeTheme,
+    renderPreview,
+  };
+})();

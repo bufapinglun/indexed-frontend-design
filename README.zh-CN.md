@@ -6,7 +6,7 @@
 
 **核心思路：** 不把整本设计规范或预写组件代码塞进 `SKILL.md`。每个风格、动效、组件和版式都有稳定的名称/ID；提示词只要写 `ST-02 Ink + MO-08 Toast Slide + CP-01 UiToast`，agent 就只查命中的条目、只打开对应的源文件，再用真实截图验收。
 
-**v1.1.0 新增 Design Menu / 设计菜单：** 78 张带图卡片（20 个官网风格、20 个 App 界面、12 个页面版式、8 个配色、8 个字体气质、10 个参考书架条目）。看中哪张就加哪张，最多 8 张，复制生成的 `DM1` prompt 给 agent，它只解析这些 ID。
+**v1.2.0 全新 Design Menu Studio：** 78 张带图卡片（20 个官网风格、20 个 App 界面、12 个页面版式、8 个配色、8 个字体气质、10 个参考书架条目）现在每张都能放大进入 Studio：左边按卡片的配色与字体实时重绘预览，右边是该卡的 4–6 个推荐组件。点开组件会滚动到左边并高亮居中，切换 20 个组件族 / 54 个款式会即时重绘；组件也可以单独「点菜」写进 prompt。看中哪张就加哪张（最多 8 张），复制 `DM1` 给 agent，它只解析这些 ID 与点菜的组件款式。
 
 在线查看：<https://bufapinglun.github.io/indexed-frontend-design/design-menu.html>
 
@@ -129,18 +129,24 @@ starter 是一个偏 **Apple HIG × Material Design 3** 的 profile（paper / in
 
 1. 浏览六个板块：**官网风格** 20 · **App 界面** 20 · **页面版式** 12 · **配色色板** 8 · **字体气质** 8 · **参考书架** 10。
 2. 选择：1 个主风格（Web 与 App 共用一个名额）、≤2 个版式、≤1 个配色、≤1 个字体、≤3 个参考、总计 ≤8 张。名额满时会提示，可以替换或撤销。
-3. 可选 80 字备注 → **生成 prompt** → 复制 `DM1` prompt。
-4. 把 prompt 贴给 agent。安装 Skill 后，agent 会用 `menu-lookup.mjs` 只读取被选中的 ID：
+3. **打开 Studio：** 点击卡片图片或详情按钮。左边按主色 / 字体实时重绘一张示意页，右边列出这一卡的 4–6 个推荐组件。点击组件会滚动到左边并高亮居中；切换款式立即重绘。「点菜组件」把单个款式加入 prompt（最多 6 个）。「参考原图」显示采集截图，「设计详情」保留这张卡原来的提示词、事实与来源。
+4. 可选 80 字备注 → **生成 prompt** → 复制 `DM1` prompt。
+5. 把 prompt 贴给 agent。安装 Skill 后，agent 会用 `menu-lookup.mjs` 读取卡片 ID、用 `component-lookup.mjs` 读取点菜组件款式：
 
    ```bash
    node "<skill-dir>/scripts/menu-lookup.mjs" "WEB-03,LAY-02,PAL-02,TYP-01" --root <项目根>
    node "<skill-dir>/scripts/menu-lookup.mjs" --list --section web
    node "<skill-dir>/scripts/menu-lookup.mjs" "WEB-03,LAY-02" --json
+   node "<skill-dir>/scripts/component-lookup.mjs" "CP-12:outline,CP-14:boxed" --root <项目根>
+   node "<skill-dir>/scripts/component-lookup.mjs" --list
+   node "<skill-dir>/scripts/component-lookup.mjs" --family button
    ```
 
-页面完全静态：无 analytics、无远程字体、无 API 请求；只在点击来源链接时打开外部页面。选择和主题存在浏览器 `localStorage`。
+页面完全静态：无 analytics、无远程字体、无 API 请求；只在点击来源链接时打开外部页面。选择、组件点菜和主题存在浏览器 `localStorage`。
 
 内容备注：78 条，schema `design-menu/1`；全部有封面。置信度 64 高 / 14 中 / 0 低。`APP-03`（Overcast）和 `APP-06`（Calm）来自官方 iPhone / iPad App Store 截图，仍是中等置信（商店宣传截图，动效未验证）；每条中等置信卡都在 `notes` 中写明原因。截图是设计研究参考，版权见 [REFERENCES.md](./REFERENCES.md) 与 [references/design-menu.md](./references/design-menu.md)。
+
+Studio 新增 **20 个组件族**（CP-01…CP-20）、**54 个款式**和每卡 **4–6 个组件的推荐 recipe**，在 `design-menu.components.json`。recipe 是推荐起点，不是说原站一定有这些组件。点菜组件写成 `family:variant`（例：`CP-12:outline` → DsButton · 描边），配色与字体取它 `组件点菜` 行所写的设计卡，只实现被点菜的那一个款式，不新增其他组件。
 
 ID 前缀：`WEB` 官网风格 · `APP` App 界面 · `LAY` 页面版式 · `PAL` 配色 · `TYP` 字体 · `REF` 参考书架。完整的 `DM1` 协议、优先级与置信度说明见 [`references/design-menu.md`](./references/design-menu.md)。
 
@@ -149,8 +155,8 @@ ID 前缀：`WEB` 官网风格 · `APP` App 界面 · `LAY` 页面版式 · `PAL
 - `build-tokens.mjs --check`、`build-atlas-data.mjs --check`、`build-menu-data.mjs --check`：通过
 - `design-check.mjs --selftest`：13/13 违规类别都能检出
 - `design-check.mjs` on `design-menu.html`：PASS，0 errors / 0 warnings，8 renders（2 themes × 4 viewports：320/375/768/1440）
-- 交互测试：选择、替换、撤销、版块上限、复制 prompt、搜索、主题、localStorage 持久化
-- DM1 prompt 最长 8 张卡 1018 字；加 80 字备注 1097 字，低于 1100 上限
+- 交互测试：选择、替换、撤销、版块上限、复制 prompt、搜索、主题、localStorage 持久化；Studio 放大 / 重绘、组件高亮居中、54 个款式重绘、组件点菜 / 移除、详情切换与 `component-lookup`
+- DM1 prompt 最长 8 张卡 1018 字；加 80 字备注 1097 字。8 张卡 + 6 个组件点菜 + 80 字备注 = 1531 字，低于 1600 上限
 - 隐私扫描：无本地路径、私有项目名、邮箱、token 或凭据
 
 ## 目录概览
@@ -172,6 +178,8 @@ assets/
   menu/                        Design Menu 封面、手机截图、色板与样张
   selftest/                    design-check 自测用 fixtures
 design-menu.html / .css / .js  Design Menu 页面与交互
+design-studio.css / .js        Studio 左右分栏、实时预览与组件选配
+design-menu.components.json    20 个组件族、54 个款式、78 条 recommended recipe
 design-menu.data.js            生成的页面数据
 design-menu.manifest.json      Design Menu 数据真源（schema design-menu/1）
 ```

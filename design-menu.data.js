@@ -2,13 +2,15 @@
 window.DESIGN_MENU = {
   "schema": "design-menu/1",
   "name": "Design Menu / 设计菜单",
-  "version": "1.0.0",
-  "skill_version": "1.1.0",
+  "version": "1.2.0",
+  "skill_version": "1.2.0",
   "generated_at": "2026-12-25",
   "prompt_format": "DM1",
   "page": "design-menu.html",
   "lookup_script": "scripts/menu-lookup.mjs",
-  "lookup_protocol": "Only read the entries whose IDs appear in the selected prompt. Do not load the whole manifest. Project design rules and accessibility win.",
+  "component_lookup_script": "scripts/component-lookup.mjs",
+  "component_system_path": "design-menu.components.json",
+  "lookup_protocol": "Only read the entries whose IDs appear in the selected prompt, plus only the component family:variant pairs in component picks via component-lookup. Do not load the whole manifest. Project design rules and accessibility win.",
   "source_note": "Web/app cards are based on public pages captured 2026-12-25. Layout/palette/type/reference cards are synthesized from the survey. Screenshots are used for design research only.",
   "sections": [
     {
@@ -230,6 +232,14 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://www.apple.com/ on 2026-12-25; all trademarks and content belong to Apple. Used for design research only.",
       "confidence": "high",
       "notes": "2026-12-25 09:02 UTC，英语页面，桌面 1440×900；无 Cookie 弹窗。可见 hero 文案为节日礼品活动；h1 元数据是隐藏的 'Apple'（34px/600），不是首屏大标题；动效为静态推断。",
+      "components": [
+        "button",
+        "number",
+        "carousel",
+        "badge",
+        "toast"
+      ],
+      "component_note": "居中单品舞台：蓝胶囊按钮、价格数字、轮播与新品徽标",
       "images": {
         "cover": "assets/menu/covers/WEB-01.jpg",
         "mobile": "assets/menu/mobile/WEB-01.jpg",
@@ -317,6 +327,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://stripe.com/cn on 2026-12-25; all trademarks and content belong to Stripe. Used for design research only.",
       "confidence": "high",
       "notes": "2026-12-25 09:03 UTC，简体中文（stripe.com/cn，含港币定价），桌面 1440×900；无 Cookie 弹窗。h1 元数据的 color 为 rgb(129,184,26)，与截图不符，色值按截图校色；动效为静态推断。",
+      "components": [
+        "table",
+        "summary",
+        "number",
+        "badge",
+        "alert",
+        "button"
+      ],
+      "component_note": "白底网格账本：交易表、汇总数字与测试模式提示条",
       "images": {
         "cover": "assets/menu/covers/WEB-02.jpg",
         "mobile": "assets/menu/mobile/WEB-02.jpg",
@@ -404,6 +423,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://linear.app/ on 2026-12-25; all trademarks and content belong to Linear. Used for design research only.",
       "confidence": "high",
       "notes": "2026-12-25 09:04 UTC，英语，1440×900；无 Cookie 弹窗。body_bg 元数据为白色但首屏实为黑画布，以截图为准；h1 44px/590/-0.44px；motion 为静态推断。",
+      "components": [
+        "command",
+        "table",
+        "pending",
+        "badge",
+        "sortable",
+        "button"
+      ],
+      "component_note": "暗场工作台：⌘K 命令面板、问题表与待分诊条目",
       "images": {
         "cover": "assets/menu/covers/WEB-03.jpg",
         "mobile": "assets/menu/mobile/WEB-03.jpg",
@@ -491,6 +519,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://vercel.com/ on 2026-12-25; all trademarks and content belong to Vercel. Used for design research only.",
       "confidence": "high",
       "notes": "2026-12-25 09:05 UTC，英语，1440×900；无 Cookie 弹窗。h1 64px/64px、tracking -3.84px；DOM 还留有 'Drop to deploy / Loading' 字样，三角可能是入口动画终帧；motion 为静态推断。",
+      "components": [
+        "table",
+        "badge",
+        "timeline",
+        "number",
+        "toast",
+        "button"
+      ],
+      "component_note": "白场部署台：部署表、构建时间线、耗时数字与成功提示",
       "images": {
         "cover": "assets/menu/covers/WEB-04.jpg",
         "mobile": "assets/menu/mobile/WEB-04.jpg",
@@ -578,6 +615,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://www.figma.com/ on 2026-12-25; all trademarks and content belong to Figma. Used for design research only.",
       "confidence": "high",
       "notes": "2026-12-25 09:06 UTC，英语，1440×900；无 Cookie 弹窗。h1 元数据 72px 属页面声明，此帧显示的是轮播第 2 帧的 prompt 卡；heroCandidates 含 'SLIDE 2 OF 8'，8 帧轮播是页面文案；动效节奏仍为静态推断。",
+      "components": [
+        "field",
+        "card",
+        "carousel",
+        "dropzone",
+        "button",
+        "toast"
+      ],
+      "component_note": "白卡 prompt 场：竖幅轮播、参考图拖拽区与生成提示",
       "images": {
         "cover": "assets/menu/covers/WEB-05.jpg",
         "mobile": "assets/menu/mobile/WEB-05.jpg",
@@ -666,6 +712,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://www.airbnb.com/ on 2026-12-25; all trademarks and content belong to Airbnb. Used for design research only.",
       "confidence": "medium",
       "notes": "2026-12-25 09:10 UTC，英语，1440×900；无 Cookie 弹窗。桌面首屏被 'Take 10% off your next stay' 促销弹窗覆盖、底层整页被约 40% 黑遮罩压暗，h1 元数据不是 hero；风格判断结合 modal 与 mobile 首屏的搜索条/品类 tab，置信度 medium；动效为推断。",
+      "components": [
+        "card",
+        "button",
+        "field",
+        "calendar",
+        "map",
+        "badge"
+      ],
+      "component_note": "暖白邀约弹窗：搜索字段、日期选择、地图与优惠徽标",
       "images": {
         "cover": "assets/menu/covers/WEB-06.jpg",
         "mobile": "assets/menu/mobile/WEB-06.jpg",
@@ -753,6 +808,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://www.notion.com/ on 2026-12-25; all trademarks and content belong to Notion. Used for design research only.",
       "confidence": "high",
       "notes": "2026-12-25 09:10 UTC，英语，1440×900；无 Cookie 弹窗。h1 80/80 w500，字体族为 Die Grotesk；水彩图顶部有 #FE0000 高饱和红带，截到的是动画/轮播的某一帧；motion 为静态推断。",
+      "components": [
+        "table",
+        "command",
+        "badge",
+        "month",
+        "card",
+        "button"
+      ],
+      "component_note": "白纸文档页：数据库表、⌘K 搜索、标签与月历视图",
       "images": {
         "cover": "assets/menu/covers/WEB-07.jpg",
         "mobile": "assets/menu/mobile/WEB-07.jpg",
@@ -840,6 +904,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://www.shopify.com/ on 2026-12-25; all trademarks and content belong to Shopify. Used for design research only.",
       "confidence": "medium",
       "notes": "2026-12-25 09:14 UTC，英语，1440×900；无 Cookie 弹窗。截图左上 Shopify 图标加载失败（破图 icon），不计入风格；可见标题是 h1+h2 轮播拼接 'Be the next store they line up for'（meta 还含 'Be the next AI all-star'），h1 96px/w300；动效为推断。",
+      "components": [
+        "carousel",
+        "button",
+        "table",
+        "number",
+        "badge",
+        "toast"
+      ],
+      "component_note": "黑场轮播巨字：白胶囊按钮配订单表、销量数字与成功提示",
       "images": {
         "cover": "assets/menu/covers/WEB-08.jpg",
         "mobile": "assets/menu/mobile/WEB-08.jpg",
@@ -927,6 +1000,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://open.spotify.com/ on 2026-12-25; all trademarks and content belong to Spotify. Used for design research only.",
       "confidence": "medium",
       "notes": "2026-12-25 09:31 UTC，英语，1440×900；采集的是 https://open.spotify.com/ 的未登录 Web Player（不是 spotify.com 营销页）。内容区正在加载、无封面，Spotify 绿在桌面首屏缺席；mobile 辅图有 Premium 促销卡（#1ED760）、Trending songs / Popular artists 封面与底部 tab 导航，#1ED760 取自该图。DOM 含 cookie 文案但首屏无可见弹窗。这是产品壳而非营销 hero，置信度 medium；motion 推断。",
+      "components": [
+        "field",
+        "card",
+        "sortable",
+        "badge",
+        "toast",
+        "button"
+      ],
+      "component_note": "近黑播放器壳：搜索字段、提示卡、可排序歌单与徽标",
       "images": {
         "cover": "assets/menu/covers/WEB-09.jpg",
         "mobile": "assets/menu/mobile/WEB-09.jpg",
@@ -1014,6 +1096,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://www.netflix.com/jp-en/ on 2026-12-25; all trademarks and content belong to Netflix. Used for design research only.",
       "confidence": "high",
       "notes": "2026-12-25 09:32 UTC，英语（日本区 /jp-en，JPY 定价），1440×900；cookie/consent 文本在 DOM 但首屏无可见弹窗。h1 56/70 w700 Netflix Sans；海报墙为版权素材（研究用截图）；动效为静态推断。",
+      "components": [
+        "field",
+        "button",
+        "carousel",
+        "card",
+        "otp",
+        "popover"
+      ],
+      "component_note": "红幕影院：邮箱字段与红按钮，片墙轮播、验证码与语言浮层",
       "images": {
         "cover": "assets/menu/covers/WEB-10.jpg",
         "mobile": "assets/menu/mobile/WEB-10.jpg",
@@ -1101,6 +1192,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://github.com/ on 2026-12-25; all trademarks and content belong to GitHub, Inc. Used for design research only.",
       "confidence": "high",
       "notes": "2026-12-25 09:06 UTC 抓取，英文；桌面 1440×900、整页 1440×8515、移动 780×1688；无 cookie 弹窗。页面含 Copilot 推广与 225M+ 开发者数据；H1 字重 440 取自 meta。",
+      "components": [
+        "field",
+        "card",
+        "timeline",
+        "number",
+        "badge",
+        "button"
+      ],
+      "component_note": "邮箱注册条接PR评审卡，时间线、状态徽标与225M+数字点题",
       "images": {
         "cover": "assets/menu/covers/WEB-11.jpg",
         "mobile": "assets/menu/mobile/WEB-11.jpg",
@@ -1188,6 +1288,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://www.atlassian.com/ on 2026-12-25; all trademarks and content belong to Atlassian. Used for design research only.",
       "confidence": "high",
       "notes": "2026-12-25 09:07 UTC 抓取，英文；桌面 1440×900、整页 1440×7434、移动 780×1688。底部 cookie 横幅（黄 #FFAB00 Accept）挡住看板底部约 100px；页面出现 44% + 48% 数据与深色 Teamwork Graph 块。",
+      "components": [
+        "number",
+        "card",
+        "badge",
+        "field",
+        "table",
+        "button"
+      ],
+      "component_note": "44%/48%巨号数据配Jira看板卡，状态表格加筛选字段",
       "images": {
         "cover": "assets/menu/covers/WEB-12.jpg",
         "mobile": "assets/menu/mobile/WEB-12.jpg",
@@ -1274,6 +1383,14 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://slack.com/ on 2026-12-25; all trademarks and content belong to Slack Technologies, LLC, a Salesforce company. Used for design research only.",
       "confidence": "high",
       "notes": "2026-12-25 11:16 UTC 重采成功：桌面 1440×900 已恢复为正常紫白 marketing hero（Salesforce 字体），移动 780×1688；英文，无 cookie 弹窗。无 desktop_full（本次只重采首屏）；移动控制台 1 条 Failed to fetch，画面正常。",
+      "components": [
+        "field",
+        "card",
+        "timeline",
+        "badge",
+        "button"
+      ],
+      "component_note": "Slack窗内AI输入字段与消息时间线，配双紫按钮和徽标",
       "images": {
         "cover": "assets/menu/covers/WEB-13.jpg",
         "mobile": "assets/menu/mobile/WEB-13.jpg",
@@ -1359,6 +1476,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://www.dropbox.com/ on 2026-12-25; all trademarks and content belong to Dropbox, Inc. Used for design research only.",
       "confidence": "high",
       "notes": "2026-12-25 09:34 UTC，英文；桌面 1440×900、移动 780×1688；无 cookie 弹窗。desktop_full 1440×8399 多处内容懒加载成空白，不用于判断；移动端左下角出现日文 Google One-Tap 提示（截图干扰）。meta 的 body font 探测为 Times 属失真，字体以 h1 font stack 的 Sharp Grotesk / Atlas Grotesk 为准。",
+      "components": [
+        "alert",
+        "button",
+        "badge",
+        "field",
+        "card",
+        "toast"
+      ],
+      "component_note": "lime公告条配白描边按钮、注册字段与提交成功提示",
       "images": {
         "cover": "assets/menu/covers/WEB-14.jpg",
         "mobile": "assets/menu/mobile/WEB-14.jpg",
@@ -1445,6 +1571,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://openai.com/ on 2026-12-25; all trademarks and content belong to OpenAI. Used for design research only.",
       "confidence": "high",
       "notes": "2026-12-25 09:35 UTC，英文；桌面 1440×900、移动 780×1688；无桌面 cookie 弹窗（移动端底部有 “We use cookies” 白底弹层，三枚灰按钮）。desktop_full 6238px 中许多编辑卡 lazy-load 为灰块；heroCandidates 显示 placeholder 轮换。页面无语义 h1。",
+      "components": [
+        "field",
+        "command",
+        "badge",
+        "dropzone",
+        "button",
+        "card"
+      ],
+      "component_note": "留白里的大圆角Prompt输入框，配建议胶囊与附件上传",
       "images": {
         "cover": "assets/menu/covers/WEB-15.jpg",
         "mobile": "assets/menu/mobile/WEB-15.jpg",
@@ -1531,6 +1666,14 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://www.anthropic.com/ on 2026-12-25; all trademarks and content belong to Anthropic. Used for design research only.",
       "confidence": "high",
       "notes": "2026-12-25 09:15 UTC，英文；桌面 1440×900、整页 1440×3288、移动 780×1688；无 cookie 弹窗。移动端 logo 换成 “A\\” 字标，标题 25px 排 7 行。",
+      "components": [
+        "card",
+        "summary",
+        "badge",
+        "button",
+        "timeline"
+      ],
+      "component_note": "黑通栏图卡配三张米色摘要卡，衬线标题加徽标时间线",
       "images": {
         "cover": "assets/menu/covers/WEB-16.jpg",
         "mobile": "assets/menu/mobile/WEB-16.jpg",
@@ -1617,6 +1760,14 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://www.microsoft.com/zh-cn on 2026-12-25; all trademarks and content belong to Microsoft Corporation. Used for design research only.",
       "confidence": "medium",
       "notes": "2026-12-25 11:14 UTC 抓取到 zh-CN 首页；桌面 1440×900 + 移动 780×1688，无 desktop_full（整页抓取失败）。轮播随机：meta h1 为 “Surface Laptop 低至5折”，截图是 “Surface Pro 低至6.7折”；含 “双旦焕新” 紫色公告条；控制台 1 条 querySelectorAllDeep 报错。",
+      "components": [
+        "carousel",
+        "card",
+        "badge",
+        "button",
+        "popover"
+      ],
+      "component_note": "45/55分栏产品卡配轮播箭头，紫标签与小按钮驱动",
       "images": {
         "cover": "assets/menu/covers/WEB-17.jpg",
         "mobile": "assets/menu/mobile/WEB-17.jpg",
@@ -1703,6 +1854,14 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://www.ibm.com/us-en on 2026-12-25; all trademarks and content belong to IBM. Used for design research only.",
       "confidence": "medium",
       "notes": "2026-12-25 10:03 UTC，英文 us-en；桌面 1440×900、整页 1440×4534、移动 780×1688。首屏中央覆盖 “美国（英语）” 地区切换弹窗（白底，取消 / 确认），整屏被约 55% 黑遮罩压暗——靛蓝 #2E3681 是压暗实测，原色待复核；#0F62FE 取自未遮罩的确认按钮。meta h1 color 为 rgb(22,22,22)，截图是靛蓝渐变，取色以图为准。",
+      "components": [
+        "card",
+        "button",
+        "table",
+        "badge",
+        "carousel"
+      ],
+      "component_note": "方角细线卡片配双按钮，右栏新闻表格与推荐轮播",
       "images": {
         "cover": "assets/menu/covers/WEB-18.jpg",
         "mobile": "assets/menu/mobile/WEB-18.jpg",
@@ -1789,6 +1948,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://design.google/ on 2026-12-25; all trademarks and content belong to Google LLC. Used for design research only.",
       "confidence": "high",
       "notes": "2026-12-25 10:04 UTC，英文；桌面 1440×900、整页 1440×7854、移动 780×1688；首屏底部有白色 cookie 条（蓝色 OK, got it）。hero 视频黑屏（只截到未播放帧）；页面 h1 为空，主标题为 h2 Roboto Flex 800。",
+      "components": [
+        "card",
+        "badge",
+        "field",
+        "command",
+        "sortable",
+        "button"
+      ],
+      "component_note": "深棕黑底错落图卡与描边标签，顶栏搜索弹出命令面板",
       "images": {
         "cover": "assets/menu/covers/WEB-19.jpg",
         "mobile": "assets/menu/mobile/WEB-19.jpg",
@@ -1875,6 +2043,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://discord.com/ on 2026-12-25; all trademarks and content belong to Discord Inc. Used for design research only.",
       "confidence": "high",
       "notes": "2026-12-25 10:05 UTC，英文；桌面 1440×900、整页 1440×7870、移动 780×1688；无 cookie 弹窗；桌面 hero H1 56px、移动 27px；导航 9 项。",
+      "components": [
+        "button",
+        "card",
+        "carousel",
+        "badge",
+        "number",
+        "toast"
+      ],
+      "component_note": "深靛星空的双大按钮与角色卡，跑马灯轮播配社区数据",
       "images": {
         "cover": "assets/menu/covers/WEB-20.jpg",
         "mobile": "assets/menu/mobile/WEB-20.jpg",
@@ -1965,6 +2142,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://culturedcode.com/things/ on 2026-12-25; all trademarks and content belong to Cultured Code. Used for design research only.",
       "confidence": "high",
       "notes": "2026-12-25 抓取英文官网。首屏是 Things 图标 + 一句话 slogan 的品牌海报，产品界面在 desktop_full 中段（Mac 三栏 / iPhone / iPad / Apple Watch 蓝色进度环）；Apple Watch 截图是深色背景。无 cookie 弹窗；页面下方是评语墙与 2026 App Store Awards Winner 标记。",
+      "components": [
+        "sortable",
+        "field",
+        "badge",
+        "popover",
+        "toast",
+        "button"
+      ],
+      "component_note": "三栏待办靠可排序清单、分组徽标与快捷新增演示",
       "images": {
         "cover": "assets/menu/covers/APP-01.jpg",
         "mobile": "assets/menu/mobile/APP-01.jpg",
@@ -2055,6 +2241,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://flighty.com/ on 2026-12-25; all trademarks and content belong to Flighty. Used for design research only.",
       "confidence": "high",
       "notes": "2026-12-25 英文官网（www.flighty.com 跳转到 flighty.com）。桌面与手机首屏都有 Cookie Settings 弹窗（右下 / 遮挡下半屏），hero 仍可读。desktop_full 含纯黑 feature 区、Passport 紫色数据卡、机场看板与评论墙；产品界面以 iPhone 实拍 + 官方截图呈现。",
+      "components": [
+        "number",
+        "badge",
+        "table",
+        "toast",
+        "field",
+        "button"
+      ],
+      "component_note": "登机口大数字、状态徽标与航班看板表，配实时提醒",
       "images": {
         "cover": "assets/menu/covers/APP-02.jpg",
         "mobile": "assets/menu/mobile/APP-02.jpg",
@@ -2142,6 +2337,15 @@ window.DESIGN_MENU = {
       "source_credit": "Official Overcast Podcast App iOS App Store screenshots (US), fetched 2026-12-25 via the iTunes lookup API; all trademarks belong to Overcast Radio, LLC. Used for design research only.",
       "confidence": "medium",
       "notes": "2026-12-25：官网 overcast.fm 未能连接；改从美区 App Store 官方 listing 取得 iPhone（1242×2208）与 iPad（2048×1535）截图。无实时网页与录屏，动效未验证；原推广素材右侧文字有裁切。",
+      "components": [
+        "carousel",
+        "card",
+        "badge",
+        "sortable",
+        "field",
+        "button"
+      ],
+      "component_note": "收听进度卡横滑，彩色分类徽标与可排序播放队列",
       "images": {
         "cover": "assets/menu/covers/APP-03.jpg",
         "mobile": "assets/menu/mobile/APP-03.jpg",
@@ -2231,6 +2435,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://bear.app/ on 2026-12-25; all trademarks and content belong to Shiny Frog. Used for design research only.",
       "confidence": "high",
       "notes": "2026-12-25 英文官网。首屏能看到 Mac 窗口：深色侧栏、笔记列表、编辑器 Callout / 表格式 Markdown；desktop_full 还有主题色、涂鸦、Web 版与价格卡。无 cookie 弹窗。",
+      "components": [
+        "field",
+        "badge",
+        "popover",
+        "card",
+        "command",
+        "button"
+      ],
+      "component_note": "Markdown 编辑器配标签胶囊、主题浮层与 ⌘K 搜索",
       "images": {
         "cover": "assets/menu/covers/APP-04.jpg",
         "mobile": "assets/menu/mobile/APP-04.jpg",
@@ -2320,6 +2533,14 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://www.headspace.com/ on 2026-12-25; all trademarks and content belong to Headspace, Inc. Used for design research only.",
       "confidence": "high",
       "notes": "2026-12-25 英文官网。首屏两块暖米色大圆角卡（App / 治疗），手机内是黄色 Managing Anxiety 播放卡；desktop_full 有粉色 Feel-good library 区块、彩底内容卡（橙 / 紫 / 黄 / 蓝）与 Explore our library 4 列卡墙。无 cookie 弹窗。",
+      "components": [
+        "carousel",
+        "card",
+        "badge",
+        "alert",
+        "button"
+      ],
+      "component_note": "暖色大卡横滑内容库，分类胶囊与黄色促销提示条",
       "images": {
         "cover": "assets/menu/covers/APP-05.jpg",
         "mobile": "assets/menu/mobile/APP-05.jpg",
@@ -2407,6 +2628,15 @@ window.DESIGN_MENU = {
       "source_credit": "Official Calm iOS App Store screenshots (US), fetched 2026-12-25 via the iTunes lookup API; all trademarks belong to Calm.com, Inc. Used for design research only.",
       "confidence": "medium",
       "notes": "2026-12-25：calm.com 仍 HTTP 403；改从美区 App Store 官方 listing 取得 6 张 iPhone 竖图（1242×2208）与 iPad 图。结构、色彩来自 calm-4/5/6；无实时网页与录屏，动效未验证。推广图的大标题是营销字号，不应直接复刻到 App UI。",
+      "components": [
+        "card",
+        "calendar",
+        "number",
+        "carousel",
+        "toast",
+        "button"
+      ],
+      "component_note": "深蓝练习卡配每日日历、连续天数与横滑睡眠故事",
       "images": {
         "cover": "assets/menu/covers/APP-06.jpg",
         "mobile": "assets/menu/mobile/APP-06.jpg",
@@ -2496,6 +2726,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://dayoneapp.com/ on 2026-12-25; all trademarks and content belong to Automattic Inc. Used for design research only.",
       "confidence": "high",
       "notes": "2026-12-25 英文站。desktop 正常；mobile 抓取撞 Cloudflare「Confirm you are human」人机验证（403），未放入 images。首屏可见 iPhone + Mac 的 Day One 窗口；desktop_full 有 List / Calendar / Media 的手机截图、照片网格与三栏编辑器。无 cookie 弹窗。",
+      "components": [
+        "timeline",
+        "calendar",
+        "map",
+        "badge",
+        "dropzone",
+        "button"
+      ],
+      "component_note": "照片日记用时间线、日历与地图回顾，拖拽补照片",
       "images": {
         "cover": "assets/menu/covers/APP-07.jpg",
         "strip": "assets/menu/strips/APP-07.svg"
@@ -2584,6 +2823,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://flexibits.com/fantastical on 2026-12-25; all trademarks and content belong to Flexibits Inc. Used for design research only.",
       "confidence": "medium",
       "notes": "2026-12-25 英文官网。仅 desktop_hero 与 mobile_hero；desktop_full 未采到。产品界面只在 hero 底部的视频封面（倾斜黑色日程卡）里露一角，完整的日历视图未见 → confidence medium；需补采官方 App Store 截图才能确认日历 UI 的列表密度、日期栏与任务样式。",
+      "components": [
+        "month",
+        "field",
+        "popover",
+        "badge",
+        "calendar",
+        "button"
+      ],
+      "component_note": "月历周览配自然语言输入、事件浮层与彩色分类",
       "images": {
         "cover": "assets/menu/covers/APP-08.jpg",
         "mobile": "assets/menu/mobile/APP-08.jpg",
@@ -2668,6 +2916,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://endel.io/ on 2026-12-25; all trademarks and content belong to Endel. Used for design research only.",
       "confidence": "high",
       "notes": "2026-12-25 英文官网。hero 是黑底设备群像（内部可读：Focus / Relax 场景界面、生成线稿、图标按钮）；desktop_full 有 Backed by neuroscience 数据墙、Endel Mobile / Watch / TV / Mac / Web 截屏和 FAQ。另见 本地抓取图：官方 App Store 宣传图，可看到 852 Hz 同心椭圆、Focus 网格线稿与 Tune Sound / Block Apps 控件。",
+      "components": [
+        "card",
+        "number",
+        "popover",
+        "timeline",
+        "carousel",
+        "button"
+      ],
+      "component_note": "纯黑模式卡配数据墙、线稿浮层与生成音景记录",
       "images": {
         "cover": "assets/menu/covers/APP-09.jpg",
         "mobile": "assets/menu/mobile/APP-09.jpg",
@@ -2757,6 +3014,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://streaks.app/ on 2026-12-25; all trademarks and content belong to Crunchy Bagel. Used for design research only.",
       "confidence": "high",
       "notes": "2026-12-25 英文官网（streaksapp.com 跳转到 streaks.app）。hero 有 iPhone 蓝紫渐变任务屏；desktop_full 有多设备（iPad / Watch）与部分懒加载白块。另见 本地抓取图：官方 App Store 截图，有主屏任务环、白底粉红统计页、橙红备注页与 Add Task 列表。无 cookie。",
+      "components": [
+        "number",
+        "calendar",
+        "badge",
+        "toast",
+        "summary",
+        "button"
+      ],
+      "component_note": "超大连续天数、打卡日历、统计摘要与完成反馈",
       "images": {
         "cover": "assets/menu/covers/APP-10.jpg",
         "mobile": "assets/menu/mobile/APP-10.jpg",
@@ -2845,6 +3111,14 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshots captured from https://www.raycast.com/ on 2026-12-25 (desktop/mobile hero) and the official Raycast iOS App Store listing (app_store); all trademarks and content belong to Raycast Inc. Used for design research only.",
       "confidence": "high",
       "notes": "平台：macOS 启动器 + iOS App。2026-12-25 采集，官网英文，无 cookie 弹窗；桌面 1440×900、整页与移动 780×1688 齐全。App 界面另据官方 iOS App Store 4 张竖版图（1237×2688）：AI Chat、Notes、Dictation、Quicklinks；深色 SF Pro、圆形图标按钮、句尾圆点引用、红色强调。App Store 图为竖版素材，若当封面将合成 3:2。",
+      "components": [
+        "command",
+        "field",
+        "badge",
+        "popover",
+        "button"
+      ],
+      "component_note": "黑场红光配胶囊搜索坞，用命令面板、快捷键徽标和浮层做调用演示",
       "images": {
         "cover": "assets/menu/covers/APP-11.jpg",
         "mobile": "assets/menu/mobile/APP-11.jpg",
@@ -2933,6 +3207,14 @@ window.DESIGN_MENU = {
       "source_credit": "Official iOS App Store listing screenshots for Arc, captured 2026-12-25; the official product page https://arc.net/ rendered blank at capture time; all trademarks and content belong to The Browser Company. Used for design research only.",
       "confidence": "medium",
       "notes": "App Store 截图兜底：官网 arc.net / thebrowser.company 抓取为空白（arc-company-* 图未采用）。使用官方 iOS App Store 三张竖版宣传图（1242×2208），竖版素材，封面将合成 3:2。画面是奶油格纹海报 + 巨大 iPhone 模型，界面信息量约一半：可见 Incognito 搜索页、拦截广告/跟踪器设置卡、层叠标签页；未覆盖完整 App 导航与空状态。截图英文，无 cookie 弹窗。平台：iOS。",
+      "components": [
+        "field",
+        "card",
+        "carousel",
+        "toast",
+        "button"
+      ],
+      "component_note": "奶油格纹海报内演示胶囊搜索、白底隐私设置卡与层叠标签轮播",
       "images": {
         "cover": "assets/menu/covers/APP-12.jpg",
         "strip": "assets/menu/strips/APP-12.svg"
@@ -3020,6 +3302,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshots captured from https://superhuman.com/ on 2026-12-25 (desktop/mobile hero) and the official Superhuman iOS App Store listing (app_store); all trademarks and content belong to Superhuman Labs, Inc. Used for design research only.",
       "confidence": "high",
       "notes": "平台：Web / macOS / iOS。2026-12-25 采集，官网英文，无 cookie 弹窗；桌面 1440×900、整页、移动 780×1688 齐全。官网是天空蓝摄影 + 毛玻璃 UI 卡；另看官方 iOS App Store 4 张竖版（1242×2208）确认白底邮件列表、Split Inbox 胶囊 tab、Auto Draft 绿标题、语音打字、欢迎照片页。App Store 图为竖版素材，若当封面将合成 3:2。",
+      "components": [
+        "card",
+        "badge",
+        "summary",
+        "pending",
+        "toast",
+        "button"
+      ],
+      "component_note": "天空玻璃卡叠白底邮件列表，用彩色标签、分流摘要与 AI 草稿",
       "images": {
         "cover": "assets/menu/covers/APP-13.jpg",
         "mobile": "assets/menu/mobile/APP-13.jpg",
@@ -3108,6 +3399,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshots from the official Revolut iOS App Store listing, captured 2026-12-25; https://www.revolut.com/ timed out at capture time; all trademarks and content belong to Revolut Ltd. Used for design research only.",
       "confidence": "medium",
       "notes": "App Store 截图兜底：官网 revolut.com/en-US 抓取两次均超时，无桌面图。四张官方 App Store 宣传图（1206×2622），竖版素材，封面将合成 3:2。第 1 张只有金属渐变卡与奖项（无 UI），第 2 张储蓄账户磨砂玻璃界面（UI 信息最多），第 3 张聊天转账，第 4 张卡面自定义。desktop_hero 选第 2 张；界面信息量中等，只看到账户总览/转账/卡面三屏，无导航、空状态。平台：iOS。",
+      "components": [
+        "number",
+        "summary",
+        "card",
+        "table",
+        "badge",
+        "button"
+      ],
+      "component_note": "纯黑磨砂账户页，用超大余额、三格统计卡和交易表做演示",
       "images": {
         "cover": "assets/menu/covers/APP-14.jpg",
         "strip": "assets/menu/strips/APP-14.svg"
@@ -3195,6 +3495,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshots from the official Cash App iOS App Store listing, captured 2026-12-25; https://cash.app/ capture failed at the time; all trademarks and content belong to Block, Inc. Used for design research only.",
       "confidence": "high",
       "notes": "App Store 截图兜底：官网 cash.app 抓取失败、无 meta。使用官方 iOS App Store 4 张竖版图（1242×2687），竖版素材，封面将合成 3:2。第 1 张是账户首页、第 2 张是转账数字键盘、第 3 张是卡面商店（有 16 items 浮层），均含 UI；第 4 张只有卡面设计，无 UI。界面信息量中等：覆盖账户/转账/卡片商店三屏，缺导航细节与空状态。平台：iOS。",
+      "components": [
+        "number",
+        "card",
+        "badge",
+        "table",
+        "toast",
+        "button"
+      ],
+      "component_note": "荧光绿黑白硬切，大余额、白色圆角卡和霓虹账本表做转账演示",
       "images": {
         "cover": "assets/menu/covers/APP-15.jpg",
         "strip": "assets/menu/strips/APP-15.svg"
@@ -3282,6 +3591,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshots captured from https://wise.com/ on 2026-12-25 (desktop/mobile hero) and the official Wise iOS App Store listing (app_store); all trademarks and content belong to Wise Payments Limited. Used for design research only.",
       "confidence": "high",
       "notes": "平台：iOS App + Web。2026-12-25 采集，官网英文，无 cookie 弹窗；桌面 1440×900、整页、移动 780×1688；meta 实测 H1 为 Wise Sans 103.5px/800。App 界面另据官方 iOS App Store 4 张竖版（1242×2208）：账户总览、跨境汇率表单、Explore 信任卡、币种搜索；白色底 + 荧光绿圆形按钮 + 国旗头像。App Store 图为竖版素材，若当封面将合成 3:2。",
+      "components": [
+        "number",
+        "field",
+        "card",
+        "table",
+        "alert",
+        "button"
+      ],
+      "component_note": "白底大字报，荧光绿胶囊配汇率表单、费率表与大金额提示",
       "images": {
         "cover": "assets/menu/covers/APP-16.jpg",
         "mobile": "assets/menu/mobile/APP-16.jpg",
@@ -3370,6 +3688,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshots captured from https://www.craft.do/ on 2026-12-25; all trademarks and content belong to Craft Docs Limited. Used for design research only.",
       "confidence": "high",
       "notes": "平台：Web 官网 + 内嵌 macOS/iOS App 截屏。2026-12-25 采集，英文（价格显示 CNY）；无 cookie 弹窗。桌面 1440×900、整页与 4 段 1440×2800（desktop_section_1..4）、移动 780×1688。hero 是天空蓝撕纸拼贴 + 衬线大字 + macOS 窗口；下方有 Docs/Tasks/Calendar/Whiteboards、Spaces/Folders/Collections、Calendar/Tasks/Journal/Reminders。没有独立 App Store 截图。",
+      "components": [
+        "card",
+        "sortable",
+        "field",
+        "badge",
+        "popover",
+        "button"
+      ],
+      "component_note": "奶油纸白便签卡墙，拖柄排序、彩色描边与编辑浮层做笔记演示",
       "images": {
         "cover": "assets/menu/covers/APP-17.jpg",
         "mobile": "assets/menu/mobile/APP-17.jpg",
@@ -3458,6 +3785,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshots captured from https://mela.recipes/ on 2026-12-25; all trademarks and content belong to Mela. Used for design research only.",
       "confidence": "medium",
       "notes": "平台：macOS/iOS（官网有 App Store 与 Mac App Store 徽章，界面窗口为 Mac 样式）。2026-12-25 采集，官网英文，无 cookie 弹窗。只有桌面 1440×900 与移动 780×1688 两张；移动图露出更多菜谱详情：左文右图、11–12px 元信息、Cook/Groceries/Adjust 标签。未见完整导航/空状态，confidence=medium。",
+      "components": [
+        "card",
+        "timeline",
+        "number",
+        "badge",
+        "field",
+        "button"
+      ],
+      "component_note": "芥末黄与白纸菜谱，衬线卡配步骤时间线、用量字段和食材徽标",
       "images": {
         "cover": "assets/menu/covers/APP-18.jpg",
         "mobile": "assets/menu/mobile/APP-18.jpg",
@@ -3546,6 +3882,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshots captured from https://gentlerstreak.com/ (redirected to https://gentlerstories.com/gentlerstreak) on 2026-12-25; all trademarks and content belong to Gentler Streak. Used for design research only.",
       "confidence": "medium",
       "notes": "平台：iOS（手机模型）。2026-12-25 采集，官网英文，无 cookie 弹窗。https://gentlerstreak.com/ 重定向到 gentlerstories.com/gentlerstreak；桌面 1440×900、移动 780×1688。移动图放大可见 App 界面：插画头像 + Great Effort Today、绿色面积图 + 黑点线、彩色日点带、Go Gentler Suggestions 胶囊、底部 Today/Health/Workouts/Insights 胶囊 tab；未见其他屏与空状态。",
+      "components": [
+        "number",
+        "card",
+        "carousel",
+        "month",
+        "map",
+        "button"
+      ],
+      "component_note": "暮色绿面积图白卡，大数字、建议轮播、月历和跑步路线",
       "images": {
         "cover": "assets/menu/covers/APP-19.jpg",
         "mobile": "assets/menu/mobile/APP-19.jpg",
@@ -3634,6 +3979,15 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshots captured from https://halide.cam/ on 2026-12-25; all trademarks and content belong to Halide. Used for design research only.",
       "confidence": "medium",
       "notes": "平台：iOS/iPadOS。2026-12-25 采集，官网英文，无 cookie 弹窗。桌面 1440×900、移动 780×1688 是同一首屏。官网首屏 iPad/iPhone 模型里可见 Halide Mark III 的 RAW 编辑界面：FILM 预设条、EXPOSURE/BALANCE 多列滑块；其余是相机镜头失焦暗纹。无完整 App Store 截图，导航与空状态未知。",
+      "components": [
+        "carousel",
+        "field",
+        "card",
+        "dropzone",
+        "badge",
+        "button"
+      ],
+      "component_note": "近黑暗房编辑台，胶片预设轮播、参数滑块与 RAW 拖拽导入",
       "images": {
         "cover": "assets/menu/covers/APP-20.jpg",
         "mobile": "assets/menu/mobile/APP-20.jpg",
@@ -3675,6 +4029,14 @@ window.DESIGN_MENU = {
       "source_credit": "Layout reference synthesized from observed websites; no screenshot reproduced.",
       "confidence": "high",
       "source_type": "synthesized",
+      "components": [
+        "button",
+        "field",
+        "number",
+        "badge",
+        "toast"
+      ],
+      "component_note": "居中大字后只留单CTA，配订阅输入与信任数据",
       "images": {
         "cover": "assets/menu/layouts/LAY-01.png"
       }
@@ -3714,6 +4076,15 @@ window.DESIGN_MENU = {
       "source_credit": "Layout reference synthesized from observed websites; no screenshot reproduced.",
       "confidence": "high",
       "source_type": "synthesized",
+      "components": [
+        "otp",
+        "field",
+        "button",
+        "card",
+        "badge",
+        "toast"
+      ],
+      "component_note": "左文右界面，用登录卡演示验证码、输入框与验证按钮",
       "images": {
         "cover": "assets/menu/layouts/LAY-02.png"
       }
@@ -3753,6 +4124,15 @@ window.DESIGN_MENU = {
       "source_credit": "Layout reference synthesized from observed websites; no screenshot reproduced.",
       "confidence": "high",
       "source_type": "synthesized",
+      "components": [
+        "command",
+        "table",
+        "number",
+        "badge",
+        "button",
+        "toast"
+      ],
+      "component_note": "产品大窗主打命令面板，配指标、表格与操作反馈",
       "images": {
         "cover": "assets/menu/layouts/LAY-03.png"
       }
@@ -3792,6 +4172,15 @@ window.DESIGN_MENU = {
       "source_credit": "Layout reference synthesized from observed websites; no screenshot reproduced.",
       "confidence": "high",
       "source_type": "synthesized",
+      "components": [
+        "card",
+        "month",
+        "number",
+        "map",
+        "summary",
+        "button"
+      ],
+      "component_note": "便当格用功能卡承载月历、地图、指标与摘要",
       "images": {
         "cover": "assets/menu/layouts/LAY-04.png"
       }
@@ -3831,6 +4220,15 @@ window.DESIGN_MENU = {
       "source_credit": "Layout reference synthesized from observed websites; no screenshot reproduced.",
       "confidence": "high",
       "source_type": "synthesized",
+      "components": [
+        "carousel",
+        "number",
+        "badge",
+        "timeline",
+        "button",
+        "toast"
+      ],
+      "component_note": "全幅轮播叠加评分徽标，底部时间线与CTA收口",
       "images": {
         "cover": "assets/menu/layouts/LAY-05.png"
       }
@@ -3870,6 +4268,15 @@ window.DESIGN_MENU = {
       "source_credit": "Layout reference synthesized from observed websites; no screenshot reproduced.",
       "confidence": "high",
       "source_type": "synthesized",
+      "components": [
+        "timeline",
+        "summary",
+        "table",
+        "popover",
+        "field",
+        "button"
+      ],
+      "component_note": "窄栏长文以时间线与摘要卡分段，脚注用浮层",
       "images": {
         "cover": "assets/menu/layouts/LAY-06.png"
       }
@@ -3909,6 +4316,15 @@ window.DESIGN_MENU = {
       "source_credit": "Layout reference synthesized from observed websites; no screenshot reproduced.",
       "confidence": "high",
       "source_type": "synthesized",
+      "components": [
+        "button",
+        "card",
+        "command",
+        "number",
+        "badge",
+        "toast"
+      ],
+      "component_note": "深底光晕托起 CTA 与产品窗，命令面板演示 AI 搜索，数字徽标点睛",
       "images": {
         "cover": "assets/menu/layouts/LAY-07.png"
       }
@@ -3948,6 +4364,15 @@ window.DESIGN_MENU = {
       "source_credit": "Layout reference synthesized from observed websites; no screenshot reproduced.",
       "confidence": "high",
       "source_type": "synthesized",
+      "components": [
+        "field",
+        "card",
+        "badge",
+        "popover",
+        "toast",
+        "button"
+      ],
+      "component_note": "居中搜索框配分类徽标、图片卡流与筛选浮层，收藏轻提示和按钮收口",
       "images": {
         "cover": "assets/menu/layouts/LAY-08.png"
       }
@@ -3987,6 +4412,15 @@ window.DESIGN_MENU = {
       "source_credit": "Layout reference synthesized from observed websites; no screenshot reproduced.",
       "confidence": "high",
       "source_type": "synthesized",
+      "components": [
+        "number",
+        "card",
+        "badge",
+        "summary",
+        "carousel",
+        "button"
+      ],
+      "component_note": "数字与客户引语卡为证，摘要卡、徽标与轮播补强信任，按钮引导转化",
       "images": {
         "cover": "assets/menu/layouts/LAY-09.png"
       }
@@ -4026,6 +4460,15 @@ window.DESIGN_MENU = {
       "source_credit": "Layout reference synthesized from observed websites; no screenshot reproduced.",
       "confidence": "high",
       "source_type": "synthesized",
+      "components": [
+        "card",
+        "badge",
+        "field",
+        "popover",
+        "toast",
+        "button"
+      ],
+      "component_note": "卡片墙配顶部分类徽标与筛选浮层，搜索字段、按钮与轻提示做操作",
       "images": {
         "cover": "assets/menu/layouts/LAY-10.png"
       }
@@ -4065,6 +4508,15 @@ window.DESIGN_MENU = {
       "source_credit": "Layout reference synthesized from observed websites and apps; no screenshot reproduced.",
       "confidence": "high",
       "source_type": "synthesized",
+      "components": [
+        "card",
+        "month",
+        "timeline",
+        "sortable",
+        "number",
+        "button"
+      ],
+      "component_note": "App 壳以卡片、月历、时间线与可排序清单承载记录，数字和按钮操作",
       "images": {
         "cover": "assets/menu/layouts/LAY-11.png"
       }
@@ -4104,6 +4556,15 @@ window.DESIGN_MENU = {
       "source_credit": "Layout reference synthesized from observed websites; no screenshot reproduced.",
       "confidence": "high",
       "source_type": "synthesized",
+      "components": [
+        "card",
+        "map",
+        "number",
+        "toast",
+        "badge",
+        "button"
+      ],
+      "component_note": "设备框内地图界面配悬浮卡片，数字、徽标与轻提示环绕，按钮引导下载",
       "images": {
         "cover": "assets/menu/layouts/LAY-12.png"
       }
@@ -4173,6 +4634,14 @@ window.DESIGN_MENU = {
       "source_credit": "Palette sampled from apple.com screenshot captured 2026-12-25; all trademarks belong to Apple Inc. Used for design research only.",
       "confidence": "high",
       "source_type": "sampled",
+      "components": [
+        "card",
+        "carousel",
+        "number",
+        "badge",
+        "button"
+      ],
+      "component_note": "冷白硬件页，用商品卡、图集轮播与规格数字示范",
       "images": {
         "cover": "assets/menu/palettes/PAL-01.png"
       }
@@ -4242,6 +4711,14 @@ window.DESIGN_MENU = {
       "source_credit": "Palette sampled from stripe.com screenshot captured 2026-12-25; all trademarks belong to Stripe, Inc. Used for design research only.",
       "confidence": "high",
       "source_type": "sampled",
+      "components": [
+        "table",
+        "number",
+        "badge",
+        "toast",
+        "button"
+      ],
+      "component_note": "极光金融后台，以交易表、金额指标与状态反馈演示",
       "images": {
         "cover": "assets/menu/palettes/PAL-02.png"
       }
@@ -4311,6 +4788,14 @@ window.DESIGN_MENU = {
       "source_credit": "Palette sampled from linear.app screenshot captured 2026-12-25; all trademarks belong to Linear Orbit, Inc. Used for design research only.",
       "confidence": "high",
       "source_type": "sampled",
+      "components": [
+        "command",
+        "sortable",
+        "badge",
+        "toast",
+        "button"
+      ],
+      "component_note": "墨夜开发者工具，命令面板配可排序议题与状态徽标",
       "images": {
         "cover": "assets/menu/palettes/PAL-03.png"
       }
@@ -4380,6 +4865,15 @@ window.DESIGN_MENU = {
       "source_credit": "Palette sampled from notion.com screenshot captured 2026-12-25; all trademarks belong to Notion Labs, Inc. Used for design research only.",
       "confidence": "high",
       "source_type": "sampled",
+      "components": [
+        "summary",
+        "timeline",
+        "calendar",
+        "field",
+        "badge",
+        "button"
+      ],
+      "component_note": "纸白知识库，摘要卡、更新线与日期筛选表单",
       "images": {
         "cover": "assets/menu/palettes/PAL-04.png"
       }
@@ -4449,6 +4943,14 @@ window.DESIGN_MENU = {
       "source_credit": "Palette sampled from spotify.com screenshot captured 2026-12-25; all trademarks belong to Spotify AB. Used for design research only.",
       "confidence": "high",
       "source_type": "sampled",
+      "components": [
+        "carousel",
+        "card",
+        "sortable",
+        "badge",
+        "button"
+      ],
+      "component_note": "黑胶音乐应用，专辑轮播、歌曲排序队列与播放按钮",
       "images": {
         "cover": "assets/menu/palettes/PAL-05.png"
       }
@@ -4518,6 +5020,14 @@ window.DESIGN_MENU = {
       "source_credit": "Palette sampled from github.com screenshot captured 2026-12-25; all trademarks belong to GitHub, Inc. Used for design research only.",
       "confidence": "high",
       "source_type": "sampled",
+      "components": [
+        "table",
+        "command",
+        "dropzone",
+        "badge",
+        "button"
+      ],
+      "component_note": "开发者白板，议题表格、命令搜索与附件拖拽区",
       "images": {
         "cover": "assets/menu/palettes/PAL-06.png"
       }
@@ -4587,6 +5097,15 @@ window.DESIGN_MENU = {
       "source_credit": "Palette sampled from anthropic.com screenshot captured 2026-12-25; all trademarks belong to Anthropic. Used for design research only.",
       "confidence": "high",
       "source_type": "sampled",
+      "components": [
+        "card",
+        "pending",
+        "summary",
+        "timeline",
+        "badge",
+        "button"
+      ],
+      "component_note": "象牙研究出版，待审候选卡、摘要与时间线",
       "images": {
         "cover": "assets/menu/palettes/PAL-07.png"
       }
@@ -4656,6 +5175,14 @@ window.DESIGN_MENU = {
       "source_credit": "Palette sampled from discord.com screenshot captured 2026-12-25; all trademarks belong to Discord Inc. Used for design research only.",
       "confidence": "high",
       "source_type": "sampled",
+      "components": [
+        "sortable",
+        "popover",
+        "badge",
+        "toast",
+        "button"
+      ],
+      "component_note": "社区夜色，成员排序列表、浮层菜单与在线状态徽标",
       "images": {
         "cover": "assets/menu/palettes/PAL-08.png"
       }
@@ -4696,6 +5223,14 @@ window.DESIGN_MENU = {
       "source_credit": "Type pairing inspired by Apple HIG and observed product sites; no font files bundled.",
       "confidence": "high",
       "source_type": "inspired",
+      "components": [
+        "field",
+        "otp",
+        "alert",
+        "toast",
+        "button"
+      ],
+      "component_note": "系统清晰登录页，字段、分格验证码与错误提示",
       "images": {
         "cover": "assets/menu/types/TYP-01.png"
       }
@@ -4736,6 +5271,14 @@ window.DESIGN_MENU = {
       "source_credit": "Type pairing inspired by observed product sites; no font files bundled.",
       "confidence": "high",
       "source_type": "inspired",
+      "components": [
+        "command",
+        "table",
+        "alert",
+        "badge",
+        "button"
+      ],
+      "component_note": "技术中性文档，命令搜索、接口表格与提示条",
       "images": {
         "cover": "assets/menu/types/TYP-02.png"
       }
@@ -4777,6 +5320,14 @@ window.DESIGN_MENU = {
       "source_credit": "Type pairing inspired by editorial websites; no font files bundled.",
       "confidence": "high",
       "source_type": "inspired",
+      "components": [
+        "card",
+        "summary",
+        "timeline",
+        "badge",
+        "button"
+      ],
+      "component_note": "编辑衬线长文，文章卡、摘要与发表时间线",
       "images": {
         "cover": "assets/menu/types/TYP-03.png"
       }
@@ -4817,6 +5368,14 @@ window.DESIGN_MENU = {
       "source_credit": "Type pairing inspired by the workspace design system and Chinese reading products; no font files bundled.",
       "confidence": "high",
       "source_type": "inspired",
+      "components": [
+        "month",
+        "timeline",
+        "field",
+        "toast",
+        "button"
+      ],
+      "component_note": "宋体人文记录，月周日历、时间线与书写字段",
       "images": {
         "cover": "assets/menu/types/TYP-04.png"
       }
@@ -4858,6 +5417,14 @@ window.DESIGN_MENU = {
       "source_credit": "Type pairing inspired by developer tools; no font files bundled.",
       "confidence": "high",
       "source_type": "inspired",
+      "components": [
+        "number",
+        "table",
+        "badge",
+        "toast",
+        "button"
+      ],
+      "component_note": "等宽数据面板，大数字指标、数据表与状态徽标",
       "images": {
         "cover": "assets/menu/types/TYP-05.png"
       }
@@ -4898,6 +5465,14 @@ window.DESIGN_MENU = {
       "source_credit": "Type pairing inspired by wellness products; no font files bundled.",
       "confidence": "high",
       "source_type": "inspired",
+      "components": [
+        "month",
+        "number",
+        "card",
+        "toast",
+        "button"
+      ],
+      "component_note": "圆润疗愈应用，月历打卡、连续天数与陪伴卡片",
       "images": {
         "cover": "assets/menu/types/TYP-06.png"
       }
@@ -4939,6 +5514,14 @@ window.DESIGN_MENU = {
       "source_credit": "Type pairing inspired by fintech sites; no font files bundled.",
       "confidence": "high",
       "source_type": "inspired",
+      "components": [
+        "number",
+        "field",
+        "table",
+        "toast",
+        "button"
+      ],
+      "component_note": "粗黑金融支付，大号金额、转账字段与交易表",
       "images": {
         "cover": "assets/menu/types/TYP-07.png"
       }
@@ -4980,6 +5563,14 @@ window.DESIGN_MENU = {
       "source_credit": "Type pairing inspired by editorial and fashion references; no font files bundled.",
       "confidence": "medium",
       "source_type": "inspired",
+      "components": [
+        "carousel",
+        "card",
+        "map",
+        "badge",
+        "button"
+      ],
+      "component_note": "高反差时尚刊，商品轮播、活动场地地图与徽标",
       "images": {
         "cover": "assets/menu/types/TYP-08.png"
       }
@@ -5018,6 +5609,15 @@ window.DESIGN_MENU = {
       "confidence": "high",
       "source_type": "official_reference",
       "source_url": "https://developer.apple.com/design/human-interface-guidelines/",
+      "components": [
+        "button",
+        "field",
+        "otp",
+        "alert",
+        "badge",
+        "toast"
+      ],
+      "component_note": "44pt大触控按钮与验证码字段，演示动态字体和可读性底线",
       "images": {
         "cover": "assets/menu/refs/REF-01.png"
       }
@@ -5056,6 +5656,15 @@ window.DESIGN_MENU = {
       "confidence": "high",
       "source_type": "official_reference",
       "source_url": "https://m3.material.io/",
+      "components": [
+        "summary",
+        "table",
+        "button",
+        "field",
+        "badge",
+        "month"
+      ],
+      "component_note": "断点切换下用摘要卡、数据表与月历演示栅格与间距体系",
       "images": {
         "cover": "assets/menu/refs/REF-02.png"
       }
@@ -5094,6 +5703,15 @@ window.DESIGN_MENU = {
       "confidence": "high",
       "source_type": "official_reference",
       "source_url": "https://www.w3.org/TR/WCAG22/",
+      "components": [
+        "field",
+        "calendar",
+        "button",
+        "alert",
+        "badge",
+        "toast"
+      ],
+      "component_note": "可访问的日期选择器表单，验证焦点、对比度与语义错误提示",
       "images": {
         "cover": "assets/menu/refs/REF-03.png"
       }
@@ -5131,6 +5749,15 @@ window.DESIGN_MENU = {
       "confidence": "high",
       "source_type": "official_reference",
       "source_url": "https://www.refactoringui.com/",
+      "components": [
+        "card",
+        "button",
+        "field",
+        "alert",
+        "badge",
+        "pending"
+      ],
+      "component_note": "卡片、按钮与表单展示各状态，用灰度层级与间距建立主次",
       "images": {
         "cover": "assets/menu/refs/REF-04.png"
       }
@@ -5168,6 +5795,15 @@ window.DESIGN_MENU = {
       "confidence": "high",
       "source_type": "official_reference",
       "source_url": "https://en.wikipedia.org/wiki/The_Elements_of_Typographic_Style",
+      "components": [
+        "card",
+        "summary",
+        "field",
+        "timeline",
+        "badge",
+        "button"
+      ],
+      "component_note": "长文卡片配摘要与章节时间线，演示65字符行宽和行距节奏",
       "images": {
         "cover": "assets/menu/refs/REF-05.png"
       }
@@ -5206,6 +5842,15 @@ window.DESIGN_MENU = {
       "confidence": "high",
       "source_type": "official_reference",
       "source_url": "https://github.com/vercel-labs/web-interface-guidelines",
+      "components": [
+        "field",
+        "dropzone",
+        "button",
+        "alert",
+        "pending",
+        "toast"
+      ],
+      "component_note": "上传表单的加载空态与错误提示，检查键盘、对比度和真实渲染",
       "images": {
         "cover": "assets/menu/refs/REF-06.png"
       }
@@ -5244,6 +5889,15 @@ window.DESIGN_MENU = {
       "confidence": "high",
       "source_type": "official_reference",
       "source_url": "https://www.w3.org/WAI/ARIA/apg/",
+      "components": [
+        "button",
+        "popover",
+        "command",
+        "sortable",
+        "badge",
+        "field"
+      ],
+      "component_note": "键盘驱动的浮层菜单、命令面板与可排序列表演示焦点管理",
       "images": {
         "cover": "assets/menu/refs/REF-07.png"
       }
@@ -5282,6 +5936,15 @@ window.DESIGN_MENU = {
       "confidence": "high",
       "source_type": "official_reference",
       "source_url": "https://github.com/pbakaus/impeccable",
+      "components": [
+        "table",
+        "button",
+        "badge",
+        "alert",
+        "number",
+        "summary"
+      ],
+      "component_note": "反模式审核表与评分数字，用徽标和提示条标出AI模板感",
       "images": {
         "cover": "assets/menu/refs/REF-08.png"
       }
@@ -5321,6 +5984,15 @@ window.DESIGN_MENU = {
       "confidence": "high",
       "source_type": "official_reference",
       "source_url": "https://developer.apple.com/videos/play/wwdc2018/803/",
+      "components": [
+        "sortable",
+        "carousel",
+        "map",
+        "popover",
+        "toast",
+        "button"
+      ],
+      "component_note": "拖拽排序、轮播与地图手势，演示即时响应、动量与弹簧",
       "images": {
         "cover": "assets/menu/refs/REF-09.png"
       }
@@ -5360,10 +6032,1355 @@ window.DESIGN_MENU = {
       "confidence": "high",
       "source_type": "official_reference",
       "source_url": "https://tr.designtokens.org/format/",
+      "components": [
+        "table",
+        "field",
+        "badge",
+        "number",
+        "popover",
+        "button"
+      ],
+      "component_note": "Token表配筛选与大数字，用徽标和浮层演示三层变量审计",
       "images": {
         "cover": "assets/menu/refs/REF-10.png"
       }
     }
   ],
-  "images_checked_at": "2026-12-25"
+  "images_checked_at": "2026-12-25",
+  "component_system": {
+    "schema": "design-menu-components/1",
+    "version": "1.0.0",
+    "updated": "2026-12-26",
+    "source": "Workspace atlas CP-01…CP-20 + design-system.css; recipes classified by subagents.",
+    "note": "Component families add a live component sandbox on top of each Design Menu card. Recipes are recommended component sets, not a literal inventory of the source website.",
+    "families": [
+      {
+        "id": "button",
+        "atlas_id": "CP-12",
+        "name": "DsButton",
+        "name_zh": "按钮",
+        "group": "行动 Action",
+        "summary": "主/次/幽灵/大号按钮；CTA 与操作。",
+        "default_variant": "solid",
+        "variants": [
+          {
+            "id": "solid",
+            "label": "实心",
+            "hint": "主按钮用强调色实心填充；次按钮描边；补充操作可用文字。"
+          },
+          {
+            "id": "outline",
+            "label": "描边",
+            "hint": "主按钮只用强调色描边；次按钮为幽灵文字；减少大面积实心色。"
+          },
+          {
+            "id": "pill",
+            "label": "胶囊",
+            "hint": "按钮全圆角胶囊，主按钮强调色填充；保留高 44px 的触控区。"
+          },
+          {
+            "id": "ghost",
+            "label": "幽灵",
+            "hint": "按钮只用文字与轻底色，无实心大色块；悬停时出现浅色背景。"
+          }
+        ]
+      },
+      {
+        "id": "field",
+        "atlas_id": "CP-14",
+        "name": "DsField",
+        "name_zh": "表单字段",
+        "group": "输入 Input",
+        "summary": "标签 + 输入框 + 提示；表单、搜索与订阅。",
+        "default_variant": "boxed",
+        "variants": [
+          {
+            "id": "boxed",
+            "label": "方框",
+            "hint": "标签在上，输入框使用包围式描边，提示文字在下。"
+          },
+          {
+            "id": "underline",
+            "label": "下划线",
+            "hint": "输入只保留底部细线，无四周边框；标签与提示仍保留。"
+          },
+          {
+            "id": "search",
+            "label": "搜索",
+            "hint": "带前置搜索图标的单行输入，无标签，适合全局搜索。"
+          },
+          {
+            "id": "area",
+            "label": "多行",
+            "hint": "多行文本域 + 标签 + 字符提示，可用于写一段话。"
+          }
+        ]
+      },
+      {
+        "id": "card",
+        "atlas_id": "CP-13",
+        "name": "DsCard",
+        "name_zh": "卡片",
+        "group": "内容 Content",
+        "summary": "内容卡片、功能卡、文章卡、商品卡。",
+        "default_variant": "elevated",
+        "variants": [
+          {
+            "id": "elevated",
+            "label": "浮起",
+            "hint": "卡片用轻阴影浮在背景上，留白与圆角更明显。"
+          },
+          {
+            "id": "outlined",
+            "label": "描边",
+            "hint": "卡片用细描边区分轮廓，不使用明显阴影。"
+          },
+          {
+            "id": "flat",
+            "label": "平铺",
+            "hint": "卡片用低对比底色平铺，无阴影；层次靠留白和字号。"
+          },
+          {
+            "id": "split",
+            "label": "分栏",
+            "hint": "左文右图的横向内容卡，图文分成两栏；窄屏改为堆叠。"
+          }
+        ]
+      },
+      {
+        "id": "badge",
+        "atlas_id": "CP-15",
+        "name": "DsBadge",
+        "name_zh": "徽标",
+        "group": "内容 Content",
+        "summary": "状态、分类、标签徽标。",
+        "default_variant": "soft",
+        "variants": [
+          {
+            "id": "soft",
+            "label": "柔色",
+            "hint": "徽标用强调色的浅底，文字用同色系深色。"
+          },
+          {
+            "id": "outline",
+            "label": "描边",
+            "hint": "透明底 + 细描边，文字使用当前墨色。"
+          },
+          {
+            "id": "solid",
+            "label": "实心",
+            "hint": "徽标用强调色实心填充，文字使用对比色。"
+          }
+        ]
+      },
+      {
+        "id": "table",
+        "atlas_id": "CP-09",
+        "name": "UiDataTable",
+        "name_zh": "数据表格",
+        "group": "数据 Data",
+        "summary": "多列数据表格：表头、行、状态列。",
+        "default_variant": "comfortable",
+        "variants": [
+          {
+            "id": "comfortable",
+            "label": "舒适",
+            "hint": "行高更宽松，单元格间留足呼吸感，适合 3–5 列。"
+          },
+          {
+            "id": "compact",
+            "label": "紧凑",
+            "hint": "压缩行高与单元格留白，优先显示更多行。"
+          },
+          {
+            "id": "striped",
+            "label": "隔行",
+            "hint": "隔行使用弱底色，表头不加粗重黑线。"
+          }
+        ]
+      },
+      {
+        "id": "alert",
+        "atlas_id": "CP-16",
+        "name": "DsAlert",
+        "name_zh": "提示条",
+        "group": "反馈 Feedback",
+        "summary": "页面内的信息/成功/警告提示条。",
+        "default_variant": "info",
+        "variants": [
+          {
+            "id": "info",
+            "label": "信息",
+            "hint": "信息提示：左侧细语义边 + 标题 + 说明。"
+          },
+          {
+            "id": "success",
+            "label": "成功",
+            "hint": "成功提示：使用成功语义色边与文案，不只依赖颜色。"
+          },
+          {
+            "id": "warning",
+            "label": "警示",
+            "hint": "警示提示：使用警示语义色边与明确下一步。"
+          }
+        ]
+      },
+      {
+        "id": "toast",
+        "atlas_id": "CP-01",
+        "name": "UiToast",
+        "name_zh": "消息提示",
+        "group": "反馈 Feedback",
+        "summary": "操作后的短暂反馈消息，成功/错误/可撤销。",
+        "default_variant": "success",
+        "variants": [
+          {
+            "id": "success",
+            "label": "成功",
+            "hint": "右下角浮出的成功消息，图标 + 一行文案。"
+          },
+          {
+            "id": "error",
+            "label": "错误",
+            "hint": "错误消息带图标与明确原因，提供重试操作。"
+          },
+          {
+            "id": "action",
+            "label": "可撤销",
+            "hint": "行内反馈条：左边说明，右边「撤销」操作。"
+          }
+        ]
+      },
+      {
+        "id": "number",
+        "atlas_id": "CP-04",
+        "name": "UiAnimatedNumber",
+        "name_zh": "数字滚动",
+        "group": "数据 Data",
+        "summary": "大数字指标、计数、金额或统计。",
+        "default_variant": "single",
+        "variants": [
+          {
+            "id": "single",
+            "label": "单一大数",
+            "hint": "一个大数字 + 一行指标说明，数字是视觉焦点。"
+          },
+          {
+            "id": "trio",
+            "label": "三栏",
+            "hint": "三栏并排的指标数字，每栏带单位与说明。"
+          },
+          {
+            "id": "trend",
+            "label": "带趋势",
+            "hint": "大数字配趋势徽标（+18%）与一行周期说明。"
+          }
+        ]
+      },
+      {
+        "id": "carousel",
+        "atlas_id": "CP-05",
+        "name": "UiCarousel",
+        "name_zh": "轮播图",
+        "group": "内容 Content",
+        "summary": "横向轮播、推荐卡、图集。",
+        "default_variant": "peek",
+        "variants": [
+          {
+            "id": "peek",
+            "label": "露边",
+            "hint": "横向滚动卡列，下一张露出边缘，提示可滑动。"
+          },
+          {
+            "id": "grid",
+            "label": "网格",
+            "hint": "以 2–3 列网格展示同一组卡片，无横向滚动。"
+          },
+          {
+            "id": "full",
+            "label": "全幅",
+            "hint": "一张大卡片占满整行，底部用圆点显示页数。"
+          }
+        ]
+      },
+      {
+        "id": "command",
+        "atlas_id": "CP-02",
+        "name": "UiCommandPalette",
+        "name_zh": "搜索命令面板",
+        "group": "导航 Navigation",
+        "summary": "⌘K 命令面板 / 全局搜索 / 结果列表。",
+        "default_variant": "overlay",
+        "variants": [
+          {
+            "id": "overlay",
+            "label": "浮层",
+            "hint": "居中浮层：搜索输入 + 分组结果 + 键盘提示。"
+          },
+          {
+            "id": "inline",
+            "label": "行内",
+            "hint": "页面内展开的搜索区：输入框 + 若干建议结果。"
+          }
+        ]
+      },
+      {
+        "id": "otp",
+        "atlas_id": "CP-03",
+        "name": "UiOTPInput",
+        "name_zh": "验证码输入",
+        "group": "输入 Input",
+        "summary": "验证码分格输入。",
+        "default_variant": "boxes",
+        "variants": [
+          {
+            "id": "boxes",
+            "label": "方格",
+            "hint": "6 个分隔的方形验证码格，当前格有焦点。"
+          },
+          {
+            "id": "underline",
+            "label": "下划线",
+            "hint": "6 个只用底部线的输入位，数字居中。"
+          },
+          {
+            "id": "pill",
+            "label": "胶囊",
+            "hint": "6 个胶囊形输入位，强调色填充当前格。"
+          }
+        ]
+      },
+      {
+        "id": "calendar",
+        "atlas_id": "CP-07",
+        "name": "UiCalendar",
+        "name_zh": "日历 / 日期选择",
+        "group": "输入 Input",
+        "summary": "日期选择、月历与日期范围。",
+        "default_variant": "picker",
+        "variants": [
+          {
+            "id": "picker",
+            "label": "日期选择",
+            "hint": "紧凑单月日历 + 一个已选日期，可嵌入表单。"
+          },
+          {
+            "id": "range",
+            "label": "日期范围",
+            "hint": "起止两个日期高亮，中间日期为浅色范围。"
+          }
+        ]
+      },
+      {
+        "id": "dropzone",
+        "atlas_id": "CP-08",
+        "name": "UiFileDropzone",
+        "name_zh": "文件上传区",
+        "group": "输入 Input",
+        "summary": "拖拽上传区与文件列表。",
+        "default_variant": "dashed",
+        "variants": [
+          {
+            "id": "dashed",
+            "label": "虚线",
+            "hint": "虚线边框的上传区 + 文件图标 + 一句提示。"
+          },
+          {
+            "id": "compact",
+            "label": "紧凑",
+            "hint": "紧贴输入区的单行上传按钮 + 已选文件列表。"
+          },
+          {
+            "id": "tinted",
+            "label": "色底",
+            "hint": "用强调色浅底的填充上传区，配文件列表。"
+          }
+        ]
+      },
+      {
+        "id": "map",
+        "atlas_id": "CP-11",
+        "name": "UiMap",
+        "name_zh": "地图",
+        "group": "地图 Map",
+        "summary": "地图、地点、路线。",
+        "default_variant": "light",
+        "variants": [
+          {
+            "id": "light",
+            "label": "浅色",
+            "hint": "浅色地图画布、圆角地点卡与单个图钉。"
+          },
+          {
+            "id": "dark",
+            "label": "深色",
+            "hint": "深色地图画布、白色地点文字与高亮图钉。"
+          }
+        ]
+      },
+      {
+        "id": "sortable",
+        "atlas_id": "CP-06",
+        "name": "UiSortableList",
+        "name_zh": "拖拽排序",
+        "group": "输入 Input",
+        "summary": "带拖柄的可排序列表。",
+        "default_variant": "handle",
+        "variants": [
+          {
+            "id": "handle",
+            "label": "拖柄",
+            "hint": "每行左侧是六点拖柄，任务文字与拖拽提示。"
+          },
+          {
+            "id": "numbered",
+            "label": "编号",
+            "hint": "每行左侧换成编号，拖动时保持顺序状态。"
+          }
+        ]
+      },
+      {
+        "id": "popover",
+        "atlas_id": "CP-10",
+        "name": "UiPopover",
+        "name_zh": "气泡浮层",
+        "group": "浮层 Overlay",
+        "summary": "锚定在触发器旁的气泡菜单/浮层。",
+        "default_variant": "menu",
+        "variants": [
+          {
+            "id": "menu",
+            "label": "菜单",
+            "hint": "点击按钮后弹出的 4 项操作菜单，含一条分隔线。"
+          },
+          {
+            "id": "tip",
+            "label": "提示",
+            "hint": "悬停信息图标后弹出的短提示气泡，带小箭头。"
+          }
+        ]
+      },
+      {
+        "id": "timeline",
+        "atlas_id": "CP-17",
+        "name": "ArTimelineItem",
+        "name_zh": "记录时间线",
+        "group": "内容 Content",
+        "summary": "时间线 / 记录条目。",
+        "default_variant": "line",
+        "variants": [
+          {
+            "id": "line",
+            "label": "线式",
+            "hint": "时间轴 + 小圆点 + 日期 + 一段记录，列表纵向排列。"
+          },
+          {
+            "id": "cards",
+            "label": "卡片",
+            "hint": "记录被包成一张张小卡，左侧保留日期与状态。"
+          }
+        ]
+      },
+      {
+        "id": "summary",
+        "atlas_id": "CP-18",
+        "name": "ArSummaryCard",
+        "name_zh": "摘要筛选卡",
+        "group": "数据 Data",
+        "summary": "摘要 / 筛选卡（通常 2–3 张并列）。",
+        "default_variant": "trio",
+        "variants": [
+          {
+            "id": "trio",
+            "label": "三张",
+            "hint": "三张并列摘要卡，每张一个数字 + 标签 + 箭头。"
+          },
+          {
+            "id": "single",
+            "label": "单张",
+            "hint": "单张横向摘要条：图标 + 说明 + 数字。"
+          }
+        ]
+      },
+      {
+        "id": "month",
+        "atlas_id": "CP-19",
+        "name": "ArMonthWeekCalendar",
+        "name_zh": "月/周日历",
+        "group": "输入 Input",
+        "summary": "月/周切换日历。",
+        "default_variant": "month",
+        "variants": [
+          {
+            "id": "month",
+            "label": "月",
+            "hint": "6 行月历，今天与已选日期高亮。"
+          },
+          {
+            "id": "week",
+            "label": "周",
+            "hint": "单周 7 列，突出本周与某一天的事件条。"
+          }
+        ]
+      },
+      {
+        "id": "pending",
+        "atlas_id": "CP-20",
+        "name": "ArPendingCard",
+        "name_zh": "待确认候选卡",
+        "group": "数据 Data",
+        "summary": "待确认候选卡 / 建议 / 审核条目。",
+        "default_variant": "card",
+        "variants": [
+          {
+            "id": "card",
+            "label": "卡片",
+            "hint": "一张待确认卡：来源说明 + 建议内容 + 接受/忽略。"
+          },
+          {
+            "id": "row",
+            "label": "行",
+            "hint": "一张紧凑的待确认行：一句建议 + 两个小操作。"
+          }
+        ]
+      }
+    ],
+    "recipes": {
+      "WEB-01": {
+        "components": [
+          "button",
+          "number",
+          "carousel",
+          "badge",
+          "toast"
+        ],
+        "note": "居中单品舞台：蓝胶囊按钮、价格数字、轮播与新品徽标"
+      },
+      "WEB-02": {
+        "components": [
+          "table",
+          "summary",
+          "number",
+          "badge",
+          "alert",
+          "button"
+        ],
+        "note": "白底网格账本：交易表、汇总数字与测试模式提示条"
+      },
+      "WEB-03": {
+        "components": [
+          "command",
+          "table",
+          "pending",
+          "badge",
+          "sortable",
+          "button"
+        ],
+        "note": "暗场工作台：⌘K 命令面板、问题表与待分诊条目"
+      },
+      "WEB-04": {
+        "components": [
+          "table",
+          "badge",
+          "timeline",
+          "number",
+          "toast",
+          "button"
+        ],
+        "note": "白场部署台：部署表、构建时间线、耗时数字与成功提示"
+      },
+      "WEB-05": {
+        "components": [
+          "field",
+          "card",
+          "carousel",
+          "dropzone",
+          "button",
+          "toast"
+        ],
+        "note": "白卡 prompt 场：竖幅轮播、参考图拖拽区与生成提示"
+      },
+      "WEB-06": {
+        "components": [
+          "card",
+          "button",
+          "field",
+          "calendar",
+          "map",
+          "badge"
+        ],
+        "note": "暖白邀约弹窗：搜索字段、日期选择、地图与优惠徽标"
+      },
+      "WEB-07": {
+        "components": [
+          "table",
+          "command",
+          "badge",
+          "month",
+          "card",
+          "button"
+        ],
+        "note": "白纸文档页：数据库表、⌘K 搜索、标签与月历视图"
+      },
+      "WEB-08": {
+        "components": [
+          "carousel",
+          "button",
+          "table",
+          "number",
+          "badge",
+          "toast"
+        ],
+        "note": "黑场轮播巨字：白胶囊按钮配订单表、销量数字与成功提示"
+      },
+      "WEB-09": {
+        "components": [
+          "field",
+          "card",
+          "sortable",
+          "badge",
+          "toast",
+          "button"
+        ],
+        "note": "近黑播放器壳：搜索字段、提示卡、可排序歌单与徽标"
+      },
+      "WEB-10": {
+        "components": [
+          "field",
+          "button",
+          "carousel",
+          "card",
+          "otp",
+          "popover"
+        ],
+        "note": "红幕影院：邮箱字段与红按钮，片墙轮播、验证码与语言浮层"
+      },
+      "WEB-11": {
+        "components": [
+          "field",
+          "card",
+          "timeline",
+          "number",
+          "badge",
+          "button"
+        ],
+        "note": "邮箱注册条接PR评审卡，时间线、状态徽标与225M+数字点题"
+      },
+      "WEB-12": {
+        "components": [
+          "number",
+          "card",
+          "badge",
+          "field",
+          "table",
+          "button"
+        ],
+        "note": "44%/48%巨号数据配Jira看板卡，状态表格加筛选字段"
+      },
+      "WEB-13": {
+        "components": [
+          "field",
+          "card",
+          "timeline",
+          "badge",
+          "button"
+        ],
+        "note": "Slack窗内AI输入字段与消息时间线，配双紫按钮和徽标"
+      },
+      "WEB-14": {
+        "components": [
+          "alert",
+          "button",
+          "badge",
+          "field",
+          "card",
+          "toast"
+        ],
+        "note": "lime公告条配白描边按钮、注册字段与提交成功提示"
+      },
+      "WEB-15": {
+        "components": [
+          "field",
+          "command",
+          "badge",
+          "dropzone",
+          "button",
+          "card"
+        ],
+        "note": "留白里的大圆角Prompt输入框，配建议胶囊与附件上传"
+      },
+      "WEB-16": {
+        "components": [
+          "card",
+          "summary",
+          "badge",
+          "button",
+          "timeline"
+        ],
+        "note": "黑通栏图卡配三张米色摘要卡，衬线标题加徽标时间线"
+      },
+      "WEB-17": {
+        "components": [
+          "carousel",
+          "card",
+          "badge",
+          "button",
+          "popover"
+        ],
+        "note": "45/55分栏产品卡配轮播箭头，紫标签与小按钮驱动"
+      },
+      "WEB-18": {
+        "components": [
+          "card",
+          "button",
+          "table",
+          "badge",
+          "carousel"
+        ],
+        "note": "方角细线卡片配双按钮，右栏新闻表格与推荐轮播"
+      },
+      "WEB-19": {
+        "components": [
+          "card",
+          "badge",
+          "field",
+          "command",
+          "sortable",
+          "button"
+        ],
+        "note": "深棕黑底错落图卡与描边标签，顶栏搜索弹出命令面板"
+      },
+      "WEB-20": {
+        "components": [
+          "button",
+          "card",
+          "carousel",
+          "badge",
+          "number",
+          "toast"
+        ],
+        "note": "深靛星空的双大按钮与角色卡，跑马灯轮播配社区数据"
+      },
+      "APP-01": {
+        "components": [
+          "sortable",
+          "field",
+          "badge",
+          "popover",
+          "toast",
+          "button"
+        ],
+        "note": "三栏待办靠可排序清单、分组徽标与快捷新增演示"
+      },
+      "APP-02": {
+        "components": [
+          "number",
+          "badge",
+          "table",
+          "toast",
+          "field",
+          "button"
+        ],
+        "note": "登机口大数字、状态徽标与航班看板表，配实时提醒"
+      },
+      "APP-03": {
+        "components": [
+          "carousel",
+          "card",
+          "badge",
+          "sortable",
+          "field",
+          "button"
+        ],
+        "note": "收听进度卡横滑，彩色分类徽标与可排序播放队列"
+      },
+      "APP-04": {
+        "components": [
+          "field",
+          "badge",
+          "popover",
+          "card",
+          "command",
+          "button"
+        ],
+        "note": "Markdown 编辑器配标签胶囊、主题浮层与 ⌘K 搜索"
+      },
+      "APP-05": {
+        "components": [
+          "carousel",
+          "card",
+          "badge",
+          "alert",
+          "button"
+        ],
+        "note": "暖色大卡横滑内容库，分类胶囊与黄色促销提示条"
+      },
+      "APP-06": {
+        "components": [
+          "card",
+          "calendar",
+          "number",
+          "carousel",
+          "toast",
+          "button"
+        ],
+        "note": "深蓝练习卡配每日日历、连续天数与横滑睡眠故事"
+      },
+      "APP-07": {
+        "components": [
+          "timeline",
+          "calendar",
+          "map",
+          "badge",
+          "dropzone",
+          "button"
+        ],
+        "note": "照片日记用时间线、日历与地图回顾，拖拽补照片"
+      },
+      "APP-08": {
+        "components": [
+          "month",
+          "field",
+          "popover",
+          "badge",
+          "calendar",
+          "button"
+        ],
+        "note": "月历周览配自然语言输入、事件浮层与彩色分类"
+      },
+      "APP-09": {
+        "components": [
+          "card",
+          "number",
+          "popover",
+          "timeline",
+          "carousel",
+          "button"
+        ],
+        "note": "纯黑模式卡配数据墙、线稿浮层与生成音景记录"
+      },
+      "APP-10": {
+        "components": [
+          "number",
+          "calendar",
+          "badge",
+          "toast",
+          "summary",
+          "button"
+        ],
+        "note": "超大连续天数、打卡日历、统计摘要与完成反馈"
+      },
+      "APP-11": {
+        "components": [
+          "command",
+          "field",
+          "badge",
+          "popover",
+          "button"
+        ],
+        "note": "黑场红光配胶囊搜索坞，用命令面板、快捷键徽标和浮层做调用演示"
+      },
+      "APP-12": {
+        "components": [
+          "field",
+          "card",
+          "carousel",
+          "toast",
+          "button"
+        ],
+        "note": "奶油格纹海报内演示胶囊搜索、白底隐私设置卡与层叠标签轮播"
+      },
+      "APP-13": {
+        "components": [
+          "card",
+          "badge",
+          "summary",
+          "pending",
+          "toast",
+          "button"
+        ],
+        "note": "天空玻璃卡叠白底邮件列表，用彩色标签、分流摘要与 AI 草稿"
+      },
+      "APP-14": {
+        "components": [
+          "number",
+          "summary",
+          "card",
+          "table",
+          "badge",
+          "button"
+        ],
+        "note": "纯黑磨砂账户页，用超大余额、三格统计卡和交易表做演示"
+      },
+      "APP-15": {
+        "components": [
+          "number",
+          "card",
+          "badge",
+          "table",
+          "toast",
+          "button"
+        ],
+        "note": "荧光绿黑白硬切，大余额、白色圆角卡和霓虹账本表做转账演示"
+      },
+      "APP-16": {
+        "components": [
+          "number",
+          "field",
+          "card",
+          "table",
+          "alert",
+          "button"
+        ],
+        "note": "白底大字报，荧光绿胶囊配汇率表单、费率表与大金额提示"
+      },
+      "APP-17": {
+        "components": [
+          "card",
+          "sortable",
+          "field",
+          "badge",
+          "popover",
+          "button"
+        ],
+        "note": "奶油纸白便签卡墙，拖柄排序、彩色描边与编辑浮层做笔记演示"
+      },
+      "APP-18": {
+        "components": [
+          "card",
+          "timeline",
+          "number",
+          "badge",
+          "field",
+          "button"
+        ],
+        "note": "芥末黄与白纸菜谱，衬线卡配步骤时间线、用量字段和食材徽标"
+      },
+      "APP-19": {
+        "components": [
+          "number",
+          "card",
+          "carousel",
+          "month",
+          "map",
+          "button"
+        ],
+        "note": "暮色绿面积图白卡，大数字、建议轮播、月历和跑步路线"
+      },
+      "APP-20": {
+        "components": [
+          "carousel",
+          "field",
+          "card",
+          "dropzone",
+          "badge",
+          "button"
+        ],
+        "note": "近黑暗房编辑台，胶片预设轮播、参数滑块与 RAW 拖拽导入"
+      },
+      "LAY-01": {
+        "components": [
+          "button",
+          "field",
+          "number",
+          "badge",
+          "toast"
+        ],
+        "note": "居中大字后只留单CTA，配订阅输入与信任数据"
+      },
+      "LAY-02": {
+        "components": [
+          "otp",
+          "field",
+          "button",
+          "card",
+          "badge",
+          "toast"
+        ],
+        "note": "左文右界面，用登录卡演示验证码、输入框与验证按钮"
+      },
+      "LAY-03": {
+        "components": [
+          "command",
+          "table",
+          "number",
+          "badge",
+          "button",
+          "toast"
+        ],
+        "note": "产品大窗主打命令面板，配指标、表格与操作反馈"
+      },
+      "LAY-04": {
+        "components": [
+          "card",
+          "month",
+          "number",
+          "map",
+          "summary",
+          "button"
+        ],
+        "note": "便当格用功能卡承载月历、地图、指标与摘要"
+      },
+      "LAY-05": {
+        "components": [
+          "carousel",
+          "number",
+          "badge",
+          "timeline",
+          "button",
+          "toast"
+        ],
+        "note": "全幅轮播叠加评分徽标，底部时间线与CTA收口"
+      },
+      "LAY-06": {
+        "components": [
+          "timeline",
+          "summary",
+          "table",
+          "popover",
+          "field",
+          "button"
+        ],
+        "note": "窄栏长文以时间线与摘要卡分段，脚注用浮层"
+      },
+      "LAY-07": {
+        "components": [
+          "button",
+          "card",
+          "command",
+          "number",
+          "badge",
+          "toast"
+        ],
+        "note": "深底光晕托起 CTA 与产品窗，命令面板演示 AI 搜索，数字徽标点睛"
+      },
+      "LAY-08": {
+        "components": [
+          "field",
+          "card",
+          "badge",
+          "popover",
+          "toast",
+          "button"
+        ],
+        "note": "居中搜索框配分类徽标、图片卡流与筛选浮层，收藏轻提示和按钮收口"
+      },
+      "LAY-09": {
+        "components": [
+          "number",
+          "card",
+          "badge",
+          "summary",
+          "carousel",
+          "button"
+        ],
+        "note": "数字与客户引语卡为证，摘要卡、徽标与轮播补强信任，按钮引导转化"
+      },
+      "LAY-10": {
+        "components": [
+          "card",
+          "badge",
+          "field",
+          "popover",
+          "toast",
+          "button"
+        ],
+        "note": "卡片墙配顶部分类徽标与筛选浮层，搜索字段、按钮与轻提示做操作"
+      },
+      "LAY-11": {
+        "components": [
+          "card",
+          "month",
+          "timeline",
+          "sortable",
+          "number",
+          "button"
+        ],
+        "note": "App 壳以卡片、月历、时间线与可排序清单承载记录，数字和按钮操作"
+      },
+      "LAY-12": {
+        "components": [
+          "card",
+          "map",
+          "number",
+          "toast",
+          "badge",
+          "button"
+        ],
+        "note": "设备框内地图界面配悬浮卡片，数字、徽标与轻提示环绕，按钮引导下载"
+      },
+      "PAL-01": {
+        "components": [
+          "card",
+          "carousel",
+          "number",
+          "badge",
+          "button"
+        ],
+        "note": "冷白硬件页，用商品卡、图集轮播与规格数字示范"
+      },
+      "PAL-02": {
+        "components": [
+          "table",
+          "number",
+          "badge",
+          "toast",
+          "button"
+        ],
+        "note": "极光金融后台，以交易表、金额指标与状态反馈演示"
+      },
+      "PAL-03": {
+        "components": [
+          "command",
+          "sortable",
+          "badge",
+          "toast",
+          "button"
+        ],
+        "note": "墨夜开发者工具，命令面板配可排序议题与状态徽标"
+      },
+      "PAL-04": {
+        "components": [
+          "summary",
+          "timeline",
+          "calendar",
+          "field",
+          "badge",
+          "button"
+        ],
+        "note": "纸白知识库，摘要卡、更新线与日期筛选表单"
+      },
+      "PAL-05": {
+        "components": [
+          "carousel",
+          "card",
+          "sortable",
+          "badge",
+          "button"
+        ],
+        "note": "黑胶音乐应用，专辑轮播、歌曲排序队列与播放按钮"
+      },
+      "PAL-06": {
+        "components": [
+          "table",
+          "command",
+          "dropzone",
+          "badge",
+          "button"
+        ],
+        "note": "开发者白板，议题表格、命令搜索与附件拖拽区"
+      },
+      "PAL-07": {
+        "components": [
+          "card",
+          "pending",
+          "summary",
+          "timeline",
+          "badge",
+          "button"
+        ],
+        "note": "象牙研究出版，待审候选卡、摘要与时间线"
+      },
+      "PAL-08": {
+        "components": [
+          "sortable",
+          "popover",
+          "badge",
+          "toast",
+          "button"
+        ],
+        "note": "社区夜色，成员排序列表、浮层菜单与在线状态徽标"
+      },
+      "TYP-01": {
+        "components": [
+          "field",
+          "otp",
+          "alert",
+          "toast",
+          "button"
+        ],
+        "note": "系统清晰登录页，字段、分格验证码与错误提示"
+      },
+      "TYP-02": {
+        "components": [
+          "command",
+          "table",
+          "alert",
+          "badge",
+          "button"
+        ],
+        "note": "技术中性文档，命令搜索、接口表格与提示条"
+      },
+      "TYP-03": {
+        "components": [
+          "card",
+          "summary",
+          "timeline",
+          "badge",
+          "button"
+        ],
+        "note": "编辑衬线长文，文章卡、摘要与发表时间线"
+      },
+      "TYP-04": {
+        "components": [
+          "month",
+          "timeline",
+          "field",
+          "toast",
+          "button"
+        ],
+        "note": "宋体人文记录，月周日历、时间线与书写字段"
+      },
+      "TYP-05": {
+        "components": [
+          "number",
+          "table",
+          "badge",
+          "toast",
+          "button"
+        ],
+        "note": "等宽数据面板，大数字指标、数据表与状态徽标"
+      },
+      "TYP-06": {
+        "components": [
+          "month",
+          "number",
+          "card",
+          "toast",
+          "button"
+        ],
+        "note": "圆润疗愈应用，月历打卡、连续天数与陪伴卡片"
+      },
+      "TYP-07": {
+        "components": [
+          "number",
+          "field",
+          "table",
+          "toast",
+          "button"
+        ],
+        "note": "粗黑金融支付，大号金额、转账字段与交易表"
+      },
+      "TYP-08": {
+        "components": [
+          "carousel",
+          "card",
+          "map",
+          "badge",
+          "button"
+        ],
+        "note": "高反差时尚刊，商品轮播、活动场地地图与徽标"
+      },
+      "REF-01": {
+        "components": [
+          "button",
+          "field",
+          "otp",
+          "alert",
+          "badge",
+          "toast"
+        ],
+        "note": "44pt大触控按钮与验证码字段，演示动态字体和可读性底线"
+      },
+      "REF-02": {
+        "components": [
+          "summary",
+          "table",
+          "button",
+          "field",
+          "badge",
+          "month"
+        ],
+        "note": "断点切换下用摘要卡、数据表与月历演示栅格与间距体系"
+      },
+      "REF-03": {
+        "components": [
+          "field",
+          "calendar",
+          "button",
+          "alert",
+          "badge",
+          "toast"
+        ],
+        "note": "可访问的日期选择器表单，验证焦点、对比度与语义错误提示"
+      },
+      "REF-04": {
+        "components": [
+          "card",
+          "button",
+          "field",
+          "alert",
+          "badge",
+          "pending"
+        ],
+        "note": "卡片、按钮与表单展示各状态，用灰度层级与间距建立主次"
+      },
+      "REF-05": {
+        "components": [
+          "card",
+          "summary",
+          "field",
+          "timeline",
+          "badge",
+          "button"
+        ],
+        "note": "长文卡片配摘要与章节时间线，演示65字符行宽和行距节奏"
+      },
+      "REF-06": {
+        "components": [
+          "field",
+          "dropzone",
+          "button",
+          "alert",
+          "pending",
+          "toast"
+        ],
+        "note": "上传表单的加载空态与错误提示，检查键盘、对比度和真实渲染"
+      },
+      "REF-07": {
+        "components": [
+          "button",
+          "popover",
+          "command",
+          "sortable",
+          "badge",
+          "field"
+        ],
+        "note": "键盘驱动的浮层菜单、命令面板与可排序列表演示焦点管理"
+      },
+      "REF-08": {
+        "components": [
+          "table",
+          "button",
+          "badge",
+          "alert",
+          "number",
+          "summary"
+        ],
+        "note": "反模式审核表与评分数字，用徽标和提示条标出AI模板感"
+      },
+      "REF-09": {
+        "components": [
+          "sortable",
+          "carousel",
+          "map",
+          "popover",
+          "toast",
+          "button"
+        ],
+        "note": "拖拽排序、轮播与地图手势，演示即时响应、动量与弹簧"
+      },
+      "REF-10": {
+        "components": [
+          "table",
+          "field",
+          "badge",
+          "number",
+          "popover",
+          "button"
+        ],
+        "note": "Token表配筛选与大数字，用徽标和浮层演示三层变量审计"
+      }
+    }
+  }
 };

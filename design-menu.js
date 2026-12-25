@@ -31,8 +31,10 @@
   const sectionById = new Map((DATA.sections || []).map((s) => [s.id, s]));
   const rules = DATA.selection_rules || {};
   const STORAGE_KEY = 'design-menu-v1';
+  const COMPONENT_STORAGE_KEY = 'design-menu-components-v1';
   const DEFAULT_VISIBLE = 8;
-  const MAX_NOTE = 1100;
+  const MAX_PROMPT = 1600;
+  const MAX_COMPONENT_PICKS = 6;
   const sectionOrder = (DATA.sections || []).map((s) => s.id);
   const sectionEntries = new Map(sectionOrder.map((id) => [id, []]));
   for (const entry of entries) {
@@ -44,11 +46,17 @@
     onlySelected: false,
     expanded: new Set(),
     search: '',
+    componentPicks: {},
+    componentCart: [],
   };
   let lastDetailTrigger = null;
   let lastPromptTrigger = null;
   let toastTimer = 0;
   let undoSnapshot = null;
+  let activeStudioEntry = null;
+  let activeStudioFamily = null;
+  let activeStudioTab = 'components';
+  let activeStudioMode = 'live';
 
   const tabs = $('#dm-theme-toggle');
   const searchInput = $('#dm-search');
@@ -62,13 +70,33 @@
   const dock = $('#dm-dock');
   const headerCount = $('#dm-header-count');
   const dockCount = $('#dm-dock-count');
+  const dockComponents = $('#dm-dock-components');
+  const dockCompCount = $('#dm-dock-comp-count');
   const openMenuBtn = $('#dm-open-menu');
   const detailDialog = $('#dm-detail');
   const promptDialog = $('#dm-prompt');
   const detailBody = $('#dm-detail-body');
   const detailTitle = $('#dm-detail-title');
   const detailEyebrow = $('#dm-detail-eyebrow');
+  const detailId = $('#dm-detail-id');
+  const detailSection = $('#dm-detail-section');
+  const studioSummary = $('#dm-studio-summary');
+  const previewHost = $('#dm-studio-preview');
+  const shotsHost = $('#dm-studio-shots');
+  const studioViewport = $('#dm-studio-viewport');
+  const studioAdd = $('#dm-studio-add');
+  const studioAddStatus = $('#dm-studio-add-status');
+  const studioCompList = $('#dm-comp-list');
+  const studioCompCount = $('#dm-studio-comp-count');
+  const studioCompNote = $('#dm-studio-component-note');
+  const studioPanelComponents = $('#dm-studio-panel-components');
+  const studioPanelDetails = $('#dm-studio-panel-details');
+  const studioTabs = $$('.dm-studio__tab');
+  const studioModes = $$('.dm-studio__mode');
+  const studioLive = $('#dm-studio-live');
   const selectedList = $('#dm-selected');
+  const selectedCompList = $('#dm-selected-components');
+  const selectedCompCount = $('#dm-comp-selected-count');
   const promptOutput = $('#dm-prompt-output');
   const promptCount = $('#dm-prompt-count');
   const userNote = $('#dm-user-note');
@@ -108,6 +136,114 @@
   }
   function selectedCount() { return getSelectedIds().length; }
   function isSelected(id) { return getSelectedIds().includes(id); }
+  const componentFamilies = new Map((DATA.component_system?.families || []).map((f) => [f.id, f]));
+
+  function familyOf(id) { return componentFamilies.get(id) || null; }
+  function componentKey(entryId, familyId) { return `${entryId}::${familyId}`; }
+  function splitComponentKey(key) {
+    const i = String(key || '').indexOf('::');
+    return i < 0 ? [null, null] : [key.slice(0, i), key.slice(i + 2)];
+  }
+  function getChosenVariant(entryId, familyId) {
+    const family = familyOf(familyId);
+    const entry = byId.get(entryId);
+    if (!family || !entry || !(entry.components || []).includes(familyId)) return null;
+    const picked = state.componentPicks[entryId] && state.componentPicks[entryId][familyId];
+    return family.variants.some((v) => v.id === picked) ? picked : family.default_variant;
+  }
+  function getVariantObject(family, variantId) {
+    if (!family) return null;
+    return family.variants.find((v) => v.id === variantId) || family.variants.find((v) => v.id === family.default_variant) || family.variants[0] || null;
+  }
+  function pickedComponents() {
+    return state.componentCart.map((key) => {
+      const [entryId, familyId] = splitComponentKey(key);
+      const entry = byId.get(entryId);
+      const family = familyOf(familyId);
+      if (!entry || !family || !(entry.components || []).includes(familyId)) return null;
+      const variantId = getChosenVariant(entryId, familyId);
+      return { key, entry, family, variantId, variant: getVariantObject(family, variantId) };
+    }).filter(Boolean);
+  }
+  function isComponentPicked(entryId, familyId) {
+    return state.componentCart.includes(componentKey(entryId, familyId));
+  }
+  function saveComponentState() {
+    try {
+      localStorage.setItem(COMPONENT_STORAGE_KEY, JSON.stringify({ version: 1, picks: state.componentPicks, cart: state.componentCart }));
+    } catch {}
+  }
+  function loadComponentState() {
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(COMPONENT_STORAGE_KEY) || 'null'); } catch {}
+    if (!raw || typeof raw !== 'object') return;
+    const picks = {};
+    if (raw.picks && typeof raw.picks === 'object') {
+      for (const entry of entries) {
+        const incoming = raw.picks[entry.id];
+        if (!incoming || typeof incoming !== 'object') continue;
+        const clean = {};
+        for (const familyId of entry.components || []) {
+          const family = familyOf(familyId);
+          if (!family) continue;
+          const variantId = incoming[familyId];
+          if (family.variants.some((v) => v.id === variantId)) clean[familyId] = variantId;
+        }
+        if (Object.keys(clean).length) picks[entry.id] = clean;
+      }
+    }
+    const cart = [];
+    if (Array.isArray(raw.cart)) {
+      for (const key of raw.cart) {
+        const [entryId, familyId] = splitComponentKey(key);
+        const entry = byId.get(entryId);
+        const family = familyOf(familyId);
+        if (!entry || !family || !(entry.components || []).includes(familyId)) continue;
+        if (!cart.includes(key)) cart.push(key);
+        if (cart.length >= MAX_COMPONENT_PICKS) break;
+      }
+    }
+    state.componentPicks = picks;
+    state.componentCart = cart;
+  }
+  function setComponentVariant(entryId, familyId, variantId) {
+    const family = familyOf(familyId);
+    const entry = byId.get(entryId);
+    if (!family || !entry || !(entry.components || []).includes(familyId)) return;
+    const variant = family.variants.find((v) => v.id === variantId);
+    if (!variant) return;
+    state.componentPicks[entryId] = state.componentPicks[entryId] || {};
+    state.componentPicks[entryId][familyId] = variantId;
+    saveComponentState();
+    if (activeStudioEntry === entryId) {
+      renderStudioPreview(entryId);
+      updateStudioVariantUI(entryId, familyId);
+    }
+    if (promptDialog && promptDialog.open) updatePrompt();
+  }
+  function toggleComponentPick(entryId, familyId) {
+    const entry = byId.get(entryId);
+    const family = familyOf(familyId);
+    if (!entry || !family || !(entry.components || []).includes(familyId)) return;
+    const key = componentKey(entryId, familyId);
+    const i = state.componentCart.indexOf(key);
+    if (i >= 0) {
+      state.componentCart.splice(i, 1);
+      saveComponentState();
+      syncUi();
+      showToast(`已从点菜移除组件：${family.name_zh}`);
+      return;
+    }
+    if (state.componentCart.length >= MAX_COMPONENT_PICKS) {
+      showToast(`组件最多点 ${MAX_COMPONENT_PICKS} 个，请先移除一个。`);
+      return;
+    }
+    state.componentCart.push(key);
+    saveComponentState();
+    syncUi();
+    const variant = getVariantObject(family, getChosenVariant(entryId, familyId));
+    showToast(`已点菜：${entry.id} · ${family.name_zh} · ${variant ? variant.label : ''}`);
+  }
   function sectionOf(id) {
     const entry = byId.get(id);
     return entry ? entry.section : null;
@@ -488,11 +624,14 @@
   // ── Selection sync ─────────────────────────────────────────────────────
   function syncUi() {
     const count = selectedCount();
+    const picked = pickedComponents();
     if (headerCount) headerCount.textContent = String(count);
     if (dockCount) dockCount.textContent = String(count);
-    if (openMenuBtn) openMenuBtn.setAttribute('aria-label', `打开我的菜单，已选 ${count} 项`);
-    if (dock) dock.hidden = count === 0;
-    if (document.body) document.body.classList.toggle('dm-has-dock', count > 0);
+    if (dockComponents) dockComponents.hidden = picked.length === 0;
+    if (dockCompCount) dockCompCount.textContent = String(picked.length);
+    if (openMenuBtn) openMenuBtn.setAttribute('aria-label', `打开我的菜单，已选 ${count} 项，已点 ${picked.length} 个组件`);
+    if (dock) dock.hidden = count === 0 && picked.length === 0;
+    if (document.body) document.body.classList.toggle('dm-has-dock', count > 0 || picked.length > 0);
     if (onlySelectedBtn) {
       onlySelectedBtn.hidden = count === 0;
       onlySelectedBtn.setAttribute('aria-pressed', String(state.onlySelected));
@@ -505,7 +644,8 @@
       const entry = byId.get(id);
       const selected = isSelected(id);
       add.setAttribute('aria-pressed', String(selected));
-      add.textContent = selected ? '✓ 已选' : '＋ 加入';
+      if (add === studioAdd) add.textContent = selected ? '✓ 已加入我的菜单' : '＋ 加入我的菜单';
+      else add.textContent = selected ? '✓ 已选' : '＋ 加入';
       if (entry) add.setAttribute('aria-label', selected ? `从我的菜单移除 ${entry.name_zh}` : `加入 ${entry.name_zh} 到我的菜单`);
     }
     for (const card of $$('.dm-card')) {
@@ -513,8 +653,10 @@
     }
     if (promptDialog && promptDialog.open) {
       renderSelectedList();
+      renderSelectedComponentsList();
       updatePrompt();
     }
+    updateStudioPickState();
     applyFilters();
   }
 
@@ -642,13 +784,279 @@
     const entry = byId.get(id);
     if (!entry) return;
     lastDetailTrigger = trigger || null;
-    buildDetail(entry);
+    const wasOpen = detailDialog.open;
+    buildStudio(entry);
     syncUi();
-    if (!detailDialog.open) {
+    if (!wasOpen) {
       detailDialog.showModal();
-      detailDialog.querySelector('.dm-dialog__panel').scrollTop = 0;
+      document.body.classList.add('dm-modal-open');
+      animateStudioOpen(trigger);
     }
-    document.body.classList.add('dm-modal-open');
+    if (studioViewport) studioViewport.scrollTop = 0;
+  }
+
+  function studioPrefersReducedMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  function animateStudioOpen(trigger) {
+    if (!detailDialog || studioPrefersReducedMotion()) return;
+    const shell = detailDialog.querySelector('.dm-studio__shell');
+    if (!shell || !trigger || !trigger.getBoundingClientRect) return;
+    const from = trigger.getBoundingClientRect();
+    const to = shell.getBoundingClientRect();
+    if (!from.width || !from.height || !to.width || !to.height) return;
+    const cx = from.left + from.width / 2;
+    const cy = from.top + from.height / 2;
+    const tx = to.left + to.width / 2;
+    const ty = to.top + to.height / 2;
+    const sx = from.width / to.width;
+    const sy = from.height / to.height;
+    const dx = cx - tx;
+    const dy = cy - ty;
+    const style = getComputedStyle(document.documentElement);
+    const duration = parseFloat(style.getPropertyValue('--duration-slow')) || 500;
+    const easing = style.getPropertyValue('--ease-standard').trim() || 'ease';
+    shell.animate([
+      { transformOrigin: 'center', transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, opacity: 0.72 },
+      { transformOrigin: 'center', transform: 'translate(0, 0) scale(1, 1)', opacity: 1 },
+    ], { duration, easing });
+  }
+
+  // ── Studio: live preview, component picker and enlarged details ────────
+  function renderStudioShots(entry) {
+    if (!shotsHost) return;
+    shotsHost.replaceChildren();
+    const addShot = (src, alt, caption) => {
+      if (!src) return;
+      const fig = el('figure', 'dm-studio__shot');
+      const frame = el('div', 'dm-studio__shot-img');
+      frame.appendChild(img(src, alt, ''));
+      fig.appendChild(frame);
+      fig.appendChild(el('figcaption', 'ds-type-caption', caption));
+      shotsHost.appendChild(fig);
+    };
+    addShot(entry.images && entry.images.cover, altFor(entry), '参考原图 · 主画面');
+    if (entry.images && entry.images.mobile) addShot(entry.images.mobile, `${entry.name_zh} 移动端参考`, '参考原图 · 移动端');
+
+    const source = el('div', 'dm-studio__source-box');
+    const note = el('p', 'ds-type-caption', '原图来自公开页面 / 官方商店截图，版权归原作者；仅作设计研究参考，不是可复用素材。');
+    source.appendChild(note);
+    if (entry.source_url) {
+      const line = el('p', 'ds-type-caption');
+      const link = el('a', '', '打开原页面 ↗');
+      link.href = entry.source_url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      line.appendChild(link);
+      line.appendChild(document.createTextNode(` · 采集置信度：${confidenceLabel(entry.confidence)}`));
+      source.appendChild(line);
+    } else {
+      source.appendChild(el('p', 'ds-type-caption', `原创归纳 / 采样 · 置信度：${confidenceLabel(entry.confidence)}`));
+    }
+    shotsHost.appendChild(source);
+  }
+
+  function markStudioBlock(familyId, scroll) {
+    if (!previewHost) return;
+    let target = null;
+    for (const block of $$('[data-dmp-family]', previewHost)) {
+      const on = block.dataset.dmpFamily === familyId;
+      block.classList.toggle('is-dmp-active', on);
+      if (on) target = block;
+    }
+    if (scroll && target && studioViewport) {
+      const box = studioViewport.getBoundingClientRect();
+      const rect = target.getBoundingClientRect();
+      const top = studioViewport.scrollTop + (rect.top - box.top) - Math.max(0, (studioViewport.clientHeight - rect.height) / 2);
+      studioViewport.scrollTo({ top: Math.max(0, top), behavior: studioPrefersReducedMotion() ? 'auto' : 'smooth' });
+    }
+  }
+
+  function renderStudioPreview(entryId) {
+    const entry = byId.get(entryId);
+    if (!entry || !previewHost || !window.DesignStudio) return;
+    const node = window.DesignStudio.renderPreview(entry, (familyId) => getChosenVariant(entryId, familyId));
+    previewHost.replaceChildren(node);
+    if (activeStudioFamily) markStudioBlock(activeStudioFamily, false);
+  }
+
+  function updateStudioVariantUI(entryId, familyId) {
+    if (!studioCompList) return;
+    const article = studioCompList.querySelector(`[data-dm-comp="${familyId}"]`);
+    if (!article) return;
+    const family = familyOf(familyId);
+    const variantId = getChosenVariant(entryId, familyId);
+    const variant = getVariantObject(family, variantId);
+    for (const button of $$('[data-dm-variant]', article)) {
+      button.setAttribute('aria-pressed', String(button.dataset.dmVariant === variantId));
+    }
+    const hint = $('[data-dm-comp-hint]', article);
+    if (hint && variant) hint.textContent = variant.hint;
+  }
+
+  function syncStudioActiveRows() {
+    if (!studioCompList) return;
+    for (const article of $$('[data-dm-comp]', studioCompList)) {
+      const on = article.dataset.dmComp === activeStudioFamily;
+      article.classList.toggle('is-active', on);
+      const head = $('[data-dm-comp-toggle]', article);
+      if (head) head.setAttribute('aria-expanded', String(on));
+      const chev = $('.dm-comp__chev', article);
+      if (chev) chev.textContent = on ? '−' : '＋';
+      const body = $('.dm-comp__body', article);
+      if (body) body.hidden = !on;
+    }
+  }
+
+  function activateStudioFamily(familyId) {
+    const entry = activeStudioEntry ? byId.get(activeStudioEntry) : null;
+    if (!entry || !(entry.components || []).includes(familyId)) return;
+    activeStudioFamily = familyId;
+    markStudioBlock(familyId, true);
+    syncStudioActiveRows();
+    updateStudioPickState();
+    const family = familyOf(familyId);
+    if (studioLive) studioLive.textContent = family ? `已定位：${family.name_zh}` : '';
+  }
+
+  function setStudioTab(tab) {
+    activeStudioTab = tab === 'details' ? 'details' : 'components';
+    for (const button of studioTabs) {
+      const on = button.id === `dm-studio-tab-${activeStudioTab}`;
+      button.setAttribute('aria-selected', String(on));
+      button.tabIndex = on ? 0 : -1;
+    }
+    if (studioPanelComponents) studioPanelComponents.hidden = activeStudioTab !== 'components';
+    if (studioPanelDetails) studioPanelDetails.hidden = activeStudioTab !== 'details';
+  }
+
+  function setStudioMode(mode) {
+    activeStudioMode = mode === 'shots' ? 'shots' : 'live';
+    for (const button of studioModes) {
+      button.setAttribute('aria-pressed', String(button.dataset.dmStudioMode === activeStudioMode));
+    }
+    if (previewHost) previewHost.hidden = activeStudioMode !== 'live';
+    if (shotsHost) shotsHost.hidden = activeStudioMode !== 'shots';
+    if (studioViewport) studioViewport.scrollTop = 0;
+  }
+
+  function updateStudioPickState() {
+    if (!studioCompList || !activeStudioEntry) return;
+    for (const button of $$('[data-dm-comp-add]', studioCompList)) {
+      const familyId = button.dataset.dmCompAdd;
+      const family = familyOf(familyId);
+      const on = isComponentPicked(activeStudioEntry, familyId);
+      button.setAttribute('aria-pressed', String(on));
+      button.textContent = on ? '✓ 已点菜' : '＋ 点菜组件';
+      button.setAttribute('aria-label', on ? `从我的菜单移除 ${family ? family.name_zh : '组件'}` : `点菜组件 ${family ? family.name_zh : ''}`.trim());
+      const status = button.closest('.dm-comp__actions')?.querySelector('.dm-comp__status');
+      if (status) status.textContent = on ? '已加入我的菜单' : '';
+    }
+    if (studioAddStatus && activeStudioEntry) {
+      const count = pickedComponents().filter((item) => item.entry.id === activeStudioEntry).length;
+      studioAddStatus.textContent = count ? `已点 ${count} 个组件` : '';
+    }
+  }
+
+  function renderStudioComponentList(entryId) {
+    if (!studioCompList) return;
+    const entry = byId.get(entryId);
+    if (!entry) return;
+    studioCompList.replaceChildren();
+    const recipe = entry.components || [];
+    if (!recipe.length) {
+      studioCompList.appendChild(el('p', 'dm-studio__empty', '这张卡还没有组件归类。'));
+      return;
+    }
+    recipe.forEach((familyId, index) => {
+      const family = familyOf(familyId);
+      if (!family) return;
+      const article = el('article', 'dm-comp');
+      article.dataset.dmComp = familyId;
+      const bodyId = `dm-comp-body-${entry.id}-${familyId}`;
+      const isOpen = activeStudioFamily === familyId;
+      article.classList.toggle('is-active', isOpen);
+
+      const head = el('button', 'dm-comp__head');
+      head.type = 'button';
+      head.dataset.dmCompToggle = familyId;
+      head.setAttribute('aria-expanded', String(isOpen));
+      head.setAttribute('aria-controls', bodyId);
+      head.appendChild(el('span', 'dm-comp__num', String(index + 1).padStart(2, '0')));
+      const main = el('span', 'dm-comp__main');
+      main.appendChild(el('span', 'dm-comp__name', family.name_zh));
+      main.appendChild(el('span', 'dm-comp__atlas', `${family.atlas_id} · ${family.name}`));
+      head.appendChild(main);
+      head.appendChild(el('span', 'dm-comp__chev', isOpen ? '−' : '＋'));
+      article.appendChild(head);
+
+      const body = el('div', 'dm-comp__body');
+      body.id = bodyId;
+      body.hidden = !isOpen;
+      const variantId = getChosenVariant(entry.id, familyId);
+      const variant = getVariantObject(family, variantId);
+      const hint = el('p', 'dm-comp__hint', variant ? variant.hint : '');
+      hint.dataset.dmCompHint = '';
+      body.appendChild(hint);
+
+      const fieldset = el('fieldset', 'dm-comp__variants');
+      fieldset.appendChild(el('legend', '', '款式'));
+      for (const item of family.variants) {
+        const button = el('button', 'dm-variant', item.label);
+        button.type = 'button';
+        button.dataset.dmVariant = item.id;
+        button.setAttribute('aria-pressed', String(item.id === variantId));
+        button.setAttribute('aria-label', `${family.name_zh}款式：${item.label}`);
+        fieldset.appendChild(button);
+      }
+      body.appendChild(fieldset);
+
+      const actions = el('div', 'dm-comp__actions');
+      const add = el('button', 'ds-btn ds-btn--secondary dm-comp__add', '＋ 点菜组件');
+      add.type = 'button';
+      add.dataset.dmCompAdd = familyId;
+      add.setAttribute('aria-pressed', String(isComponentPicked(entry.id, familyId)));
+      actions.appendChild(add);
+      actions.appendChild(el('span', 'dm-comp__status', ''));
+      body.appendChild(actions);
+      article.appendChild(body);
+      studioCompList.appendChild(article);
+    });
+    syncStudioActiveRows();
+    updateStudioPickState();
+  }
+
+  function buildStudio(entry) {
+    activeStudioEntry = entry.id;
+    activeStudioFamily = null;
+    activeStudioTab = 'components';
+    activeStudioMode = 'live';
+    buildDetail(entry);
+    if (detailId) detailId.textContent = entry.id;
+    if (detailSection) {
+      const sec = sectionById.get(entry.section);
+      detailSection.textContent = sec ? sec.label : entry.section;
+    }
+    if (studioSummary) studioSummary.textContent = entry.summary || '';
+    if (studioCompCount) studioCompCount.textContent = String((entry.components || []).length);
+    if (studioCompNote) {
+      studioCompNote.textContent = entry.component_note ? `组件归类：${entry.component_note}` : '';
+      studioCompNote.hidden = !entry.component_note;
+    }
+    if (studioAdd) {
+      studioAdd.dataset.dmAdd = entry.id;
+      studioAdd.setAttribute('aria-pressed', String(isSelected(entry.id)));
+    }
+    if (studioAddStatus) studioAddStatus.textContent = '';
+    renderStudioPreview(entry.id);
+    renderStudioShots(entry);
+    renderStudioComponentList(entry.id);
+    setStudioTab('components');
+    setStudioMode('live');
+    if (studioPanelComponents) studioPanelComponents.scrollTop = 0;
+    if (studioPanelDetails) studioPanelDetails.scrollTop = 0;
+    if (studioLive) studioLive.textContent = '';
   }
 
   // ── Prompt dialog ──────────────────────────────────────────────────────
@@ -674,25 +1082,71 @@
     }
   }
 
+  function renderSelectedComponentsList() {
+    if (!selectedCompList) return;
+    selectedCompList.replaceChildren();
+    const comps = pickedComponents();
+    if (selectedCompCount) selectedCompCount.textContent = comps.length ? `${comps.length} / ${MAX_COMPONENT_PICKS}` : '0';
+    if (!comps.length) {
+      selectedCompList.appendChild(el('li', 'dm-selected__empty', '还没有点菜组件。打开任意设计卡，在「组件选配」里选一个款式点菜。'));
+      return;
+    }
+    for (const item of comps) {
+      const li = el('li', 'dm-selected__item');
+      li.appendChild(el('span', '', `${item.entry.id} · ${item.family.name_zh} · ${item.variant.label}`));
+      const remove = el('button', '', '移除');
+      remove.type = 'button';
+      remove.dataset.dmRemoveComponent = item.key;
+      remove.setAttribute('aria-label', `移除点菜组件 ${item.family.name_zh} · ${item.variant.label}`);
+      li.appendChild(remove);
+      selectedCompList.appendChild(li);
+    }
+  }
+
+  function componentPromptLines(comps) {
+    const out = [];
+    out.push('组件点菜（按 CP 号 : 款式 ID 读取；底风格沿用对应设计卡）：');
+    const groups = new Map();
+    for (const item of comps) {
+      if (!groups.has(item.entry.id)) groups.set(item.entry.id, []);
+      groups.get(item.entry.id).push(item);
+    }
+    for (const [entryId, group] of groups) {
+      const entry = byId.get(entryId);
+      const list = group.map((item) => `${item.family.atlas_id}:${item.variantId} ${item.family.name_zh}·${item.variant.label}`).join('；');
+      out.push(`- ${entryId} ${entry.name_zh} → ${list}`);
+    }
+    out.push('用 component-lookup.mjs 读取款式说明；只改点菜组件，用对应卡的 palette/type，不新增大组件。');
+    return out;
+  }
+
   function currentPrompt() {
     const ids = getSelectedIds();
-    if (!ids.length) return '';
+    const comps = pickedComponents();
+    if (!ids.length && !comps.length) return '';
     const primary = state.selection.primary ? byId.get(state.selection.primary) : null;
     const layouts = state.selection.layout.map((id) => byId.get(id)).filter(Boolean);
     const palette = state.selection.palette ? byId.get(state.selection.palette) : null;
     const type = state.selection.type ? byId.get(state.selection.type) : null;
     const refs = state.selection.reference.map((id) => byId.get(id)).filter(Boolean);
     const lines = [];
-    lines.push(`DM1 · v${DATA.version || '1.0.0'} · 选择：${ids.join(' + ')}`);
+    lines.push(`DM1 · v${DATA.version || '1.2.0'} · ${ids.length ? `选择：${ids.join(' + ')}` : '仅组件点菜'}`);
     lines.push('');
-    lines.push(`只读以下 ID 的菜单条目（不读未选项/整本）；有 frontend-design Skill 就用 menu-lookup。`);
+    lines.push(comps.length
+      ? '只读「选择」与「组件点菜」中引用的菜单 ID（不读未选项/整本）；有 frontend-design Skill 就用 menu-lookup；组件款式用 component-lookup。'
+      : '只读以下 ID 的菜单条目（不读未选项/整本）；有 frontend-design Skill 就用 menu-lookup。');
     lines.push('');
     if (primary) lines.push(`主风格：${primary.prompt}`);
+    else if (comps.length) lines.push('主风格：未整卡选择；组件按对应卡的 palette/type 落地。');
     else lines.push('主风格：未指定（按项目 tokens 与所选维度执行）。');
     for (const item of layouts) lines.push(item.prompt);
     if (palette) lines.push(palette.prompt);
     if (type) lines.push(type.prompt);
     for (const item of refs) lines.push(item.prompt);
+    if (comps.length) {
+      lines.push('');
+      lines.push(...componentPromptLines(comps));
+    }
     lines.push('');
     lines.push('优先级：项目 DESIGN.md/tokens/可访问性 > 我的补充 > 同维度覆盖（PAL/TYP/LAY）> 主风格 > 参考；未选维度沿用项目或主风格。');
     lines.push('');
@@ -710,7 +1164,7 @@
     const changed = promptOutput.value !== text;
     promptOutput.value = text;
     if (promptCount) promptCount.textContent = `${text.length} 字`;
-    if (promptCount) promptCount.classList.toggle('dm-over', text.length > MAX_NOTE);
+    if (promptCount) promptCount.classList.toggle('dm-over', text.length > MAX_PROMPT);
     const copy = $('#dm-copy-prompt');
     if (copy) copy.disabled = !text;
     if (copyStatus && !text) copyStatus.textContent = '';
@@ -720,6 +1174,7 @@
   function openPrompt(trigger) {
     lastPromptTrigger = trigger || null;
     renderSelectedList();
+    renderSelectedComponentsList();
     updatePrompt();
     if (!promptDialog.open) {
       promptDialog.showModal();
@@ -769,6 +1224,20 @@
     document.addEventListener('click', (event) => {
       const target = event.target instanceof Element ? event.target : null;
       if (!target) return;
+      const studioMode = target.closest('[data-dm-studio-mode]');
+      if (studioMode) { setStudioMode(studioMode.dataset.dmStudioMode); return; }
+      const studioTab = target.closest('[data-dm-studio-tab]');
+      if (studioTab) { setStudioTab(studioTab.dataset.dmStudioTab); return; }
+      const compToggle = target.closest('[data-dm-comp-toggle]');
+      if (compToggle) { activateStudioFamily(compToggle.dataset.dmCompToggle); return; }
+      const compVariant = target.closest('[data-dm-variant]');
+      if (compVariant) {
+        const article = compVariant.closest('[data-dm-comp]');
+        if (article && activeStudioEntry) setComponentVariant(activeStudioEntry, article.dataset.dmComp, compVariant.dataset.dmVariant);
+        return;
+      }
+      const compAdd = target.closest('[data-dm-comp-add]');
+      if (compAdd) { if (activeStudioEntry) toggleComponentPick(activeStudioEntry, compAdd.dataset.dmCompAdd); return; }
       const add = target.closest('[data-dm-add]');
       if (add) { event.preventDefault(); addOrToggle(add.dataset.dmAdd); return; }
       const detail = target.closest('[data-dm-detail]');
@@ -782,6 +1251,13 @@
       }
       const remove = target.closest('[data-dm-remove]');
       if (remove) { event.preventDefault(); addOrToggle(remove.dataset.dmRemove); return; }
+      const removeComp = target.closest('[data-dm-remove-component]');
+      if (removeComp) {
+        event.preventDefault();
+        const [entryId, familyId] = splitComponentKey(removeComp.dataset.dmRemoveComponent);
+        toggleComponentPick(entryId, familyId);
+        return;
+      }
       const copyCard = target.closest('[data-dm-copy-card]');
       if (copyCard) {
         event.preventDefault();
@@ -826,10 +1302,14 @@
     const clearSelection = $('#dm-clear-selection');
     if (clearSelection) clearSelection.addEventListener('click', () => {
       state.selection = { primary: null, layout: [], palette: null, type: null, reference: [] };
+      state.componentCart = [];
+      state.componentPicks = {};
       state.onlySelected = false;
       saveSelection();
+      saveComponentState();
       syncUi();
       renderSelectedList();
+      renderSelectedComponentsList();
       updatePrompt();
     });
     for (const dialog of [detailDialog, promptDialog]) {
@@ -845,6 +1325,7 @@
   // ── Boot ───────────────────────────────────────────────────────────────
   syncThemeButton();
   loadSelection();
+  loadComponentState();
   renderSections();
   renderJumps();
   renderHeroSamples();

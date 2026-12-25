@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="design-tokens.css">
   <link rel="stylesheet" href="design-system.css">
   <link rel="stylesheet" href="design-menu.css">
+  <link rel="stylesheet" href="design-studio.css">
   <script>
     (() => {
       const q = new URLSearchParams(location.search).get('theme');
@@ -140,7 +141,7 @@
 
   <div class="dm-dock" id="dm-dock" hidden>
     <div class="dm-dock__inner">
-      <button class="ds-btn ds-btn--secondary dm-dock__menu" type="button" id="dm-dock-menu">我的菜单 · <span id="dm-dock-count">0</span> 项</button>
+      <button class="ds-btn ds-btn--secondary dm-dock__menu" type="button" id="dm-dock-menu">我的菜单 · <span id="dm-dock-count">0</span> 项<span id="dm-dock-components" hidden> · <span id="dm-dock-comp-count">0</span> 组件</span></button>
       <button class="ds-btn ds-btn--primary" type="button" id="dm-dock-prompt">生成 prompt</button>
     </div>
   </div>
@@ -150,17 +151,50 @@
     <button class="dm-toast__undo" type="button" id="dm-toast-undo" hidden>撤销</button>
   </div>
 
-  <dialog class="dm-dialog dm-detail" id="dm-detail" aria-labelledby="dm-detail-title">
-    <div class="dm-dialog__panel">
-      <div class="dm-dialog__head">
-        <div>
+  <dialog class="dm-dialog dm-studio" id="dm-detail" aria-labelledby="dm-detail-title">
+    <div class="dm-studio__shell" id="dm-studio-shell">
+      <section class="dm-studio__stage" aria-label="实时预览与参考原图">
+        <div class="dm-studio__toolbar">
+          <div class="dm-studio__crumb">
+            <span class="ds-type-caption dm-studio__crumb-id" id="dm-detail-id">WEB-01</span>
+            <span class="ds-type-caption dm-studio__crumb-section" id="dm-detail-section">官网风格</span>
+          </div>
+          <div class="dm-studio__modes" role="group" aria-label="预览模式">
+            <button class="dm-studio__mode" type="button" data-dm-studio-mode="live" aria-pressed="true">实时预览</button>
+            <button class="dm-studio__mode" type="button" data-dm-studio-mode="shots" aria-pressed="false">参考原图</button>
+          </div>
+          <button class="ds-btn ds-btn--icon" type="button" data-dm-close aria-label="关闭详情">×</button>
+        </div>
+        <div class="dm-studio__viewport" id="dm-studio-viewport" tabindex="0">
+          <div class="dm-studio__preview" id="dm-studio-preview"></div>
+          <div class="dm-studio__shots" id="dm-studio-shots" hidden></div>
+        </div>
+      </section>
+      <aside class="dm-studio__side" aria-label="组件选配和设计详情">
+        <div class="dm-studio__intro">
           <p class="ds-eyebrow" id="dm-detail-eyebrow"></p>
           <h2 class="ds-type-title" id="dm-detail-title"></h2>
+          <p class="ds-type-body-sm ds-muted dm-studio__summary" id="dm-studio-summary"></p>
+          <div class="dm-studio__top-actions">
+            <button class="ds-btn ds-btn--secondary" type="button" id="dm-studio-add">＋ 加入我的菜单</button>
+            <span class="ds-type-caption" id="dm-studio-add-status"></span>
+          </div>
         </div>
-        <button class="ds-btn ds-btn--icon" type="button" data-dm-close aria-label="关闭详情">×</button>
-      </div>
-      <div class="dm-dialog__body" id="dm-detail-body"></div>
+        <div class="dm-studio__tabs" role="tablist" aria-label="设计详情视图">
+          <button class="dm-studio__tab" type="button" role="tab" id="dm-studio-tab-components" data-dm-studio-tab="components" aria-controls="dm-studio-panel-components" aria-selected="true">组件选配 <span class="dm-studio__tab-count" id="dm-studio-comp-count">0</span></button>
+          <button class="dm-studio__tab" type="button" role="tab" id="dm-studio-tab-details" data-dm-studio-tab="details" aria-controls="dm-studio-panel-details" aria-selected="false" tabindex="-1">设计详情</button>
+        </div>
+        <div class="dm-studio__panel" id="dm-studio-panel-components" role="tabpanel" aria-labelledby="dm-studio-tab-components">
+          <p class="ds-type-caption dm-studio__panel-note">点击组件，左边预览会滚到它并高亮；换个款式会实时重绘。点「点菜组件」会把它加入我的菜单。</p>
+          <p class="dm-studio__component-note" id="dm-studio-component-note"></p>
+          <div class="dm-comp-list" id="dm-comp-list"></div>
+        </div>
+        <div class="dm-studio__panel" id="dm-studio-panel-details" role="tabpanel" aria-labelledby="dm-studio-tab-details" hidden>
+          <div id="dm-detail-body"></div>
+        </div>
+      </aside>
     </div>
+    <p class="dm-studio__live" id="dm-studio-live" role="status" aria-live="polite"></p>
   </dialog>
 
   <dialog class="dm-dialog dm-dialog--wide" id="dm-prompt" aria-labelledby="dm-prompt-title">
@@ -176,6 +210,13 @@
         <div class="dm-prompt__col">
           <h3 class="ds-type-title-sm">已选</h3>
           <ul class="dm-selected" id="dm-selected"></ul>
+          <div class="dm-prompt__components">
+            <div class="dm-prompt__section-head">
+              <h3 class="ds-type-title-sm">已点菜组件</h3>
+              <span class="ds-type-caption" id="dm-comp-selected-count">0</span>
+            </div>
+            <ul class="dm-selected" id="dm-selected-components"></ul>
+          </div>
           <div class="ds-field ds-mt-24">
             <label class="ds-field__label" for="dm-user-note">补充要求（可选，≤80 字）</label>
             <textarea class="ds-textarea" id="dm-user-note" maxlength="80" placeholder="例如：做一个三栏的极简作品集首页；首屏不要人物照片。"></textarea>
@@ -189,10 +230,10 @@
           </div>
           <label class="ds-visually-hidden" for="dm-prompt-output">生成的提示词</label>
           <textarea class="ds-textarea dm-prompt__output" id="dm-prompt-output" readonly></textarea>
-          <p class="ds-type-caption ds-mt-8">只引用已选 ID；未选中的条目不会进入提示词。硬上限 1100 字，超限会变黄提醒。</p>
+          <p class="ds-type-caption ds-mt-8">只引用已选 ID 与已点菜组件；未选中的条目不会进入提示词。硬上限 1600 字，超限会变黄提醒。</p>
           <div class="ds-cluster ds-mt-16">
             <button class="ds-btn ds-btn--primary" type="button" id="dm-copy-prompt">复制提示词</button>
-            <button class="ds-btn ds-btn--ghost" type="button" id="dm-clear-selection">清空选择</button>
+            <button class="ds-btn ds-btn--ghost" type="button" id="dm-clear-selection">清空我的菜单</button>
             <span class="ds-type-caption" id="dm-copy-status" role="status" aria-live="polite"></span>
           </div>
         </div>
@@ -201,6 +242,7 @@
   </dialog>
 
   <script src="design-menu.data.js"></script>
+  <script src="design-studio.js"></script>
   <script src="design-menu.js"></script>
 </body>
 </html>

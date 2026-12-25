@@ -1,0 +1,1336 @@
+{
+  "schema": "design-menu-components/1",
+  "version": "1.0.0",
+  "updated": "2026-12-26",
+  "source": "Workspace atlas CP-01…CP-20 + design-system.css; recipes classified by subagents.",
+  "note": "Component families add a live component sandbox on top of each Design Menu card. Recipes are recommended component sets, not a literal inventory of the source website.",
+  "families": [
+    {
+      "id": "button",
+      "atlas_id": "CP-12",
+      "name": "DsButton",
+      "name_zh": "按钮",
+      "group": "行动 Action",
+      "summary": "主/次/幽灵/大号按钮；CTA 与操作。",
+      "default_variant": "solid",
+      "variants": [
+        {
+          "id": "solid",
+          "label": "实心",
+          "hint": "主按钮用强调色实心填充；次按钮描边；补充操作可用文字。"
+        },
+        {
+          "id": "outline",
+          "label": "描边",
+          "hint": "主按钮只用强调色描边；次按钮为幽灵文字；减少大面积实心色。"
+        },
+        {
+          "id": "pill",
+          "label": "胶囊",
+          "hint": "按钮全圆角胶囊，主按钮强调色填充；保留高 44px 的触控区。"
+        },
+        {
+          "id": "ghost",
+          "label": "幽灵",
+          "hint": "按钮只用文字与轻底色，无实心大色块；悬停时出现浅色背景。"
+        }
+      ]
+    },
+    {
+      "id": "field",
+      "atlas_id": "CP-14",
+      "name": "DsField",
+      "name_zh": "表单字段",
+      "group": "输入 Input",
+      "summary": "标签 + 输入框 + 提示；表单、搜索与订阅。",
+      "default_variant": "boxed",
+      "variants": [
+        {
+          "id": "boxed",
+          "label": "方框",
+          "hint": "标签在上，输入框使用包围式描边，提示文字在下。"
+        },
+        {
+          "id": "underline",
+          "label": "下划线",
+          "hint": "输入只保留底部细线，无四周边框；标签与提示仍保留。"
+        },
+        {
+          "id": "search",
+          "label": "搜索",
+          "hint": "带前置搜索图标的单行输入，无标签，适合全局搜索。"
+        },
+        {
+          "id": "area",
+          "label": "多行",
+          "hint": "多行文本域 + 标签 + 字符提示，可用于写一段话。"
+        }
+      ]
+    },
+    {
+      "id": "card",
+      "atlas_id": "CP-13",
+      "name": "DsCard",
+      "name_zh": "卡片",
+      "group": "内容 Content",
+      "summary": "内容卡片、功能卡、文章卡、商品卡。",
+      "default_variant": "elevated",
+      "variants": [
+        {
+          "id": "elevated",
+          "label": "浮起",
+          "hint": "卡片用轻阴影浮在背景上，留白与圆角更明显。"
+        },
+        {
+          "id": "outlined",
+          "label": "描边",
+          "hint": "卡片用细描边区分轮廓，不使用明显阴影。"
+        },
+        {
+          "id": "flat",
+          "label": "平铺",
+          "hint": "卡片用低对比底色平铺，无阴影；层次靠留白和字号。"
+        },
+        {
+          "id": "split",
+          "label": "分栏",
+          "hint": "左文右图的横向内容卡，图文分成两栏；窄屏改为堆叠。"
+        }
+      ]
+    },
+    {
+      "id": "badge",
+      "atlas_id": "CP-15",
+      "name": "DsBadge",
+      "name_zh": "徽标",
+      "group": "内容 Content",
+      "summary": "状态、分类、标签徽标。",
+      "default_variant": "soft",
+      "variants": [
+        {
+          "id": "soft",
+          "label": "柔色",
+          "hint": "徽标用强调色的浅底，文字用同色系深色。"
+        },
+        {
+          "id": "outline",
+          "label": "描边",
+          "hint": "透明底 + 细描边，文字使用当前墨色。"
+        },
+        {
+          "id": "solid",
+          "label": "实心",
+          "hint": "徽标用强调色实心填充，文字使用对比色。"
+        }
+      ]
+    },
+    {
+      "id": "table",
+      "atlas_id": "CP-09",
+      "name": "UiDataTable",
+      "name_zh": "数据表格",
+      "group": "数据 Data",
+      "summary": "多列数据表格：表头、行、状态列。",
+      "default_variant": "comfortable",
+      "variants": [
+        {
+          "id": "comfortable",
+          "label": "舒适",
+          "hint": "行高更宽松，单元格间留足呼吸感，适合 3–5 列。"
+        },
+        {
+          "id": "compact",
+          "label": "紧凑",
+          "hint": "压缩行高与单元格留白，优先显示更多行。"
+        },
+        {
+          "id": "striped",
+          "label": "隔行",
+          "hint": "隔行使用弱底色，表头不加粗重黑线。"
+        }
+      ]
+    },
+    {
+      "id": "alert",
+      "atlas_id": "CP-16",
+      "name": "DsAlert",
+      "name_zh": "提示条",
+      "group": "反馈 Feedback",
+      "summary": "页面内的信息/成功/警告提示条。",
+      "default_variant": "info",
+      "variants": [
+        {
+          "id": "info",
+          "label": "信息",
+          "hint": "信息提示：左侧细语义边 + 标题 + 说明。"
+        },
+        {
+          "id": "success",
+          "label": "成功",
+          "hint": "成功提示：使用成功语义色边与文案，不只依赖颜色。"
+        },
+        {
+          "id": "warning",
+          "label": "警示",
+          "hint": "警示提示：使用警示语义色边与明确下一步。"
+        }
+      ]
+    },
+    {
+      "id": "toast",
+      "atlas_id": "CP-01",
+      "name": "UiToast",
+      "name_zh": "消息提示",
+      "group": "反馈 Feedback",
+      "summary": "操作后的短暂反馈消息，成功/错误/可撤销。",
+      "default_variant": "success",
+      "variants": [
+        {
+          "id": "success",
+          "label": "成功",
+          "hint": "右下角浮出的成功消息，图标 + 一行文案。"
+        },
+        {
+          "id": "error",
+          "label": "错误",
+          "hint": "错误消息带图标与明确原因，提供重试操作。"
+        },
+        {
+          "id": "action",
+          "label": "可撤销",
+          "hint": "行内反馈条：左边说明，右边「撤销」操作。"
+        }
+      ]
+    },
+    {
+      "id": "number",
+      "atlas_id": "CP-04",
+      "name": "UiAnimatedNumber",
+      "name_zh": "数字滚动",
+      "group": "数据 Data",
+      "summary": "大数字指标、计数、金额或统计。",
+      "default_variant": "single",
+      "variants": [
+        {
+          "id": "single",
+          "label": "单一大数",
+          "hint": "一个大数字 + 一行指标说明，数字是视觉焦点。"
+        },
+        {
+          "id": "trio",
+          "label": "三栏",
+          "hint": "三栏并排的指标数字，每栏带单位与说明。"
+        },
+        {
+          "id": "trend",
+          "label": "带趋势",
+          "hint": "大数字配趋势徽标（+18%）与一行周期说明。"
+        }
+      ]
+    },
+    {
+      "id": "carousel",
+      "atlas_id": "CP-05",
+      "name": "UiCarousel",
+      "name_zh": "轮播图",
+      "group": "内容 Content",
+      "summary": "横向轮播、推荐卡、图集。",
+      "default_variant": "peek",
+      "variants": [
+        {
+          "id": "peek",
+          "label": "露边",
+          "hint": "横向滚动卡列，下一张露出边缘，提示可滑动。"
+        },
+        {
+          "id": "grid",
+          "label": "网格",
+          "hint": "以 2–3 列网格展示同一组卡片，无横向滚动。"
+        },
+        {
+          "id": "full",
+          "label": "全幅",
+          "hint": "一张大卡片占满整行，底部用圆点显示页数。"
+        }
+      ]
+    },
+    {
+      "id": "command",
+      "atlas_id": "CP-02",
+      "name": "UiCommandPalette",
+      "name_zh": "搜索命令面板",
+      "group": "导航 Navigation",
+      "summary": "⌘K 命令面板 / 全局搜索 / 结果列表。",
+      "default_variant": "overlay",
+      "variants": [
+        {
+          "id": "overlay",
+          "label": "浮层",
+          "hint": "居中浮层：搜索输入 + 分组结果 + 键盘提示。"
+        },
+        {
+          "id": "inline",
+          "label": "行内",
+          "hint": "页面内展开的搜索区：输入框 + 若干建议结果。"
+        }
+      ]
+    },
+    {
+      "id": "otp",
+      "atlas_id": "CP-03",
+      "name": "UiOTPInput",
+      "name_zh": "验证码输入",
+      "group": "输入 Input",
+      "summary": "验证码分格输入。",
+      "default_variant": "boxes",
+      "variants": [
+        {
+          "id": "boxes",
+          "label": "方格",
+          "hint": "6 个分隔的方形验证码格，当前格有焦点。"
+        },
+        {
+          "id": "underline",
+          "label": "下划线",
+          "hint": "6 个只用底部线的输入位，数字居中。"
+        },
+        {
+          "id": "pill",
+          "label": "胶囊",
+          "hint": "6 个胶囊形输入位，强调色填充当前格。"
+        }
+      ]
+    },
+    {
+      "id": "calendar",
+      "atlas_id": "CP-07",
+      "name": "UiCalendar",
+      "name_zh": "日历 / 日期选择",
+      "group": "输入 Input",
+      "summary": "日期选择、月历与日期范围。",
+      "default_variant": "picker",
+      "variants": [
+        {
+          "id": "picker",
+          "label": "日期选择",
+          "hint": "紧凑单月日历 + 一个已选日期，可嵌入表单。"
+        },
+        {
+          "id": "range",
+          "label": "日期范围",
+          "hint": "起止两个日期高亮，中间日期为浅色范围。"
+        }
+      ]
+    },
+    {
+      "id": "dropzone",
+      "atlas_id": "CP-08",
+      "name": "UiFileDropzone",
+      "name_zh": "文件上传区",
+      "group": "输入 Input",
+      "summary": "拖拽上传区与文件列表。",
+      "default_variant": "dashed",
+      "variants": [
+        {
+          "id": "dashed",
+          "label": "虚线",
+          "hint": "虚线边框的上传区 + 文件图标 + 一句提示。"
+        },
+        {
+          "id": "compact",
+          "label": "紧凑",
+          "hint": "紧贴输入区的单行上传按钮 + 已选文件列表。"
+        },
+        {
+          "id": "tinted",
+          "label": "色底",
+          "hint": "用强调色浅底的填充上传区，配文件列表。"
+        }
+      ]
+    },
+    {
+      "id": "map",
+      "atlas_id": "CP-11",
+      "name": "UiMap",
+      "name_zh": "地图",
+      "group": "地图 Map",
+      "summary": "地图、地点、路线。",
+      "default_variant": "light",
+      "variants": [
+        {
+          "id": "light",
+          "label": "浅色",
+          "hint": "浅色地图画布、圆角地点卡与单个图钉。"
+        },
+        {
+          "id": "dark",
+          "label": "深色",
+          "hint": "深色地图画布、白色地点文字与高亮图钉。"
+        }
+      ]
+    },
+    {
+      "id": "sortable",
+      "atlas_id": "CP-06",
+      "name": "UiSortableList",
+      "name_zh": "拖拽排序",
+      "group": "输入 Input",
+      "summary": "带拖柄的可排序列表。",
+      "default_variant": "handle",
+      "variants": [
+        {
+          "id": "handle",
+          "label": "拖柄",
+          "hint": "每行左侧是六点拖柄，任务文字与拖拽提示。"
+        },
+        {
+          "id": "numbered",
+          "label": "编号",
+          "hint": "每行左侧换成编号，拖动时保持顺序状态。"
+        }
+      ]
+    },
+    {
+      "id": "popover",
+      "atlas_id": "CP-10",
+      "name": "UiPopover",
+      "name_zh": "气泡浮层",
+      "group": "浮层 Overlay",
+      "summary": "锚定在触发器旁的气泡菜单/浮层。",
+      "default_variant": "menu",
+      "variants": [
+        {
+          "id": "menu",
+          "label": "菜单",
+          "hint": "点击按钮后弹出的 4 项操作菜单，含一条分隔线。"
+        },
+        {
+          "id": "tip",
+          "label": "提示",
+          "hint": "悬停信息图标后弹出的短提示气泡，带小箭头。"
+        }
+      ]
+    },
+    {
+      "id": "timeline",
+      "atlas_id": "CP-17",
+      "name": "ArTimelineItem",
+      "name_zh": "记录时间线",
+      "group": "内容 Content",
+      "summary": "时间线 / 记录条目。",
+      "default_variant": "line",
+      "variants": [
+        {
+          "id": "line",
+          "label": "线式",
+          "hint": "时间轴 + 小圆点 + 日期 + 一段记录，列表纵向排列。"
+        },
+        {
+          "id": "cards",
+          "label": "卡片",
+          "hint": "记录被包成一张张小卡，左侧保留日期与状态。"
+        }
+      ]
+    },
+    {
+      "id": "summary",
+      "atlas_id": "CP-18",
+      "name": "ArSummaryCard",
+      "name_zh": "摘要筛选卡",
+      "group": "数据 Data",
+      "summary": "摘要 / 筛选卡（通常 2–3 张并列）。",
+      "default_variant": "trio",
+      "variants": [
+        {
+          "id": "trio",
+          "label": "三张",
+          "hint": "三张并列摘要卡，每张一个数字 + 标签 + 箭头。"
+        },
+        {
+          "id": "single",
+          "label": "单张",
+          "hint": "单张横向摘要条：图标 + 说明 + 数字。"
+        }
+      ]
+    },
+    {
+      "id": "month",
+      "atlas_id": "CP-19",
+      "name": "ArMonthWeekCalendar",
+      "name_zh": "月/周日历",
+      "group": "输入 Input",
+      "summary": "月/周切换日历。",
+      "default_variant": "month",
+      "variants": [
+        {
+          "id": "month",
+          "label": "月",
+          "hint": "6 行月历，今天与已选日期高亮。"
+        },
+        {
+          "id": "week",
+          "label": "周",
+          "hint": "单周 7 列，突出本周与某一天的事件条。"
+        }
+      ]
+    },
+    {
+      "id": "pending",
+      "atlas_id": "CP-20",
+      "name": "ArPendingCard",
+      "name_zh": "待确认候选卡",
+      "group": "数据 Data",
+      "summary": "待确认候选卡 / 建议 / 审核条目。",
+      "default_variant": "card",
+      "variants": [
+        {
+          "id": "card",
+          "label": "卡片",
+          "hint": "一张待确认卡：来源说明 + 建议内容 + 接受/忽略。"
+        },
+        {
+          "id": "row",
+          "label": "行",
+          "hint": "一张紧凑的待确认行：一句建议 + 两个小操作。"
+        }
+      ]
+    }
+  ],
+  "recipes": {
+    "WEB-01": {
+      "components": [
+        "button",
+        "number",
+        "carousel",
+        "badge",
+        "toast"
+      ],
+      "note": "居中单品舞台：蓝胶囊按钮、价格数字、轮播与新品徽标"
+    },
+    "WEB-02": {
+      "components": [
+        "table",
+        "summary",
+        "number",
+        "badge",
+        "alert",
+        "button"
+      ],
+      "note": "白底网格账本：交易表、汇总数字与测试模式提示条"
+    },
+    "WEB-03": {
+      "components": [
+        "command",
+        "table",
+        "pending",
+        "badge",
+        "sortable",
+        "button"
+      ],
+      "note": "暗场工作台：⌘K 命令面板、问题表与待分诊条目"
+    },
+    "WEB-04": {
+      "components": [
+        "table",
+        "badge",
+        "timeline",
+        "number",
+        "toast",
+        "button"
+      ],
+      "note": "白场部署台：部署表、构建时间线、耗时数字与成功提示"
+    },
+    "WEB-05": {
+      "components": [
+        "field",
+        "card",
+        "carousel",
+        "dropzone",
+        "button",
+        "toast"
+      ],
+      "note": "白卡 prompt 场：竖幅轮播、参考图拖拽区与生成提示"
+    },
+    "WEB-06": {
+      "components": [
+        "card",
+        "button",
+        "field",
+        "calendar",
+        "map",
+        "badge"
+      ],
+      "note": "暖白邀约弹窗：搜索字段、日期选择、地图与优惠徽标"
+    },
+    "WEB-07": {
+      "components": [
+        "table",
+        "command",
+        "badge",
+        "month",
+        "card",
+        "button"
+      ],
+      "note": "白纸文档页：数据库表、⌘K 搜索、标签与月历视图"
+    },
+    "WEB-08": {
+      "components": [
+        "carousel",
+        "button",
+        "table",
+        "number",
+        "badge",
+        "toast"
+      ],
+      "note": "黑场轮播巨字：白胶囊按钮配订单表、销量数字与成功提示"
+    },
+    "WEB-09": {
+      "components": [
+        "field",
+        "card",
+        "sortable",
+        "badge",
+        "toast",
+        "button"
+      ],
+      "note": "近黑播放器壳：搜索字段、提示卡、可排序歌单与徽标"
+    },
+    "WEB-10": {
+      "components": [
+        "field",
+        "button",
+        "carousel",
+        "card",
+        "otp",
+        "popover"
+      ],
+      "note": "红幕影院：邮箱字段与红按钮，片墙轮播、验证码与语言浮层"
+    },
+    "WEB-11": {
+      "components": [
+        "field",
+        "card",
+        "timeline",
+        "number",
+        "badge",
+        "button"
+      ],
+      "note": "邮箱注册条接PR评审卡，时间线、状态徽标与225M+数字点题"
+    },
+    "WEB-12": {
+      "components": [
+        "number",
+        "card",
+        "badge",
+        "field",
+        "table",
+        "button"
+      ],
+      "note": "44%/48%巨号数据配Jira看板卡，状态表格加筛选字段"
+    },
+    "WEB-13": {
+      "components": [
+        "field",
+        "card",
+        "timeline",
+        "badge",
+        "button"
+      ],
+      "note": "Slack窗内AI输入字段与消息时间线，配双紫按钮和徽标"
+    },
+    "WEB-14": {
+      "components": [
+        "alert",
+        "button",
+        "badge",
+        "field",
+        "card",
+        "toast"
+      ],
+      "note": "lime公告条配白描边按钮、注册字段与提交成功提示"
+    },
+    "WEB-15": {
+      "components": [
+        "field",
+        "command",
+        "badge",
+        "dropzone",
+        "button",
+        "card"
+      ],
+      "note": "留白里的大圆角Prompt输入框，配建议胶囊与附件上传"
+    },
+    "WEB-16": {
+      "components": [
+        "card",
+        "summary",
+        "badge",
+        "button",
+        "timeline"
+      ],
+      "note": "黑通栏图卡配三张米色摘要卡，衬线标题加徽标时间线"
+    },
+    "WEB-17": {
+      "components": [
+        "carousel",
+        "card",
+        "badge",
+        "button",
+        "popover"
+      ],
+      "note": "45/55分栏产品卡配轮播箭头，紫标签与小按钮驱动"
+    },
+    "WEB-18": {
+      "components": [
+        "card",
+        "button",
+        "table",
+        "badge",
+        "carousel"
+      ],
+      "note": "方角细线卡片配双按钮，右栏新闻表格与推荐轮播"
+    },
+    "WEB-19": {
+      "components": [
+        "card",
+        "badge",
+        "field",
+        "command",
+        "sortable",
+        "button"
+      ],
+      "note": "深棕黑底错落图卡与描边标签，顶栏搜索弹出命令面板"
+    },
+    "WEB-20": {
+      "components": [
+        "button",
+        "card",
+        "carousel",
+        "badge",
+        "number",
+        "toast"
+      ],
+      "note": "深靛星空的双大按钮与角色卡，跑马灯轮播配社区数据"
+    },
+    "APP-01": {
+      "components": [
+        "sortable",
+        "field",
+        "badge",
+        "popover",
+        "toast",
+        "button"
+      ],
+      "note": "三栏待办靠可排序清单、分组徽标与快捷新增演示"
+    },
+    "APP-02": {
+      "components": [
+        "number",
+        "badge",
+        "table",
+        "toast",
+        "field",
+        "button"
+      ],
+      "note": "登机口大数字、状态徽标与航班看板表，配实时提醒"
+    },
+    "APP-03": {
+      "components": [
+        "carousel",
+        "card",
+        "badge",
+        "sortable",
+        "field",
+        "button"
+      ],
+      "note": "收听进度卡横滑，彩色分类徽标与可排序播放队列"
+    },
+    "APP-04": {
+      "components": [
+        "field",
+        "badge",
+        "popover",
+        "card",
+        "command",
+        "button"
+      ],
+      "note": "Markdown 编辑器配标签胶囊、主题浮层与 ⌘K 搜索"
+    },
+    "APP-05": {
+      "components": [
+        "carousel",
+        "card",
+        "badge",
+        "alert",
+        "button"
+      ],
+      "note": "暖色大卡横滑内容库，分类胶囊与黄色促销提示条"
+    },
+    "APP-06": {
+      "components": [
+        "card",
+        "calendar",
+        "number",
+        "carousel",
+        "toast",
+        "button"
+      ],
+      "note": "深蓝练习卡配每日日历、连续天数与横滑睡眠故事"
+    },
+    "APP-07": {
+      "components": [
+        "timeline",
+        "calendar",
+        "map",
+        "badge",
+        "dropzone",
+        "button"
+      ],
+      "note": "照片日记用时间线、日历与地图回顾，拖拽补照片"
+    },
+    "APP-08": {
+      "components": [
+        "month",
+        "field",
+        "popover",
+        "badge",
+        "calendar",
+        "button"
+      ],
+      "note": "月历周览配自然语言输入、事件浮层与彩色分类"
+    },
+    "APP-09": {
+      "components": [
+        "card",
+        "number",
+        "popover",
+        "timeline",
+        "carousel",
+        "button"
+      ],
+      "note": "纯黑模式卡配数据墙、线稿浮层与生成音景记录"
+    },
+    "APP-10": {
+      "components": [
+        "number",
+        "calendar",
+        "badge",
+        "toast",
+        "summary",
+        "button"
+      ],
+      "note": "超大连续天数、打卡日历、统计摘要与完成反馈"
+    },
+    "APP-11": {
+      "components": [
+        "command",
+        "field",
+        "badge",
+        "popover",
+        "button"
+      ],
+      "note": "黑场红光配胶囊搜索坞，用命令面板、快捷键徽标和浮层做调用演示"
+    },
+    "APP-12": {
+      "components": [
+        "field",
+        "card",
+        "carousel",
+        "toast",
+        "button"
+      ],
+      "note": "奶油格纹海报内演示胶囊搜索、白底隐私设置卡与层叠标签轮播"
+    },
+    "APP-13": {
+      "components": [
+        "card",
+        "badge",
+        "summary",
+        "pending",
+        "toast",
+        "button"
+      ],
+      "note": "天空玻璃卡叠白底邮件列表，用彩色标签、分流摘要与 AI 草稿"
+    },
+    "APP-14": {
+      "components": [
+        "number",
+        "summary",
+        "card",
+        "table",
+        "badge",
+        "button"
+      ],
+      "note": "纯黑磨砂账户页，用超大余额、三格统计卡和交易表做演示"
+    },
+    "APP-15": {
+      "components": [
+        "number",
+        "card",
+        "badge",
+        "table",
+        "toast",
+        "button"
+      ],
+      "note": "荧光绿黑白硬切，大余额、白色圆角卡和霓虹账本表做转账演示"
+    },
+    "APP-16": {
+      "components": [
+        "number",
+        "field",
+        "card",
+        "table",
+        "alert",
+        "button"
+      ],
+      "note": "白底大字报，荧光绿胶囊配汇率表单、费率表与大金额提示"
+    },
+    "APP-17": {
+      "components": [
+        "card",
+        "sortable",
+        "field",
+        "badge",
+        "popover",
+        "button"
+      ],
+      "note": "奶油纸白便签卡墙，拖柄排序、彩色描边与编辑浮层做笔记演示"
+    },
+    "APP-18": {
+      "components": [
+        "card",
+        "timeline",
+        "number",
+        "badge",
+        "field",
+        "button"
+      ],
+      "note": "芥末黄与白纸菜谱，衬线卡配步骤时间线、用量字段和食材徽标"
+    },
+    "APP-19": {
+      "components": [
+        "number",
+        "card",
+        "carousel",
+        "month",
+        "map",
+        "button"
+      ],
+      "note": "暮色绿面积图白卡，大数字、建议轮播、月历和跑步路线"
+    },
+    "APP-20": {
+      "components": [
+        "carousel",
+        "field",
+        "card",
+        "dropzone",
+        "badge",
+        "button"
+      ],
+      "note": "近黑暗房编辑台，胶片预设轮播、参数滑块与 RAW 拖拽导入"
+    },
+    "LAY-01": {
+      "components": [
+        "button",
+        "field",
+        "number",
+        "badge",
+        "toast"
+      ],
+      "note": "居中大字后只留单CTA，配订阅输入与信任数据"
+    },
+    "LAY-02": {
+      "components": [
+        "otp",
+        "field",
+        "button",
+        "card",
+        "badge",
+        "toast"
+      ],
+      "note": "左文右界面，用登录卡演示验证码、输入框与验证按钮"
+    },
+    "LAY-03": {
+      "components": [
+        "command",
+        "table",
+        "number",
+        "badge",
+        "button",
+        "toast"
+      ],
+      "note": "产品大窗主打命令面板，配指标、表格与操作反馈"
+    },
+    "LAY-04": {
+      "components": [
+        "card",
+        "month",
+        "number",
+        "map",
+        "summary",
+        "button"
+      ],
+      "note": "便当格用功能卡承载月历、地图、指标与摘要"
+    },
+    "LAY-05": {
+      "components": [
+        "carousel",
+        "number",
+        "badge",
+        "timeline",
+        "button",
+        "toast"
+      ],
+      "note": "全幅轮播叠加评分徽标，底部时间线与CTA收口"
+    },
+    "LAY-06": {
+      "components": [
+        "timeline",
+        "summary",
+        "table",
+        "popover",
+        "field",
+        "button"
+      ],
+      "note": "窄栏长文以时间线与摘要卡分段，脚注用浮层"
+    },
+    "LAY-07": {
+      "components": [
+        "button",
+        "card",
+        "command",
+        "number",
+        "badge",
+        "toast"
+      ],
+      "note": "深底光晕托起 CTA 与产品窗，命令面板演示 AI 搜索，数字徽标点睛"
+    },
+    "LAY-08": {
+      "components": [
+        "field",
+        "card",
+        "badge",
+        "popover",
+        "toast",
+        "button"
+      ],
+      "note": "居中搜索框配分类徽标、图片卡流与筛选浮层，收藏轻提示和按钮收口"
+    },
+    "LAY-09": {
+      "components": [
+        "number",
+        "card",
+        "badge",
+        "summary",
+        "carousel",
+        "button"
+      ],
+      "note": "数字与客户引语卡为证，摘要卡、徽标与轮播补强信任，按钮引导转化"
+    },
+    "LAY-10": {
+      "components": [
+        "card",
+        "badge",
+        "field",
+        "popover",
+        "toast",
+        "button"
+      ],
+      "note": "卡片墙配顶部分类徽标与筛选浮层，搜索字段、按钮与轻提示做操作"
+    },
+    "LAY-11": {
+      "components": [
+        "card",
+        "month",
+        "timeline",
+        "sortable",
+        "number",
+        "button"
+      ],
+      "note": "App 壳以卡片、月历、时间线与可排序清单承载记录，数字和按钮操作"
+    },
+    "LAY-12": {
+      "components": [
+        "card",
+        "map",
+        "number",
+        "toast",
+        "badge",
+        "button"
+      ],
+      "note": "设备框内地图界面配悬浮卡片，数字、徽标与轻提示环绕，按钮引导下载"
+    },
+    "PAL-01": {
+      "components": [
+        "card",
+        "carousel",
+        "number",
+        "badge",
+        "button"
+      ],
+      "note": "冷白硬件页，用商品卡、图集轮播与规格数字示范"
+    },
+    "PAL-02": {
+      "components": [
+        "table",
+        "number",
+        "badge",
+        "toast",
+        "button"
+      ],
+      "note": "极光金融后台，以交易表、金额指标与状态反馈演示"
+    },
+    "PAL-03": {
+      "components": [
+        "command",
+        "sortable",
+        "badge",
+        "toast",
+        "button"
+      ],
+      "note": "墨夜开发者工具，命令面板配可排序议题与状态徽标"
+    },
+    "PAL-04": {
+      "components": [
+        "summary",
+        "timeline",
+        "calendar",
+        "field",
+        "badge",
+        "button"
+      ],
+      "note": "纸白知识库，摘要卡、更新线与日期筛选表单"
+    },
+    "PAL-05": {
+      "components": [
+        "carousel",
+        "card",
+        "sortable",
+        "badge",
+        "button"
+      ],
+      "note": "黑胶音乐应用，专辑轮播、歌曲排序队列与播放按钮"
+    },
+    "PAL-06": {
+      "components": [
+        "table",
+        "command",
+        "dropzone",
+        "badge",
+        "button"
+      ],
+      "note": "开发者白板，议题表格、命令搜索与附件拖拽区"
+    },
+    "PAL-07": {
+      "components": [
+        "card",
+        "pending",
+        "summary",
+        "timeline",
+        "badge",
+        "button"
+      ],
+      "note": "象牙研究出版，待审候选卡、摘要与时间线"
+    },
+    "PAL-08": {
+      "components": [
+        "sortable",
+        "popover",
+        "badge",
+        "toast",
+        "button"
+      ],
+      "note": "社区夜色，成员排序列表、浮层菜单与在线状态徽标"
+    },
+    "TYP-01": {
+      "components": [
+        "field",
+        "otp",
+        "alert",
+        "toast",
+        "button"
+      ],
+      "note": "系统清晰登录页，字段、分格验证码与错误提示"
+    },
+    "TYP-02": {
+      "components": [
+        "command",
+        "table",
+        "alert",
+        "badge",
+        "button"
+      ],
+      "note": "技术中性文档，命令搜索、接口表格与提示条"
+    },
+    "TYP-03": {
+      "components": [
+        "card",
+        "summary",
+        "timeline",
+        "badge",
+        "button"
+      ],
+      "note": "编辑衬线长文，文章卡、摘要与发表时间线"
+    },
+    "TYP-04": {
+      "components": [
+        "month",
+        "timeline",
+        "field",
+        "toast",
+        "button"
+      ],
+      "note": "宋体人文记录，月周日历、时间线与书写字段"
+    },
+    "TYP-05": {
+      "components": [
+        "number",
+        "table",
+        "badge",
+        "toast",
+        "button"
+      ],
+      "note": "等宽数据面板，大数字指标、数据表与状态徽标"
+    },
+    "TYP-06": {
+      "components": [
+        "month",
+        "number",
+        "card",
+        "toast",
+        "button"
+      ],
+      "note": "圆润疗愈应用，月历打卡、连续天数与陪伴卡片"
+    },
+    "TYP-07": {
+      "components": [
+        "number",
+        "field",
+        "table",
+        "toast",
+        "button"
+      ],
+      "note": "粗黑金融支付，大号金额、转账字段与交易表"
+    },
+    "TYP-08": {
+      "components": [
+        "carousel",
+        "card",
+        "map",
+        "badge",
+        "button"
+      ],
+      "note": "高反差时尚刊，商品轮播、活动场地地图与徽标"
+    },
+    "REF-01": {
+      "components": [
+        "button",
+        "field",
+        "otp",
+        "alert",
+        "badge",
+        "toast"
+      ],
+      "note": "44pt大触控按钮与验证码字段，演示动态字体和可读性底线"
+    },
+    "REF-02": {
+      "components": [
+        "summary",
+        "table",
+        "button",
+        "field",
+        "badge",
+        "month"
+      ],
+      "note": "断点切换下用摘要卡、数据表与月历演示栅格与间距体系"
+    },
+    "REF-03": {
+      "components": [
+        "field",
+        "calendar",
+        "button",
+        "alert",
+        "badge",
+        "toast"
+      ],
+      "note": "可访问的日期选择器表单，验证焦点、对比度与语义错误提示"
+    },
+    "REF-04": {
+      "components": [
+        "card",
+        "button",
+        "field",
+        "alert",
+        "badge",
+        "pending"
+      ],
+      "note": "卡片、按钮与表单展示各状态，用灰度层级与间距建立主次"
+    },
+    "REF-05": {
+      "components": [
+        "card",
+        "summary",
+        "field",
+        "timeline",
+        "badge",
+        "button"
+      ],
+      "note": "长文卡片配摘要与章节时间线，演示65字符行宽和行距节奏"
+    },
+    "REF-06": {
+      "components": [
+        "field",
+        "dropzone",
+        "button",
+        "alert",
+        "pending",
+        "toast"
+      ],
+      "note": "上传表单的加载空态与错误提示，检查键盘、对比度和真实渲染"
+    },
+    "REF-07": {
+      "components": [
+        "button",
+        "popover",
+        "command",
+        "sortable",
+        "badge",
+        "field"
+      ],
+      "note": "键盘驱动的浮层菜单、命令面板与可排序列表演示焦点管理"
+    },
+    "REF-08": {
+      "components": [
+        "table",
+        "button",
+        "badge",
+        "alert",
+        "number",
+        "summary"
+      ],
+      "note": "反模式审核表与评分数字，用徽标和提示条标出AI模板感"
+    },
+    "REF-09": {
+      "components": [
+        "sortable",
+        "carousel",
+        "map",
+        "popover",
+        "toast",
+        "button"
+      ],
+      "note": "拖拽排序、轮播与地图手势，演示即时响应、动量与弹簧"
+    },
+    "REF-10": {
+      "components": [
+        "table",
+        "field",
+        "badge",
+        "number",
+        "popover",
+        "button"
+      ],
+      "note": "Token表配筛选与大数字，用徽标和浮层演示三层变量审计"
+    }
+  }
+}

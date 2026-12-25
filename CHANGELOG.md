@@ -1,11 +1,14 @@
 # Changelog
 
-## Unreleased — documentation
+## v1.2.0 — 2026-12-26
 
-- Added a full Chinese introduction: `README.zh-CN.md`.
-- Added a curated “References we studied” section to `README.md` (and the Chinese README): official design systems, standards, featured website and App references, direct links, and the 10 most-installed Skills from the survey.
-- Added `REFERENCES.md`, the complete source ledger for all 78 Design Menu cards (66 linked cards, 53 unique URLs; 12 synthesized layouts), with source type and confidence.
-- No code, Design Menu data or runtime behaviour changed.
+- Upgraded the Design Menu to a **Studio**: clicking a card smoothly enlarges it into a split view with a re-drawn live preview on the left and a component picker / details panel on the right. The left pane re-renders in the card's own palette and type; a component click scrolls to and spotlights its block; variant chips update only that block immediately. On narrow screens the panes stack and the dialog is full-screen.
+- Added `design-menu.components.json` — **20 component families** (CP-01…CP-20), **54 variant styles** and a 4–6 component **recipe for every one of the 78 cards**. Family, variant and recipe data are validated by `build-menu-data.mjs` and injected into `design-menu.data.js`.
+- Added `design-studio.css` / `design-studio.js` and the new Studio markup. Each card has **实时预览 / 参考原图** modes, **组件选配 / 设计详情** tabs, copyable card prompts, source links and confidence notes.
+- Added component **点菜**: pick any of a card's 4–6 components with its current variant (≤6 dishes per menu, stored in `localStorage` under `design-menu-components-v1` together with per-card variant choices) and include it independently of the 8-card selection.
+- Added `scripts/component-lookup.mjs` (`CP-12:outline`, `button:outline`, `--list`, `--family`, `--json`) so agents read only the picked variant hints.
+- Extended the `DM1` prompt with a `组件点菜` block; cards + component dishes are resolved separately. New hard cap: 1600 characters (measured worst case: 8 cards + 6 dishes + 80-char note = 1531; cards only: 1018 / 1097).
+- Added a full Chinese introduction: `README.zh-CN.md`; added the curated “References we studied” section to both READMEs; added `REFERENCES.md` with the complete source ledger for all 78 cards (66 linked, 53 unique URLs; 12 synthesized layouts).
 
 ## v1.1.0 — 2026-12-25
 

@@ -1,13 +1,15 @@
 {
   "schema": "design-menu/1",
   "name": "Design Menu / 设计菜单",
-  "version": "1.0.0",
-  "skill_version": "1.1.0",
+  "version": "1.2.0",
+  "skill_version": "1.2.0",
   "generated_at": "2026-12-25",
   "prompt_format": "DM1",
   "page": "design-menu.html",
   "lookup_script": "scripts/menu-lookup.mjs",
-  "lookup_protocol": "Only read the entries whose IDs appear in the selected prompt. Do not load the whole manifest. Project design rules and accessibility win.",
+  "component_lookup_script": "scripts/component-lookup.mjs",
+  "component_system_path": "design-menu.components.json",
+  "lookup_protocol": "Only read the entries whose IDs appear in the selected prompt, plus only the component family:variant pairs in component picks via component-lookup. Do not load the whole manifest. Project design rules and accessibility win.",
   "source_note": "Web/app cards are based on public pages captured 2026-12-25. Layout/palette/type/reference cards are synthesized from the survey. Screenshots are used for design research only.",
   "sections": [
     {

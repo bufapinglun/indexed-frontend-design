@@ -1,8 +1,8 @@
 ---
 name: indexed-frontend-design
-description: Build or review frontend UI with a named design atlas and closed design tokens. Resolves styles, motion, components and layouts by ID, plus Design Menu IDs (WEB/APP/LAY/PAL/TYP/REF), audits raw values, and renders real Playwright screenshots at mobile, tablet and desktop.
+description: Build or review frontend UI with a named design atlas and closed design tokens. Resolves styles, motion, components and layouts by ID, plus Design Menu IDs (WEB/APP/LAY/PAL/TYP/REF) and component dishes (e.g. CP-12:outline), audits raw values, and renders real Playwright screenshots at mobile, tablet and desktop.
 metadata:
-  version: 1.1.0
+  version: 1.2.0
 ---
 
 # Indexed Frontend Design
@@ -14,7 +14,7 @@ Keep context small: **names route to exact files**. Read only what the task need
 - Creating or modifying any page, layout, component, style, form, animation or responsive rule.
 - Visual QA: alignment, whitespace, hierarchy, contrast, touch targets, overflow or mobile adaptation.
 - Adding or changing design tokens, atlas entries or motion presets.
-- A prompt contains Design Menu IDs (`WEB-…`, `APP-…`, `LAY-…`, `PAL-…`, `TYP-…`, `REF-…`) or starts with `DM1`.
+- A prompt contains Design Menu IDs (`WEB-…`, `APP-…`, `LAY-…`, `PAL-…`, `TYP-…`, `REF-…`), a component dish (`CP-12:outline`), or starts with `DM1`.
 
 ## Quick Start
 
@@ -33,10 +33,11 @@ The human menu is `design-menu.html` (live: <https://bufapinglun.github.io/index
 If the prompt contains menu IDs or starts with `DM1`:
 
 1. Run `node "<skill-dir>/scripts/menu-lookup.mjs" "WEB-03,LAY-02,PAL-02,TYP-01" --root <project-root>` once for all selected IDs.
-2. Read only the returned entries. Do not load the whole manifest or `design-menu.data.js` for reasoning.
-3. Apply precedence: project tokens and accessibility > user note > same-dimension `PAL` / `TYP` / `LAY` overrides > primary style > `REF` method cards.
-4. Respect the selection contract: one primary (`WEB` and `APP` share the slot), ≤2 `LAY`, ≤1 `PAL`, ≤1 `TYP`, ≤3 `REF`, ≤8 total. Do not add unselected cards.
-5. No IDs yet? Point to the menu; do not guess a style. Read `references/design-menu.md` for the protocol, DM1 prompt and confidence notes.
+2. If the prompt has a `组件点菜` block, run `node "<skill-dir>/scripts/component-lookup.mjs" "CP-12:outline,CP-14:boxed" --root <project-root>` once for all listed variants. Read only those family:variant hints; never add unselected components.
+3. Read only the returned entries. Do not load the whole manifest or `design-menu.data.js` for reasoning.
+4. Apply precedence: project tokens and accessibility > user note > same-dimension `PAL` / `TYP` / `LAY` overrides > primary style > `REF` method cards. Component dishes override only their own component's variant, using the palette/type of the card named on their dish line.
+5. Respect the selection contract: one primary (`WEB` and `APP` share the slot), ≤2 `LAY`, ≤1 `PAL`, ≤1 `TYP`, ≤3 `REF`, ≤8 total; component dishes are separate (≤6), optional, and do not consume the 8-card cap. Do not add unselected cards.
+6. No IDs yet? Point to the menu; do not guess a style. Read `references/design-menu.md` for the protocol, DM1 prompt, Studio component dishes and confidence notes.
 
 ## Workflow
 
@@ -73,7 +74,7 @@ If the prompt contains menu IDs or starts with `DM1`:
 | `references/visual-qa.md` | screenshot acceptance / fixing visual defects |
 | `references/token-contract.md` | adding tokens, native/Compose mapping, cleaning raw values |
 | `references/official-sources.md` | choosing a design system or verifying upstream rules |
-| `references/design-menu.md` | Design Menu ID routing, DM1 prompt, selection rules and screenshot copyright |
+| `references/design-menu.md` | Design Menu ID routing, DM1 prompt, Studio component dishes, selection rules and screenshot copyright |
 | `references/research/popular-skills.md` | the 21-skill survey behind the menu (optional; not loaded for normal UI work) |
 | `assets/starter/` | new project starter profile |
 | `assets/selftest/` | checker self-test fixture |
