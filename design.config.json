@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "tokens": "DESIGN.tokens.json",
+  "tokensCss": "design-tokens.css",
+  "systemCss": "design-system.css",
+  "outDir": ".design",
+  "audit": {
+    "include": [
+      "design-menu.html",
+      "design-menu.css"
+    ],
+    "exclude": [
+      "node_modules/**",
+      ".git/**",
+      ".design/**",
+      "**/node_modules/**",
+      "assets/starter/**",
+      "assets/selftest/**"
+    ],
+    "legacy": []
+  },
+  "render": {
+    "paths": [
+      "design-menu.html?theme=paper",
+      "design-menu.html?theme=ink"
+    ],
+    "viewports": [
+      { "name": "xs", "width": 320, "height": 568, "touch": true },
+      { "name": "mobile", "width": 375, "height": 812, "touch": true },
+      { "name": "tablet", "width": 768, "height": 1024, "touch": true },
+      { "name": "desktop", "width": 1440, "height": 900, "touch": false }
+    ],
+    "screenshots": true
+  },
+  "rules": {
+    "minTextPx": 12,
+    "minTouchTargetPx": 44,
+    "minContrastNormal": 4.5,
+    "minContrastLarge": 3.0,
+    "maxBodyLineLengthEm": 42,
+    "minSectionPaddingPx": 32,
+    "minCardPaddingPx": 16,
+    "allowedMediaBreakpointsPx": [600, 840, 1200, 1600],
+    "ignoreSelectors": [".ds-skip-link", ".ds-visually-hidden", ".ds-sr-only"]
+  }
+}

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="像点菜一样选择前端设计风格：官网风格、App 界面、页面版式、配色、字体与参考书架；一键生成可直接粘贴给 AI 的提示词。">
+  <title>设计菜单 · Design Menu</title>
+  <link rel="stylesheet" href="design-tokens.css">
+  <link rel="stylesheet" href="design-system.css">
+  <link rel="stylesheet" href="design-menu.css">
+  <script>
+    (() => {
+      const q = new URLSearchParams(location.search).get('theme');
+      let theme = q === 'ink' ? 'ink' : 'paper';
+      try {
+        if (!q) {
+          const saved = localStorage.getItem('dm.theme');
+          if (saved === 'ink' || saved === 'paper') theme = saved;
+        }
+      } catch {}
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
+</head>
+<body class="dm-page">
+  <a class="ds-skip-link" href="#main">跳到主要内容</a>
+
+  <header class="ds-site-header dm-header">
+    <div class="ds-container ds-header-inner">
+      <div class="ds-brand">
+        <span class="ds-brand-mark" aria-hidden="true">菜</span>
+        <div class="ds-brand-text">
+          <span class="ds-brand-name">设计菜单</span>
+          <span class="ds-type-caption dm-header__sub">DESIGN MENU · 视觉点菜</span>
+        </div>
+      </div>
+      <div class="dm-header__actions">
+        <button class="ds-chip-link dm-theme-toggle" type="button" id="dm-theme-toggle" aria-label="切换到墨夜主题">墨夜</button>
+        <button class="ds-chip-link dm-header-menu" type="button" id="dm-open-menu" aria-label="打开我的菜单，已选 0 项">
+          <span class="dm-header-menu__label">我的菜单</span>
+          <span class="dm-header-menu__glyph" aria-hidden="true">☰</span>
+          <span class="dm-badge" id="dm-header-count">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="ds-hero dm-hero" aria-labelledby="page-title">
+      <div class="ds-container ds-grid">
+        <div class="ds-col-8 dm-hero__copy">
+          <p class="ds-eyebrow">DESIGN MENU · 视觉点菜</p>
+          <h1 id="page-title" class="ds-type-display ds-mt-16">像点菜一样，<br>挑一种设计。</h1>
+          <p class="ds-type-lead ds-prose ds-muted ds-mt-24">看图片，选风格，复制给 AI。六类带图参考：官网风格、App 界面、页面版式、配色、字体与参考书架。看中哪张点哪张，页面会生成一段可以直接粘贴的话。</p>
+          <ol class="dm-steps ds-mt-24" aria-label="三步点菜">
+            <li><span class="dm-step-num" aria-hidden="true">1</span>看图挑卡</li>
+            <li><span class="dm-step-num" aria-hidden="true">2</span>加入菜单</li>
+            <li><span class="dm-step-num" aria-hidden="true">3</span>复制给 AI</li>
+          </ol>
+          <div class="ds-cluster ds-mt-32">
+            <a class="ds-btn ds-btn--secondary" href="#dm-sec-web">开始点菜</a>
+            <a class="ds-btn ds-btn--ghost" href="#dm-how">怎么用</a>
+          </div>
+          <p class="ds-type-caption ds-mt-24" id="dm-hero-counts"></p>
+        </div>
+        <div class="ds-col-4 dm-hero__samples" id="dm-hero-samples" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <div class="dm-toolbar-wrap" role="search" aria-label="筛选设计菜单">
+      <div class="ds-container dm-toolbar">
+        <div class="dm-toolbar__search">
+          <label class="ds-visually-hidden" for="dm-search">搜风格、颜色、公司、字体</label>
+          <input class="ds-input" id="dm-search" type="search" placeholder="搜风格、颜色、公司、字体，例如：深色、Stripe、宋体" autocomplete="off">
+        </div>
+        <button class="dm-filter-btn" type="button" id="dm-only-selected" aria-pressed="false" hidden>只看已选 <span id="dm-only-count">0</span></button>
+        <p class="ds-type-caption dm-toolbar__count" aria-live="polite">显示 <span id="dm-visible-count">0</span> / <span id="dm-total-count">0</span> 项</p>
+      </div>
+    </div>
+
+    <nav class="ds-container dm-jumps" aria-label="板块跳转" id="dm-jumps"></nav>
+
+    <div id="dm-sections" class="dm-sections"></div>
+
+    <div class="ds-container dm-empty-wrap">
+      <div class="ds-card dm-empty" id="dm-empty" hidden>
+        <h2 class="ds-type-title">没有匹配的菜</h2>
+        <p class="ds-type-body-sm ds-muted">换个关键词，或者先清除当前筛选。</p>
+        <button class="ds-btn ds-btn--secondary ds-mt-16" type="button" id="dm-clear-filters">清除筛选</button>
+      </div>
+    </div>
+
+    <section class="ds-section ds-section--muted" id="dm-how" aria-labelledby="dm-how-title">
+      <div class="ds-container">
+        <p class="ds-eyebrow">HOW TO ORDER</p>
+        <h2 id="dm-how-title" class="ds-type-headline ds-mt-8">怎么点菜</h2>
+        <p class="ds-type-body ds-prose ds-muted ds-mt-16">不用懂设计术语：先看图，选顺眼的，把它交给 AI。页面会把你的选择变成一组稳定 ID 和一段短提示词。</p>
+        <div class="ds-grid ds-mt-32">
+          <article class="ds-card ds-col-4 ds-stack ds-stack--tight">
+            <h3 class="ds-type-title-sm">① 先定一个主风格</h3>
+            <p class="ds-type-body-sm ds-muted">从「官网风格」或「App 界面」里选一张。两边共用一个主风格名额，点新的会替换旧的。</p>
+          </article>
+          <article class="ds-card ds-col-4 ds-stack ds-stack--tight">
+            <h3 class="ds-type-title-sm">② 再配版式、颜色、字体</h3>
+            <p class="ds-type-body-sm ds-muted">版式最多两张（第一张管整页，第二张管局部），配色和字体各一张。参考书架最多选三条当方法。</p>
+          </article>
+          <article class="ds-card ds-col-4 ds-stack ds-stack--tight">
+            <h3 class="ds-type-title-sm">③ 复制给 AI</h3>
+            <p class="ds-type-body-sm ds-muted">点「生成 prompt」，复制那段话。AI 只读取选中的条目；项目已有设计规范时，规范优先级最高。</p>
+          </article>
+        </div>
+        <div class="ds-alert ds-mt-24" role="note">
+          <div class="ds-stack ds-stack--tight">
+            <span class="ds-alert__title">一行选择示例</span>
+            <span class="ds-alert__text">像给服务员递菜单：<code class="ds-type-code">WEB-03 + LAY-02 + PAL-03 + TYP-02</code>。AI 会用 lookup 只查这 4 个条目，不读整本清单。</span>
+          </div>
+        </div>
+        <p class="ds-type-caption ds-mt-16">提示词协议：<code class="ds-type-code">DM1</code>；完整协议见 Skill 的 <code class="ds-type-code">references/design-menu.md</code>。</p>
+      </div>
+    </section>
+
+    <section class="ds-section" id="dm-research" aria-labelledby="dm-research-title">
+      <div class="ds-container">
+        <p class="ds-eyebrow">RESEARCH NOTES</p>
+        <h2 id="dm-research-title" class="ds-type-headline ds-mt-8">我们读了 21 个流行设计 Skill，学到什么</h2>
+        <p class="ds-type-body ds-prose ds-muted ds-mt-16">头部 Skill 真正共享的不是组件代码，而是可数阈值、反模式清单、真实渲染验收。SKILL.md 保持短，只做路由；细节放进 references。</p>
+        <ul class="dm-research-findings ds-mt-24" id="dm-research-findings"></ul>
+        <div class="dm-research-top ds-mt-32" id="dm-research-top"></div>
+        <p class="ds-type-caption ds-mt-24">数据口径：skills.sh 安装量与 GitHub 仓库星标，快照 2026-12-25。完整报告：<code class="ds-type-code">references/research/popular-skills.md</code>。</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="ds-footer">
+    <div class="ds-container ds-footer-inner">
+      <p class="ds-type-caption">图片来自公开官网 / App Store 页面，截取于 2026-12-25；仅作设计研究参考，版权与商标归原公司所有。</p>
+      <p class="ds-type-caption">Design Menu v1.0.0 · 与 indexed-frontend-design Skill 配套 · 本页可离线使用</p>
+    </div>
+  </footer>
+
+  <div class="dm-dock" id="dm-dock" hidden>
+    <div class="dm-dock__inner">
+      <button class="ds-btn ds-btn--secondary dm-dock__menu" type="button" id="dm-dock-menu">我的菜单 · <span id="dm-dock-count">0</span> 项</button>
+      <button class="ds-btn ds-btn--primary" type="button" id="dm-dock-prompt">生成 prompt</button>
+    </div>
+  </div>
+
+  <div class="dm-toast" id="dm-toast" role="status" aria-live="polite" hidden>
+    <span id="dm-toast-text"></span>
+    <button class="dm-toast__undo" type="button" id="dm-toast-undo" hidden>撤销</button>
+  </div>
+
+  <dialog class="dm-dialog dm-detail" id="dm-detail" aria-labelledby="dm-detail-title">
+    <div class="dm-dialog__panel">
+      <div class="dm-dialog__head">
+        <div>
+          <p class="ds-eyebrow" id="dm-detail-eyebrow"></p>
+          <h2 class="ds-type-title" id="dm-detail-title"></h2>
+        </div>
+        <button class="ds-btn ds-btn--icon" type="button" data-dm-close aria-label="关闭详情">×</button>
+      </div>
+      <div class="dm-dialog__body" id="dm-detail-body"></div>
+    </div>
+  </dialog>
+
+  <dialog class="dm-dialog dm-dialog--wide" id="dm-prompt" aria-labelledby="dm-prompt-title">
+    <div class="dm-dialog__panel">
+      <div class="dm-dialog__head">
+        <div>
+          <p class="ds-eyebrow">MY MENU · DM1</p>
+          <h2 class="ds-type-title" id="dm-prompt-title">我的菜单</h2>
+        </div>
+        <button class="ds-btn ds-btn--icon" type="button" data-dm-close aria-label="关闭我的菜单">×</button>
+      </div>
+      <div class="dm-prompt__grid">
+        <div class="dm-prompt__col">
+          <h3 class="ds-type-title-sm">已选</h3>
+          <ul class="dm-selected" id="dm-selected"></ul>
+          <div class="ds-field ds-mt-24">
+            <label class="ds-field__label" for="dm-user-note">补充要求（可选，≤80 字）</label>
+            <textarea class="ds-textarea" id="dm-user-note" maxlength="80" placeholder="例如：做一个三栏的极简作品集首页；首屏不要人物照片。"></textarea>
+            <p class="ds-field__hint">最多 80 字，会加在提示词末尾。</p>
+          </div>
+        </div>
+        <div class="dm-prompt__col">
+          <div class="dm-prompt__output-head">
+            <h3 class="ds-type-title-sm">给 AI 的提示词</h3>
+            <span class="ds-type-caption" id="dm-prompt-count">0 字</span>
+          </div>
+          <label class="ds-visually-hidden" for="dm-prompt-output">生成的提示词</label>
+          <textarea class="ds-textarea dm-prompt__output" id="dm-prompt-output" readonly></textarea>
+          <p class="ds-type-caption ds-mt-8">只引用已选 ID；未选中的条目不会进入提示词。硬上限 1100 字，超限会变黄提醒。</p>
+          <div class="ds-cluster ds-mt-16">
+            <button class="ds-btn ds-btn--primary" type="button" id="dm-copy-prompt">复制提示词</button>
+            <button class="ds-btn ds-btn--ghost" type="button" id="dm-clear-selection">清空选择</button>
+            <span class="ds-type-caption" id="dm-copy-status" role="status" aria-live="polite"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="design-menu.data.js"></script>
+  <script src="design-menu.js"></script>
+</body>
+</html>

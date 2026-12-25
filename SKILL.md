@@ -1,8 +1,8 @@
 ---
 name: indexed-frontend-design
-description: Build or review frontend UI with a named design atlas and closed design tokens. Resolves styles, motion, components and layouts by ID, audits raw values, and renders real Playwright screenshots at mobile, tablet and desktop.
+description: Build or review frontend UI with a named design atlas and closed design tokens. Resolves styles, motion, components and layouts by ID, plus Design Menu IDs (WEB/APP/LAY/PAL/TYP/REF), audits raw values, and renders real Playwright screenshots at mobile, tablet and desktop.
 metadata:
-  version: 1.0.0
+  version: 1.1.0
 ---
 
 # Indexed Frontend Design
@@ -14,6 +14,7 @@ Keep context small: **names route to exact files**. Read only what the task need
 - Creating or modifying any page, layout, component, style, form, animation or responsive rule.
 - Visual QA: alignment, whitespace, hierarchy, contrast, touch targets, overflow or mobile adaptation.
 - Adding or changing design tokens, atlas entries or motion presets.
+- A prompt contains Design Menu IDs (`WEB-…`, `APP-…`, `LAY-…`, `PAL-…`, `TYP-…`, `REF-…`) or starts with `DM1`.
 
 ## Quick Start
 
@@ -24,6 +25,18 @@ Keep context small: **names route to exact files**. Read only what the task need
   node "<skill-dir>/scripts/build-atlas-data.mjs" --root <project-root>
   ```
 - Existing project: provide `DESIGN.tokens.json`, `design-tokens.css`, `design-system.css`, `atlas.manifest.json` and optionally `design.config.json`.
+
+## Design Menu route
+
+The human menu is `design-menu.html` (live: <https://bufapinglun.github.io/indexed-frontend-design/design-menu.html>); the machine-readable source is `design-menu.manifest.json`.
+
+If the prompt contains menu IDs or starts with `DM1`:
+
+1. Run `node "<skill-dir>/scripts/menu-lookup.mjs" "WEB-03,LAY-02,PAL-02,TYP-01" --root <project-root>` once for all selected IDs.
+2. Read only the returned entries. Do not load the whole manifest or `design-menu.data.js` for reasoning.
+3. Apply precedence: project tokens and accessibility > user note > same-dimension `PAL` / `TYP` / `LAY` overrides > primary style > `REF` method cards.
+4. Respect the selection contract: one primary (`WEB` and `APP` share the slot), ≤2 `LAY`, ≤1 `PAL`, ≤1 `TYP`, ≤3 `REF`, ≤8 total. Do not add unselected cards.
+5. No IDs yet? Point to the menu; do not guess a style. Read `references/design-menu.md` for the protocol, DM1 prompt and confidence notes.
 
 ## Workflow
 
@@ -60,6 +73,8 @@ Keep context small: **names route to exact files**. Read only what the task need
 | `references/visual-qa.md` | screenshot acceptance / fixing visual defects |
 | `references/token-contract.md` | adding tokens, native/Compose mapping, cleaning raw values |
 | `references/official-sources.md` | choosing a design system or verifying upstream rules |
+| `references/design-menu.md` | Design Menu ID routing, DM1 prompt, selection rules and screenshot copyright |
+| `references/research/popular-skills.md` | the 21-skill survey behind the menu (optional; not loaded for normal UI work) |
 | `assets/starter/` | new project starter profile |
 | `assets/selftest/` | checker self-test fixture |
 
@@ -68,3 +83,4 @@ Keep context small: **names route to exact files**. Read only what the task need
 - No token source in a new project: choose a system from `references/official-sources.md`, define tokens with `references/token-contract.md`; never invent unbounded values.
 - Legacy pages: migrate only the file being touched; never bulk-rewrite unrelated files.
 - If a fix introduces a new issue, return to tokens and layout primitives instead of adding exceptions.
+- Design Menu screenshots, logos and copy are research references for their owners; never ship them as product assets or copy brand fonts.

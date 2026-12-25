@@ -1,0 +1,230 @@
+/* AUTO-GENERATED from DESIGN.tokens.json — DO NOT EDIT BY HAND.
+ * Run: node <skill-dir>/scripts/build-tokens.mjs --root <project>
+ */
+
+:root {
+  /* ── Spacing: 4px micro / 8px rhythm / 12px structural half step ── */
+  --space-0: 0px;
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --space-48: 48px;
+  --space-64: 64px;
+  --space-80: 80px;
+  --space-96: 96px;
+  --space-128: 128px;
+  --space-160: 160px;
+
+  /* ── Shape ── */
+  --radius-none: 0px;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  /* ── Typography ── */
+  --font-family-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --font-family-serif: "New York", "Songti SC", "STSong", "Noto Serif SC", "Noto Serif CJK SC", Georgia, serif;
+  --font-family-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  --font-size-12: 12px;
+  --font-size-13: 13px;
+  --font-size-14: 14px;
+  --font-size-16: 16px;
+  --font-size-18: 18px;
+  --font-size-22: 22px;
+  --font-size-28: 28px;
+  --font-size-36: 36px;
+  --font-size-48: 48px;
+  --line-height-16: 16px;
+  --line-height-20: 20px;
+  --line-height-22: 22px;
+  --line-height-26: 26px;
+  --line-height-28: 28px;
+  --line-height-30: 30px;
+  --line-height-36: 36px;
+  --line-height-44: 44px;
+  --line-height-56: 56px;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --tracking-tight: -0.02em;
+  --tracking-normal: 0em;
+  --tracking-wide: 0.08em;
+
+  /* ── Component and layout sizes ── */
+  --control-sm: 36px;
+  --control-md: 44px;
+  --control-lg: 48px;
+  --control-xl: 56px;
+  --touch-min: 44px;
+  --icon-xs: 16px;
+  --icon-sm: 20px;
+  --icon-md: 24px;
+  --icon-lg: 32px;
+  --avatar-sm: 32px;
+  --avatar-md: 40px;
+  --avatar-lg: 48px;
+  --size-swatch: 32px;
+  --container-max: 1200px;
+  --prose-max: 42em;
+  --size-sidebar: 280px;
+  --size-split-list: 300px;
+  --size-topbar: 64px;
+  --border-hairline: 1px;
+  --border-focus: 2px;
+  --border-accent: 4px;
+  --size-visually-hidden: 1px;
+
+  /* ── Breakpoints (reference values; media queries below match them) ── */
+  --bp-compact: 0px;
+  --bp-medium: 600px;
+  --bp-expanded: 840px;
+  --bp-large: 1200px;
+  --bp-xlarge: 1600px;
+
+  /* ── Motion ── */
+  --duration-instant: 100ms;
+  --duration-fast: 150ms;
+  --duration-standard: 200ms;
+  --duration-emphasized: 300ms;
+  --duration-slow: 500ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+  --ease-emphasized: cubic-bezier(0.05, 0.7, 0.1, 1);
+
+  /* ── Responsive defaults (compact) ── */
+  --grid-cols: 4;
+  --grid-gutter: 16px;
+  --page-margin-x: 16px;
+  --section-padding-y: 48px;
+  --card-padding: 16px;
+  --font-size-display: var(--font-size-36);
+  --line-height-display: var(--line-height-44);
+}
+
+:root,
+[data-theme="paper"] {
+  color-scheme: light;
+  --color-bg: #F6F3EC;
+  --color-surface: #FFFDF8;
+  --color-surface-raised: #FFFFFF;
+  --color-surface-muted: #EFEAE0;
+  --color-border: #D8D1C2;
+  --color-border-strong: #8B8374;
+  --color-text: #1C1A16;
+  --color-text-secondary: #5E584D;
+  --color-text-muted: #6E675A;
+  --color-text-inverse: #FFFDF8;
+  --color-accent: #7A4216;
+  --color-accent-hover: #633511;
+  --color-on-accent: #FFFFFF;
+  --color-accent-soft: #F0E4D4;
+  --color-on-accent-soft: #5A2F10;
+  --color-danger: #B3261E;
+  --color-danger-text: #B3261E;
+  --color-success: #1E6B45;
+  --color-warning: #7A5100;
+  --color-info: #1B5E9E;
+  --color-focus: #1D4ED8;
+  --color-disabled-bg: #E7E1D5;
+  --color-disabled-text: #8F887B;
+  --color-overlay: rgba(28, 26, 22, 0.48);
+  --shadow-1: 0 1px 2px rgba(28, 26, 22, 0.06), 0 2px 8px rgba(28, 26, 22, 0.06);
+  --shadow-2: 0 8px 24px rgba(28, 26, 22, 0.10);
+  --shadow-3: 0 24px 64px rgba(28, 26, 22, 0.14);
+}
+
+[data-theme="ink"] {
+  color-scheme: dark;
+  --color-bg: #0F0E14;
+  --color-surface: #1A1820;
+  --color-surface-raised: #26232E;
+  --color-surface-muted: #131118;
+  --color-border: #3A3644;
+  --color-border-strong: #8A8399;
+  --color-text: #EDE6D8;
+  --color-text-secondary: #A8A2B4;
+  --color-text-muted: #9A94A6;
+  --color-text-inverse: #0F0E14;
+  --color-accent: #C9A961;
+  --color-accent-hover: #D9BB7A;
+  --color-on-accent: #0F0E14;
+  --color-accent-soft: #2B2433;
+  --color-on-accent-soft: #EAD7A7;
+  --color-danger: #C1272D;
+  --color-danger-text: #E2565C;
+  --color-success: #7CC7A0;
+  --color-warning: #E3B55F;
+  --color-info: #8FB8E8;
+  --color-focus: #E8C97A;
+  --color-disabled-bg: #26232E;
+  --color-disabled-text: #6E687A;
+  --color-overlay: rgba(0, 0, 0, 0.62);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.40), 0 4px 16px rgba(0, 0, 0, 0.28);
+  --shadow-2: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --shadow-3: 0 24px 64px rgba(0, 0, 0, 0.60);
+}
+
+@media (min-width: 600px) {
+  :root {
+    --grid-cols: 8;
+    --grid-gutter: 16px;
+    --page-margin-x: 24px;
+    --section-padding-y: 48px;
+    --card-padding: 16px;
+  }
+}
+
+@media (min-width: 840px) {
+  :root {
+    --grid-cols: 12;
+    --grid-gutter: 24px;
+    --page-margin-x: 32px;
+    --section-padding-y: 64px;
+    --card-padding: 24px;
+    --font-size-display: var(--font-size-48);
+    --line-height-display: var(--line-height-56);
+  }
+}
+
+@media (min-width: 1200px) {
+  :root {
+    --grid-cols: 12;
+    --grid-gutter: 24px;
+    --page-margin-x: 40px;
+    --section-padding-y: 64px;
+    --card-padding: 24px;
+  }
+}
+
+@media (min-width: 1600px) {
+  :root {
+    --grid-cols: 12;
+    --grid-gutter: 24px;
+    --page-margin-x: 48px;
+    --section-padding-y: 80px;
+    --card-padding: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-instant: 0.01ms;
+    --duration-fast: 0.01ms;
+    --duration-standard: 0.01ms;
+    --duration-emphasized: 0.01ms;
+    --duration-slow: 0.01ms;
+    --ease-standard: linear;
+    --ease-enter: linear;
+    --ease-exit: linear;
+    --ease-emphasized: linear;
+  }
+}

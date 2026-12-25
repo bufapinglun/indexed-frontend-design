@@ -1,0 +1,839 @@
+{
+  "generated_at": "2026-12-25T09:30:00Z",
+  "items": [
+    {
+      "name": "frontend-design",
+      "repo": "anthropics/skills",
+      "path": "skills/frontend-design",
+      "url": "https://github.com/anthropics/skills",
+      "stars": 212079,
+      "installs": 1300000,
+      "license": "Apache-2.0（每条 skill 自带 LICENSE.txt）",
+      "category": "frontend/design",
+      "why_popular": "Anthropic 官方、skills.sh 设计类安装量第一（约 130 万），已经成为“反 AI 模板感”前端设计的默认入口。",
+      "core_guidance": [
+        "先确定真实主题、受众与页面的首要任务，再从行业、材质、语言里提取视觉母题；没有 brief 时先给一个具体提案并确认。",
+        "首屏必须是该主题最有特征的东西，默认的“大数字 + 小标签 + 数据 + 渐变” hero 只是在找不到更好选择时才用。",
+        "字体承担个性：最多 1–2 个对比明确的大类字族，按《The Elements of Typographic Style》建立字号阶；正文行宽 <80 字符，衬线体行高略高。",
+        "删掉生成页面的典型痕迹：标题里只强调一个词、全大写标签、无信息量的 eyebrow、内容不是序列却加 01/02/03。",
+        "结构线、编号、分隔符只在编码真实信息时出现；动效只保留一个编排好的时刻，不每段都 fade-and-slide-up。",
+        "用两遍法：先写 4–6 色 token、字体、布局 ASCII 草图与原则，再对照 brief 自查“这是否是任何页面都能套的默认值”，最后写代码。",
+        "把大胆只花在一处，其余保持克制；移动端、键盘焦点、reduced-motion、可读对比是默认质量下限。"
+      ],
+      "references": [
+        {
+          "title": "The Elements of Typographic Style — Robert Bringhurst（Wikipedia 条目）",
+          "url": "https://en.wikipedia.org/wiki/The_Elements_of_Typographic_Style"
+        },
+        {
+          "title": "SKILL.md 原文",
+          "url": "https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md"
+        },
+        {
+          "title": "skills.sh 安装与安全审计页",
+          "url": "https://www.skills.sh/anthropics/skills/frontend-design"
+        }
+      ],
+      "what_to_borrow": "可直接改写成我们每条菜单的 prompt 模板：主题母题 + hero 类型 + 1–2 字族 + 字号阶 + 行宽 + 单一记忆点；其“AI 痕迹清单”可做负向过滤。",
+      "caveats": "不提供具体 token 或组件，且刻意鼓励大胆实验；接入我们现有 DESIGN.md 时要把“brief wins”调成“项目 token wins”的优先级。"
+    },
+    {
+      "name": "web-artifacts-builder",
+      "repo": "anthropics/skills",
+      "path": "skills/web-artifacts-builder",
+      "url": "https://github.com/anthropics/skills",
+      "stars": 212079,
+      "installs": 135100,
+      "license": "Apache-2.0（每条 skill 自带 LICENSE.txt）",
+      "category": "frontend/tooling",
+      "why_popular": "Anthropic 官方的 artifact 构建套件，把“多组件、带状态/路由的 HTML 交付物”标准化，skills.sh 约 13.5 万安装。",
+      "core_guidance": [
+        "技术栈固定为 React 18 + TypeScript + Vite + Tailwind CSS + shadcn/ui，并在最后打包成可分享的单文件 HTML。",
+        "优先使用预装的 40+ shadcn/ui 组件，而不是手写基础控件；只有需要状态管理、路由或复杂组合时才用它。",
+        "明确避免四类 AI slop：过度居中的布局、紫色渐变、所有圆角统一、Inter 字体。",
+        "构建产物必须自包含并能直接在对话中查看，这是交付标准而非可选项。",
+        "可视化测试是可选的：不要在用户看到成品之前先跑一遍 Playwright，除非用户要求或出现问题；先展示、后验证。",
+        "展开式产物与简单单文件 HTML/JSX artifact 分工明确，避免为了小页面引入整套工具链。"
+      ],
+      "references": [
+        {
+          "title": "shadcn/ui Components 文档",
+          "url": "https://ui.shadcn.com/docs/components"
+        },
+        {
+          "title": "SKILL.md 原文",
+          "url": "https://github.com/anthropics/skills/blob/main/skills/web-artifacts-builder/SKILL.md"
+        },
+        {
+          "title": "skills.sh 安装页",
+          "url": "https://www.skills.sh/anthropics/skills/web-artifacts-builder"
+        }
+      ],
+      "what_to_borrow": "我们菜单可以保留“每条风格给一个可独立打开的单文件 HTML 预览”的体验，并采用它的反 slop 四禁作为最小过滤。",
+      "caveats": "本质是构建工具链，审美指导只有四条禁令；绑定 React/Tailwind/shadcn 的技术假设与我们现有 tokens 约束可能冲突。"
+    },
+    {
+      "name": "brand-guidelines",
+      "repo": "anthropics/skills",
+      "path": "skills/brand-guidelines",
+      "url": "https://github.com/anthropics/skills",
+      "stars": 212079,
+      "installs": 133700,
+      "license": "Apache-2.0（每条 skill 自带 LICENSE.txt）",
+      "category": "brand/visual-identity",
+      "why_popular": "Anthropic 官方品牌规范 skill，示范了如何把一套品牌色与字体规则写成可执行的 agent 指令，约 13.4 万安装。",
+      "core_guidance": [
+        "把品牌令牌写成明确值和角色：Dark #141413、Light #faf9f5、Mid Gray #b0aea5、Light Gray #e8e6dc，以及橙 #d97757、蓝 #6a9bcc、绿 #788c5d 三个强调色。",
+        "标题用 Poppins（24pt 以上才应用展示字体），正文用 Lora，并同时给 Arial / Georgia 回退，保证环境缺字体时仍可读。",
+        "非文字形状循环使用橙/蓝/绿强调色；文字颜色根据背景自动选深/浅，保持对比和层级。",
+        "字体预装是最佳情况但不是前提，把“回退策略”当成品牌规范的一部分写下来。",
+        "颜色与字体规则集中写在 skill 中，跨 artifact 复用，不散落在每个模板或组件里。",
+        "品牌色有主次与数量上限（4 主色 + 3 强调色），避免临时发明新色破坏一致性。"
+      ],
+      "references": [
+        {
+          "title": "SKILL.md 原文",
+          "url": "https://github.com/anthropics/skills/blob/main/skills/brand-guidelines/SKILL.md"
+        },
+        {
+          "title": "skills.sh 安装页",
+          "url": "https://www.skills.sh/anthropics/skills/brand-guidelines"
+        }
+      ],
+      "what_to_borrow": "我们的每个风格条目都应像这份 skill：给出确切 hex、字族、使用阈值、回退和颜色角色，而不是只给形容词。",
+      "caveats": "这是 Anthropic 自家品牌规范，不是通用设计方法；橙色 #d97757 与 Poppins/Lora 组合恰好被 frontend-design 点名为 AI 生成的高频 tell，照搬会和我们的菜单撞车。"
+    },
+    {
+      "name": "canvas-design",
+      "repo": "anthropics/skills",
+      "path": "skills/canvas-design",
+      "url": "https://github.com/anthropics/skills",
+      "stars": 212079,
+      "installs": 160400,
+      "license": "Apache-2.0（每条 skill 自带 LICENSE.txt）",
+      "category": "visual-art/print",
+      "why_popular": "Anthropic 官方的海报/静态视觉 skill，用“先写设计哲学再做画面”的两段式流程产出 PNG/PDF，约 16 万安装。",
+      "core_guidance": [
+        "先写 4–6 段视觉哲学宣言（命名一个运动，并覆盖形式、空间、色彩、节奏、构图与层级），再动手；哲学是后续视觉生成的唯一依据。",
+        "产出应是约 90% 视觉、10% 必要文字：文字只是视觉元素，不写解释性段落。",
+        "先提取一个“含蓄的概念指涉”作为作品 DNA，不直白点题；熟悉主题的人能会心，其他人仍看到完整构图。",
+        "使用 canvas-fonts 目录里的实际字体文件，让文字成为图形的一部分；所有元素必须留在画布边界内并留出呼吸空间，严禁重叠或溢出。",
+        "拥抱系统性视觉语言：重复图案、精确几何、临床式标注、有限调色板，像一本虚构学科的图版。",
+        "第二轮只做收敛与提纯，不加新图形；目标是博物馆/杂志封面级的工艺，而不是卡通或业余感。",
+        "用 .md 保存设计哲学、用 .png/.pdf 交付画面；多页作品在同一 PDF 内保持同一世界观但每页有不同转折。"
+      ],
+      "references": [
+        {
+          "title": "SIL Open Font License（canvas-fonts 目录的授权基础）",
+          "url": "https://openfontlicense.org/"
+        },
+        {
+          "title": "Bundled canvas-fonts 字体目录",
+          "url": "https://github.com/anthropics/skills/tree/main/skills/canvas-design/canvas-fonts"
+        },
+        {
+          "title": "SKILL.md 原文",
+          "url": "https://github.com/anthropics/skills/blob/main/skills/canvas-design/SKILL.md"
+        },
+        {
+          "title": "skills.sh 安装页",
+          "url": "https://www.skills.sh/anthropics/skills/canvas-design"
+        }
+      ],
+      "what_to_borrow": "“先写一段可复用的风格宣言，再交给生成器”非常适合做菜单里每张风格卡背后的 prompt 说明；也提醒我们给成品配真实的字体资产与边界检查。",
+      "caveats": "它刻意鼓励诗意/观念性表达，和产品 UI 的可读性目标不同；大量强调“反复强调工艺”的措辞对 token 是浪费，落地时应压缩成可检查项。"
+    },
+    {
+      "name": "theme-factory",
+      "repo": "anthropics/skills",
+      "path": "skills/theme-factory",
+      "url": "https://github.com/anthropics/skills",
+      "stars": 212079,
+      "installs": 118700,
+      "license": "Apache-2.0（每条 skill 自带 LICENSE.txt）",
+      "category": "design-system/theming",
+      "why_popular": "Anthropic 官方主题套件，用 10 套预置调色板+字配对快速统一 artifacts，约 11.9 万安装。",
+      "core_guidance": [
+        "先展示 theme-showcase.pdf 让用户看到全部 10 套主题，再要求明确选择；不要替用户默认选一套。",
+        "每套主题 = 一套 hex 调色板 + 标题/正文字体配对，并独立存成 themes/*.md，作为可审计、可复用的配置。",
+        "选定后全局一致地应用颜色与字体，并检查对比度与可读性。",
+        "覆盖从 Ocean Depths、Sunset Boulevard 到 Midnight Galaxy 的 10 种情绪，按场景/受众选择而不是随机。",
+        "没有合适预设时，按同样的结构现场生成新主题、命名、展示确认后再应用。",
+        "用可视化的主题样本（PDF）而非代码片段做选择界面，让非技术用户也能判断。"
+      ],
+      "references": [
+        {
+          "title": "10 套主题配置文件目录",
+          "url": "https://github.com/anthropics/skills/tree/main/skills/theme-factory/themes"
+        },
+        {
+          "title": "SKILL.md 原文",
+          "url": "https://github.com/anthropics/skills/blob/main/skills/theme-factory/SKILL.md"
+        },
+        {
+          "title": "skills.sh 安装页",
+          "url": "https://www.skills.sh/anthropics/skills/theme-factory"
+        }
+      ],
+      "what_to_borrow": "我们菜单也应把“风格”落成可选择的具名主题包，每包附真实 hex + 字体 + 示例图，而不是散落的形容词。",
+      "caveats": "10 套主题偏通用/安全的商业配色，缺少强识别度；主题是表层换肤，不解决布局与层级问题。"
+    },
+    {
+      "name": "algorithmic-art",
+      "repo": "anthropics/skills",
+      "path": "skills/algorithmic-art",
+      "url": "https://github.com/anthropics/skills",
+      "stars": 212079,
+      "installs": 110100,
+      "license": "Apache-2.0（每条 skill 自带 LICENSE.txt）",
+      "category": "visual-art/generative",
+      "why_popular": "Anthropic 官方生成艺术 skill，把 p5.js、种子随机和可交互参数封装成完整工作流，约 11 万安装。",
+      "core_guidance": [
+        "先写算法哲学宣言（过程、噪声、涌现、参数），再写 p5.js；美来自执行过程而非单帧。",
+        "必须从 templates/viewer.html 原样起步，只替换标记为可变的段；不要自创侧栏、配色或 UI。",
+        "使用 seeded randomness 与可调参数，保证每次运行可复现又有变化。",
+        "交付物包含交互式查看器（HTML）、算法（JS）与哲学（MD），让读者可以探索参数。",
+        "概念指涉含蓄地嵌入参数与涌现模式，不直接写在画面标签里。",
+        "明确要求原创，不复制现有艺术家作品，避免版权问题。"
+      ],
+      "references": [
+        {
+          "title": "p5.js 官方站",
+          "url": "https://p5js.org/"
+        },
+        {
+          "title": "viewer 模板目录",
+          "url": "https://github.com/anthropics/skills/tree/main/skills/algorithmic-art/templates"
+        },
+        {
+          "title": "SKILL.md 原文",
+          "url": "https://github.com/anthropics/skills/blob/main/skills/algorithmic-art/SKILL.md"
+        },
+        {
+          "title": "skills.sh 安装页",
+          "url": "https://www.skills.sh/anthropics/skills/algorithmic-art"
+        }
+      ],
+      "what_to_borrow": "若菜单要加入“生成式/动态风格”，可借用它的种子随机 + 参数面板 + 模板固定，把可复现性写进风格卡。",
+      "caveats": "面向艺术表达而非产品界面；模板高度品牌化（Anthropic 配色/固定侧栏），照搬会与我们的设计系统冲突。"
+    },
+    {
+      "name": "slack-gif-creator",
+      "repo": "anthropics/skills",
+      "path": "skills/slack-gif-creator",
+      "url": "https://github.com/anthropics/skills",
+      "stars": 212079,
+      "installs": 92400,
+      "license": "Apache-2.0（每条 skill 自带 LICENSE.txt）",
+      "category": "motion/graphic",
+      "why_popular": "Anthropic 官方动图 skill，把 Slack 的尺寸/帧率/颜色约束和 PIL 工具链写死，约 9.2 万安装。",
+      "core_guidance": [
+        "把平台规格当硬约束：emoji GIF 128×128、消息 GIF 480×480、10–30 fps、48–128 色、emoji GIF 时长 <3 秒。",
+        "线宽至少 2px；width=1 的线会显得毛糙、业余。",
+        "用渐变背景、叠加形状、描边高光与多重形态制造层次，避免只有一个填充的原始形状。",
+        "颜色要鲜明、互补并保证对比：浅色形状配深色描边，深色形状配浅色描边。",
+        "复杂形状由多边形/椭圆组合，注意对称与细节（高光曲线、雪花分支）。",
+        "内置 easing 与动画概念库（shake、pulse、bounce 等），并要求对帧做验证，而不是只交一帧。"
+      ],
+      "references": [
+        {
+          "title": "SKILL.md 原文",
+          "url": "https://github.com/anthropics/skills/blob/main/skills/slack-gif-creator/SKILL.md"
+        },
+        {
+          "title": "skills.sh 安装页",
+          "url": "https://www.skills.sh/anthropics/skills/slack-gif-creator"
+        }
+      ],
+      "what_to_borrow": "如果菜单包含“品牌表情/动效贴纸”板块，可直接复用它的平台硬规格与“线宽≥2px、背景渐变、形状层次”的工艺下限。",
+      "caveats": "工具性很强（PIL 代码），设计指导集中在图形工艺，不涉及页面布局/交互；Slack 规格不适用于其他平台。"
+    },
+    {
+      "name": "impeccable",
+      "repo": "pbakaus/impeccable",
+      "path": ".agents/skills/impeccable",
+      "url": "https://github.com/pbakaus/impeccable",
+      "stars": 130742,
+      "installs": 85200,
+      "license": "Apache-2.0",
+      "category": "frontend/design-system",
+      "why_popular": "Paul Bakaus 的完整设计操作系统（SKILL.md + 40+ references + 检测器/hook），skills.sh 将其拆成 polish、critique、bolder 等命令，每个单命令约 8–8.5 万安装；本地安装 v4.5.2 的正文与 craft-floor 是本组密度最高的反模式来源。",
+      "core_guidance": [
+        "先定页面模式：Persuade（让人决定/行动）、Operate（完成任务）、Read（理解）、Experience（置身作品）；模式按 surface 选，不按公司类型。",
+        "brief 优先；refinement 保留既有身份/行为/文案/范围，redesign 把旧视觉当反参考并替换，绝不折中成 polish。",
+        "工艺底线：正文/占位文本对比 ≥4.5:1、大字 ≥3:1；阴影带偏移与柔化；组内紧/组间松；正文 65–75ch；display ≤6rem；tracking 不低于 -0.04em。",
+        "动效只做一个编排好的 moment，不每段同一入场；用户触发型动效优先；reduced-motion 直达结果。",
+        "强检状态：hover / disabled / loading / error / empty，加真实内容、可操作控件、响应式组合与键盘焦点。",
+        "浏览器未自绘的表面（文字选区、光标、滚动条、focus ring、下划线偏移、表格数字）也要从调色板定主题。",
+        "拒绝清单：同尺寸卡片/嵌套卡片、hero 大数字模板、kicker/eyebrow（硬禁）、无真实序列的 01/02、渐变文字、装饰性玻璃、非新粗野主义的硬阴影、emoji 图标、描边+宽阴影的 ghost card、系统显示字体充当自有字。",
+        "在受控轮次内验证：桌面+移动一次批量截图，修完一批后最多再确认一轮即停，不做开放式自检。"
+      ],
+      "references": [
+        {
+          "title": "Craft floor（质量底线/禁用清单）",
+          "url": "https://github.com/pbakaus/impeccable/blob/main/.agents/skills/impeccable/reference/craft-floor.md"
+        },
+        {
+          "title": "DESIGN.md 规范（impeccable 引用的上下文格式）",
+          "url": "https://raw.githubusercontent.com/google-labs-code/design.md/main/docs/spec.md"
+        },
+        {
+          "title": "Impeccable 官网",
+          "url": "https://impeccable.style"
+        },
+        {
+          "title": "WCAG 2.2（对比与可访问性底线）",
+          "url": "https://www.w3.org/TR/WCAG22/"
+        },
+        {
+          "title": "skills.sh 命令页（polish）",
+          "url": "https://www.skills.sh/pbakaus/impeccable/polish"
+        }
+      ],
+      "what_to_borrow": "把 craft-floor 的“Verify / Refuse”两段拆成我们菜单的验收清单与黑名单；把 40+ 子文档改成按需加载的 references 索引，正好匹配我们现有 atlas 路由式 skill。",
+      "caveats": "体量庞大、命令体系复杂，直接照搬会与我们的 frontend-design 路由重叠；部分“硬禁”（如 eyebrow 全禁）比我们的品牌/页面语境更激进，需要做本地化取舍。"
+    },
+    {
+      "name": "web-design-guidelines",
+      "repo": "vercel-labs/agent-skills",
+      "path": "skills/web-design-guidelines",
+      "url": "https://github.com/vercel-labs/agent-skills",
+      "stars": 36343,
+      "installs": 1000000,
+      "license": "仓库根目录未声明（上游 vercel-labs/web-interface-guidelines 为 MIT）",
+      "category": "frontend/UX-audit",
+      "why_popular": "Vercel 官方 Web Interface Guidelines，skills.sh 约 100 万安装，是最常被其他 skill/文章引用的网页 UI 审查清单之一。",
+      "core_guidance": [
+        "输出必须按 file:line 格式、短句只报“问题+位置”，修复若不显然才解释；按文件分组。",
+        "无障碍：icon-only 按钮要 aria-label、表单控件要 label、优先语义 HTML 再 ARIA、异步更新加 aria-live、保留 skip link。",
+        "焦点：可见 focus-visible；禁止没有替代方案的 outline:none；sticky 头/浮层不能遮住聚焦元素；复合控件用 focus-within。",
+        "动效：只动画 transform/opacity、禁止 transition: all、尊重 prefers-reduced-motion、动画必须可中断、设置正确 transform-origin。",
+        "排版：长内容要 truncate/line-clamp/break-words、数字列用 tabular-nums、标题用 text-wrap: balance/pretty、加载文案以 … 结尾。",
+        "点击元素用 button/a 而非 div；图片写 width/height 防 CLS；大列表（>50）要虚拟化。",
+        "状态进 URL（筛选/标签/分页），破坏性操作需确认或撤销窗口；触控区用 touch-action: manipulation。",
+        "深色模式：color-scheme: dark、theme-color 与背景一致；日期/数字用 Intl.*，语言用 Accept-Language。"
+      ],
+      "references": [
+        {
+          "title": "上游 Web Interface Guidelines 仓库",
+          "url": "https://github.com/vercel-labs/web-interface-guidelines"
+        },
+        {
+          "title": "固定版本的规则快照（command.md）",
+          "url": "https://github.com/vercel-labs/web-interface-guidelines/blob/434b7f91364665f2f733b310ec54809bf8f37937/command.md"
+        },
+        {
+          "title": "WCAG 2.2",
+          "url": "https://www.w3.org/TR/WCAG22/"
+        },
+        {
+          "title": "WAI-ARIA Authoring Practices",
+          "url": "https://www.w3.org/WAI/ARIA/apg/"
+        },
+        {
+          "title": "skills.sh 安装页",
+          "url": "https://www.skills.sh/vercel-labs/agent-skills/web-design-guidelines"
+        }
+      ],
+      "what_to_borrow": "这是我们 design-check 的现成规则库：可直接映射到脚本里的确定性检查；它的 file:line 输出格式和“按文件分组”也适合我们的报告。",
+      "caveats": "偏工程合规（无障碍/性能/交互），对视觉风格与品牌几乎没有指导；规则是 Vercel 视角，需结合我们自己的 token/组件约束。"
+    },
+    {
+      "name": "vercel-composition-patterns",
+      "repo": "vercel-labs/agent-skills",
+      "path": "skills/composition-patterns",
+      "url": "https://github.com/vercel-labs/agent-skills",
+      "stars": 36343,
+      "installs": 524600,
+      "license": "MIT（在 SKILL.md 内声明）",
+      "category": "frontend/component-architecture",
+      "why_popular": "Vercel 官方 React 组合模式，skills.sh 约 52 万安装，被当作“组件 API 设计”的默认参考。",
+      "core_guidance": [
+        "用组合代替布尔 props：不要不断给组件加 boolean mode，改成显式变体或 compound components。",
+        "复杂组件用共享 context 组织，对外以 compound components 形式使用（如 Card + Card.Header）。",
+        "provider 是唯一知道状态如何实现的层，实现细节与 UI 解耦。",
+        "定义通用 context 接口（state / actions / meta），便于依赖注入与测试。",
+        "需要兄弟组件共享状态时，把状态提升到 provider，而不是逐层传 props。",
+        "用 children 组合替代 renderX props，让调用方自然拼装结构。",
+        "React 19+ 不再需要 forwardRef，用 use() 替代 useContext()；老版本跳过该规则。"
+      ],
+      "references": [
+        {
+          "title": "SKILL.md 原文",
+          "url": "https://github.com/vercel-labs/agent-skills/blob/main/skills/composition-patterns/SKILL.md"
+        },
+        {
+          "title": "rules/ 目录（逐条规则与正反例）",
+          "url": "https://github.com/vercel-labs/agent-skills/tree/main/skills/composition-patterns/rules"
+        },
+        {
+          "title": "skills.sh 安装页",
+          "url": "https://www.skills.sh/vercel-labs/agent-skills/vercel-composition-patterns"
+        }
+      ],
+      "what_to_borrow": "我们做菜单的可复用区块时，可借用 compound components + provider 的 API 结构；也提醒我们“组件库是代码资产，不是视觉 skill”。",
+      "caveats": "只关乎 React API 组织，不是视觉设计；若我们的设计系统不基于 React/context，这组规则不适用。"
+    },
+    {
+      "name": "ui-ux-pro-max",
+      "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "path": ".claude/skills/ui-ux-pro-max",
+      "url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
+      "stars": 170816,
+      "installs": 533200,
+      "license": "MIT",
+      "category": "frontend/design-intelligence",
+      "why_popular": "17 万星、skills.sh 约 53 万安装；以“可搜索的本地设计数据库 + 设计系统生成器”方式提供 UI/UX 决策，是“检索型 skill”代表。",
+      "core_guidance": [
+        "按优先级 1→10 决定关注点：无障碍 → 触控/交互 → 性能 → 风格选择 → 布局响应式 → 排版色彩 → 动画 → 表单反馈 → 导航 → 图表。",
+        "硬指标：对比 4.5:1、触控 44×44px、控件间距 ≥8px、移动端正文 ≥16px、行高 1.5、图标用 SVG 不用 emoji。",
+        "动效要 context-aware，不要一个 duration 打天下；避免动画化 width/height；必须有 reduced-motion。",
+        "表单要可见 label、错误靠近字段、helper text、渐进披露；禁止只把 placeholder 当 label。",
+        "导航要可预测：后退正常、底部导航 ≤5、深链可用；图表要有图例/提示且不能只靠颜色编码。",
+        "用可搜索数据库按产品类型/受众/风格/栈检索（80 风格、194 调色板、74 字配对、141 UX 规则、23 技术栈），不靠模型自由发挥。",
+        "新项目用 --design-system 生成 MASTER.md + 页面 override + DTCG/CSS tokens；无匹配时明确说明用的是 fallback 默认值。"
+      ],
+      "references": [
+        {
+          "title": "UI/UX Pro Max 官网",
+          "url": "https://www.uupm.cc"
+        },
+        {
+          "title": "W3C Design Tokens (DTCG) 格式规范",
+          "url": "https://tr.designtokens.org/format/"
+        },
+        {
+          "title": "SKILL.md 原文",
+          "url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/blob/main/.claude/skills/ui-ux-pro-max/SKILL.md"
+        },
+        {
+          "title": "skills.sh 安装页",
+          "url": "https://www.skills.sh/nextlevelbuilder/ui-ux-pro-max-skill/ui-ux-pro-max"
+        }
+      ],
+      "what_to_borrow": "把我们的菜单做成可检索数据库（产品类型/情绪/密度/动效强度 → 风格卡），并提供 master + page override 的持久化设计系统；dials（variance/motion/density）很适合做菜单筛选项。",
+      "caveats": "数据驱动但检索可能误路由（风格/字体/配色互相重叠），且脚本依赖 Python；其数据库内容质量需抽样核对，不能当作绝对权威。"
+    },
+    {
+      "name": "design-taste-frontend",
+      "repo": "Leonxlnx/taste-skill",
+      "path": "skills/taste-skill",
+      "url": "https://github.com/Leonxlnx/taste-skill",
+      "stars": 133387,
+      "installs": 932800,
+      "license": "MIT",
+      "category": "frontend/design",
+      "why_popular": "13 万星、skills.sh 约 93 万安装；把“艺术指导 + 参考图 + 真实浏览器检查”串成完整流程，是当前最常被讨论的前端品味 skill 之一。",
+      "core_guidance": [
+        "尊重 brief、语言、身份、技术栈、可访问性与现有行为，改动范围收敛；大问题优先于小修饰。",
+        "首屏 3 秒内说清 offer 与下一步；只让一个主体或一个字体想法主导；文字分组、最多一段短文。",
+        "完整网站至少 8 个不同段落（除非用户要求更少），每段回答一个新问题并给证据。",
+        "禁用/慎用装饰性横线、自创标记、常规箭头、重复巨型名字、斜体强调、01/02、eyebrow、全大写 mono 标签、三卡组合、badge、glow。",
+        "衬线只在品牌需要或用户要求时用；奶油色只留给真实可见表面；避开预设紫/霓虹。",
+        "颜色取自材质或光；图标用单色；照片与插画光线匹配；插画与照片分开处理。",
+        "必须跑本地响应式浏览器检查：quarter-size 时重组文本，全尺寸看字/裁切/文案；测主操作与键盘返回。",
+        "绝不虚构 claims、命令、术语、功能或成功状态；示例与提案要标注。"
+      ],
+      "references": [
+        {
+          "title": "craft.md（绘制/图像/产品的工艺规则）",
+          "url": "https://github.com/Leonxlnx/taste-skill/blob/main/skills/taste-skill/references/craft.md"
+        },
+        {
+          "title": "SKILL.md 原文",
+          "url": "https://github.com/Leonxlnx/taste-skill/blob/main/skills/taste-skill/SKILL.md"
+        },
+        {
+          "title": "Chrome DevTools Protocol — Page.setFontSizes",
+          "url": "https://chromedevtools.github.io/devtools-protocol/tot/Page/#method-setFontSizes"
+        },
+        {
+          "title": "skills.sh 安装页",
+          "url": "https://www.skills.sh/leonxlnx/taste-skill/design-taste-frontend"
+        }
+      ],
+      "what_to_borrow": "“brief 事实扫描 → 3 个同类参考（含手机）→ 选方向 → 实现 → 浏览器 quarter-size/全尺寸检查”的流程很接近我们想要的菜单到交付闭环；它把“没做过的事实不许编”写成了硬规则。",
+      "caveats": "自动生成的组件/素材库体量大，容易把 skill 变成素材库；题材偏 landing page/portfolio，对后台/复杂表单的场景覆盖有限；“至少 8 段”这类配额需要按我们页面类型改写。"
+    },
+    {
+      "name": "high-end-visual-design",
+      "repo": "Leonxlnx/taste-skill-classics",
+      "path": "skills/soft-skill",
+      "url": "https://github.com/Leonxlnx/taste-skill-classics",
+      "stars": 88,
+      "installs": 459000,
+      "license": "MIT",
+      "category": "frontend/design",
+      "why_popular": "skills.sh 设计主题中安装量约 45.9 万的高端风格 skill（安装名 high-end-visual-design），v2 后从 taste-skill 主仓迁到 taste-skill-classics；它代表“经典 soft/高端风”一类被大量安装的旧世代 prompt。",
+      "core_guidance": [
+        "“绝对零”禁令：Inter/Roboto/Arial/Open Sans/Helvetica、粗线 Lucide/FontAwesome/Material 图标、1px 通用灰边、硬投影、贴顶 sticky 导航、对称三列 Bootstrap 网格、linear/ease-in-out 过渡一律判失败。",
+        "写代码前先“掷骰子”选一组氛围（Ethereal Glass / Editorial Luxury / Soft Structuralism）与布局（Asymmetrical Bento / Z-Axis Cascade / Editorial Split），避免连续出同款。",
+        "移动端强回退：非对称布局在 <768px 一律转单列 w-full/px-4/py-8；禁用 h-screen 全高，改用 min-h-[100dvh]。",
+        "Double-Bezel 嵌套架构：外层壳（细边、padding、大圆角）包内层核心（独立背景、inner highlight、外半径 − 间距的同心圆角），让卡片像嵌入金属托的玻璃板。",
+        "Button-in-Button：主按钮用全圆角 pill；有箭头时必须把箭头放进独立圆形 wrapper，不能裸放在文字旁。",
+        "空间节奏：section 垂直 padding 翻倍（py-24 到 py-40）；大标题前放极小的 pill/eyebrow 标签。",
+        "动效：不用默认过渡，自定义 cubic-bezier 模拟质量与弹簧；滚动入场用 IntersectionObserver/Framer whileInView，禁止 scroll listener；只动 transform/opacity。",
+        "性能护栏：backdrop-blur 只用于 fixed/sticky（导航、浮层），不用于滚动内容；grain/noise 只放 fixed、pointer-events-none；z-index 只留给系统层。"
+      ],
+      "references": [
+        {
+          "title": "taste-skill-classics 仓库",
+          "url": "https://github.com/Leonxlnx/taste-skill-classics"
+        },
+        {
+          "title": "soft-skill 的 SKILL.md（安装名 high-end-visual-design）",
+          "url": "https://github.com/Leonxlnx/taste-skill-classics/blob/main/skills/soft-skill/SKILL.md"
+        },
+        {
+          "title": "新仓/旧仓映射说明",
+          "url": "https://github.com/Leonxlnx/taste-skill-classics/blob/main/README.md"
+        },
+        {
+          "title": "skills.sh 安装页",
+          "url": "https://www.skills.sh/leonxlnx/taste-skill/high-end-visual-design"
+        }
+      ],
+      "what_to_borrow": "它的 Double-Bezel、Button-in-Button、移动端强制回退与性能护栏是可直接抄的“高端风”执行手法；也提醒我们“安装量高 ≠ 与最新反模式共识一致”。",
+      "caveats": "它明确要求 eyebrow、玻璃拟态、bento、滚动入场等，而这些正是 impeccable/frontend-design 点名的 AI 生成高频 tell；大量硬编码 Tailwind 数值与字体假设，只适合作为“可选经典风格”，不能当通用默认。"
+    },
+    {
+      "name": "emil-design-eng",
+      "repo": "emilkowalski/skills",
+      "path": "skills/emil-design-eng",
+      "url": "https://github.com/emilkowalski/skills",
+      "stars": 68032,
+      "installs": 561800,
+      "license": "MIT",
+      "category": "frontend/motion-craft",
+      "why_popular": "Emil Kowalski（Sonner/Vaul 作者）的设计工程哲学，skills.sh 约 56 万安装，被广泛视为交互动效的实战标准。",
+      "core_guidance": [
+        "动画先问出现频率：每天 100+ 次的操作绝不动画（命令面板/快捷键），几十次/天的 hover 也要大幅减少。",
+        "每个动画都要有目的：空间一致性、状态指示、解释、反馈、避免突变；只是“酷”且高频，就不做。",
+        "缓动选择：进入用 ease-out，屏上移动用 ease-in-out，hover/颜色用 ease，常动（marquee/进度条）用 linear；禁止 UI 用 ease-in。",
+        "时长预算：按钮反馈 100–160ms、tooltip/小 popover 125–200ms、下拉 150–250ms、modal/drawer 200–500ms；UI 动画总体 <300ms（大表面例外）。",
+        "弹簧用于拖拽、可中断手势和装饰性鼠标交互；功能性图表不要加。",
+        "不要从 scale(0) 入场；popover 从触发点缩放；tooltip 第一次显示后跳过延迟与动画；可中断 UI 用 CSS transition 而非 keyframes。",
+        "只动画 transform/opacity；尊重 prefers-reduced-motion；触屏设备不要依赖 hover 揭示信息。",
+        "审查结果用 Before / After / Why 表格呈现；进入/退出用不对称时长，并在第二天复看。"
+      ],
+      "references": [
+        {
+          "title": "easing.dev（自定义缓动曲线）",
+          "url": "https://easing.dev/"
+        },
+        {
+          "title": "easings.co（缓动曲线参考）",
+          "url": "https://easings.co/"
+        },
+        {
+          "title": "Motion 官方站",
+          "url": "https://motion.dev/"
+        },
+        {
+          "title": "技能说明页",
+          "url": "https://aiforui.dev/skills/emil-design-eng"
+        },
+        {
+          "title": "skills.sh 安装页",
+          "url": "https://www.skills.sh/emilkowalski/skill/emil-design-eng"
+        }
+      ],
+      "what_to_borrow": "菜单里的“动效”字段可直接采用它的频率分级、时长表和“一个动作一个理由”；Before/After/Why 表格也非常适合我们给 agent 的输出格式。",
+      "caveats": "高度面向 Web/React 实现（Motion、Pointer Events），不含布局/排版宏观设计；时长阈值是经验值，品牌/复杂场景可例外。"
+    },
+    {
+      "name": "apple-design",
+      "repo": "emilkowalski/skills",
+      "path": "skills/apple-design",
+      "url": "https://github.com/emilkowalski/skills",
+      "stars": 68032,
+      "installs": 400900,
+      "license": "MIT",
+      "category": "frontend/motion-apple",
+      "why_popular": "同一仓库里的 Apple 动效/材质专项，把 WWDC“Designing Fluid Interfaces”转译到 Web，skills.sh 约 40 万安装。",
+      "core_guidance": [
+        "响应要即时：在 pointerdown 而不是 release 给反馈；审查输入路径上的 debounce、timer、300ms 点击延迟。",
+        "直接操控：1:1 跟随并尊重抓取偏移；用 Pointer Events + setPointerCapture，记住位置和速度历史。",
+        "可中断是最重要的原则：永远不锁输入；动画从当前呈现值开始，而不是从逻辑目标值开始。",
+        "手势用弹簧而非固定时长：默认 damping 1.0（无过冲），只有带惯性的 flick/drag 才用 ~0.8。",
+        "速度交接：释放时把指针速度传给 spring；先按动量投影落点，再吸附到最近目标。",
+        "空间一致：进出走同一路径；popover/menu/sheet 从触发点作为 transform-origin；边界用 rubber-band 软阻力而非硬停。",
+        "材质：半透明导航/面板用 backdrop-filter，权重大=更深/更厚；不要把浅透明叠浅透明；用滚动边缘模糊替代硬分隔线。",
+        "减少动态：prefers-reduced-motion 用淡入替代滑动；同时响应 prefers-reduced-transparency 与 prefers-contrast。",
+        "排版：tracking 随字号变化（大标题负、小字微正）；leading 与字号反向；用字重+字号+行高共同建层级。"
+      ],
+      "references": [
+        {
+          "title": "WWDC 2018 — Designing Fluid Interfaces",
+          "url": "https://developer.apple.com/videos/play/wwdc2018/803/"
+        },
+        {
+          "title": "WWDC 2020 — The Details of UI Typography",
+          "url": "https://developer.apple.com/videos/play/wwdc2020/10107/"
+        },
+        {
+          "title": "Motion 官方站",
+          "url": "https://motion.dev/"
+        },
+        {
+          "title": "技能说明页",
+          "url": "https://aiforui.dev/skills/apple-design"
+        },
+        {
+          "title": "skills.sh 安装页",
+          "url": "https://www.skills.sh/emilkowalski/skill/apple-design"
+        }
+      ],
+      "what_to_borrow": "它是“手感”的量化字典：频率、弹簧参数、速度交接、动量投影、reduced-motion 替代方案；菜单的交互气质字段可以直接引用这些词。",
+      "caveats": "聚焦手势/动效/材质，不覆盖信息架构与视觉层级；Apple 的材质与回弹用在严肃后台/数据产品中可能过度。"
+    },
+    {
+      "name": "apple-design",
+      "repo": "dickwu/apple-design-skill",
+      "path": ".",
+      "url": "https://github.com/dickwu/apple-design-skill",
+      "stars": 9587,
+      "installs": 26000,
+      "license": "MIT",
+      "category": "mobile/apple-HIG",
+      "why_popular": "把 Apple HIG 的 123 页整理成可检索的本地参考 + 跨平台翻译，约 9.6k 星、skills.sh 2.6 万安装，是移动端 HIG 审查的代表。",
+      "core_guidance": [
+        "以 Apple HIG 为可引用来源：每条判断引用具体页与标题；读不到原文就明确标注是判断而非原文。",
+        "先用 8 条设计原则过滤：Purpose / Agency / Responsibility / Familiarity / Flexibility / Simplicity / Craft / Delight。",
+        "无障碍硬指标：移动默认 17pt、最小 11pt；桌面 13pt/10pt；文本对比 4.5:1（≤17pt）或 3:1（≥18pt 或粗体）；控件 44×44 默认 / 28×28 最小（移动），桌面 28/20。",
+        "不能只靠颜色传递信息；icon-only 控件必须有屏幕阅读器可读的文本标签。",
+        "按屏幕内容按需加载 8–12 个 HIG 页（基础 5 页 + 3–6 个场景页），不要一次读全部 123 页。",
+        "五镜审查顺序：无障碍 → 布局/导航 → 颜色/材质 → 内容/文案 → 平台一致性；并说明截图/代码各自能证明什么。",
+        "Liquid Glass / 材质、dark mode、动态字体、手势与桌面指针分别检查；跨平台（Flutter/RN/Tauri/Electron）只翻译词汇，不稀释原则。",
+        "先确定平台+框架+受众，模式分为 Review / Improvement / Build / Translation。"
+      ],
+      "references": [
+        {
+          "title": "Apple Human Interface Guidelines",
+          "url": "https://developer.apple.com/design/human-interface-guidelines/"
+        },
+        {
+          "title": "Apple HIG — Design Principles",
+          "url": "https://developer.apple.com/design/human-interface-guidelines/design-principles"
+        },
+        {
+          "title": "SKILL.md 原文",
+          "url": "https://github.com/dickwu/apple-design-skill/blob/main/SKILL.md"
+        },
+        {
+          "title": "skills.sh 安装页",
+          "url": "https://www.skills.sh/dickwu/apple-design-skill/apple-design"
+        }
+      ],
+      "what_to_borrow": "若菜单要覆盖 App/iOS 风格，这套“123 页 HIG 索引 + 按需加载 + 引用页/标题”的模式可以直接照搬，且其数值阈值可进我们的 design-check。",
+      "caveats": "只适用于 Apple 生态或借鉴 HIG 的设计；它的篇幅/引用体系依赖大量本地 markdown，搬运成本高；不能覆盖 Android/Windows 原生规范。"
+    },
+    {
+      "name": "refactoring-ui",
+      "repo": "edisonmbli/refactoring-ui-skill",
+      "path": "skills/refactoring-ui",
+      "url": "https://github.com/edisonmbli/refactoring-ui-skill",
+      "stars": 622,
+      "installs": 48,
+      "license": "MIT（代码/文档）；不授予原书内容权利",
+      "category": "frontend/design-rules",
+      "why_popular": "虽然是社区非官方实现（星标不高、安装量很小），但它把《Refactoring UI》的规则整理成可执行的 Twelve Laws + 诊断/令牌工作流，在“设计规则化”上质量突出。",
+      "core_guidance": [
+        "层级是核心：先让重要性可见，再谈颜色；把主角周围的竞争者弱化，而不是把主角喊大声。",
+        "所有值来自系统（字号/间距/颜色/阴影/圆角/边框宽度），禁止手调一次性数值；现有设计系统优先。",
+        "先灰度再上色；按主/次/三级排内容与动作，一页只有一个主操作；破坏性操作不自动变大声。",
+        "间距法则：组外间距必须大于组内；这一条能解决大部分“为什么看起来乱”的问题。",
+        "层级杠杆不止字号：400/500 与 600/700 两档字重 + 三档文本色足够；彩色背景上不要用灰色文字，要用同色相调低对比。",
+        "光从上方来：凸起 = 顶部亮边 + 下方小锐影，内凹相反；最多五级高度，不要靠 border + 宽阴影堆叠。",
+        "正文 45–75 字符（20–35em），行高随行宽升高、随字号降低；永不只靠颜色传达信息。",
+        "审计顺序固定：层级 → 布局间距 → 排版 → 颜色 → 深度 → 图片 → 收尾；必须在 1280 与 375 截图验收。"
+      ],
+      "references": [
+        {
+          "title": "Refactoring UI 官方站（Adam Wathan & Steve Schoger）",
+          "url": "https://www.refactoringui.com"
+        },
+        {
+          "title": "ATTRIBUTION（声明为独立重述，不复制原书）",
+          "url": "https://github.com/edisonmbli/refactoring-ui-skill/blob/main/ATTRIBUTION.md"
+        },
+        {
+          "title": "SKILL.md 原文",
+          "url": "https://github.com/edisonmbli/refactoring-ui-skill/blob/main/skills/refactoring-ui/SKILL.md"
+        },
+        {
+          "title": "skills.sh 安装页",
+          "url": "https://www.skills.sh/edisonmbli/refactoring-ui-skill/refactoring-ui"
+        }
+      ],
+      "what_to_borrow": "它的“不变量（粗体数字） vs 示例取值”的记号非常适合我们设计菜单：每个风格给必守阈值 + 可替换示例；其 12 条法则可作为跨风格评审标准。",
+      "caveats": "非官方、安装量低、依赖创作者持续维护；原书内容受版权保护，引用时需尊重其 ATTRIBUTION，不能大段复制；它是约束/诊断层，不负责生成美学方向。"
+    },
+    {
+      "name": "oil-ui",
+      "repo": "oil-oil/oil-ui",
+      "path": ".",
+      "url": "https://github.com/oil-oil/oil-ui",
+      "stars": 4852,
+      "installs": 9100,
+      "license": "MIT",
+      "category": "frontend/design",
+      "why_popular": "4.8k 星的宿主中立中文 UI 设计流程，把“一句话设计北极星 + 3 方向同屏对比 + 真实截图评审”做成可执行 skill，在中文社区影响力较高。",
+      "core_guidance": [
+        "先定一句“设计北极星”，再让构图、字体、色彩、素材、交互都向它靠拢；克制是留下最有力量的选择、删掉没有贡献的元素。",
+        "按页面任务选类型：说服/品牌页、工具后台、浏览挑选页、小游戏；工具页第一屏就是内容或工作区，不放口号和解释段落。",
+        "默认轻路径，只读与任务相关文件；只有用户要比较方向或版式时，才做 3 个方向的同屏 HTML 对比页。",
+        "方向未经用户确认不直接实现；小改动（改文案/数量/指定元素/复用现有样式）不做方向探索与评审。",
+        "基于真实浏览器截图打磨视觉层级；没有看图能力就写“未验证实际视觉”，不给视觉打分。",
+        "新界面/整体改版有一轮独立只读评审，10 分制写剩余差距；存量润色不打分；小改动主 Agent 自检。",
+        "项目设计文档冲突时不强行同时满足，挑明采用哪份；不擅自合并/改写设计规范。",
+        "原型只作视觉标准：用项目已有组件/变量实现，不把原型样式和脚本整段搬进工程。"
+      ],
+      "references": [
+        {
+          "title": "oil-ui 仓库",
+          "url": "https://github.com/oil-oil/oil-ui"
+        },
+        {
+          "title": "Live gallery（141 个示例）",
+          "url": "https://ui.oiloil.org/en/"
+        },
+        {
+          "title": "visual-language 参考（字体/色彩/层级）",
+          "url": "https://github.com/oil-oil/oil-ui/blob/main/references/visual-language.md"
+        },
+        {
+          "title": "oil-tone（文案配套 skill）",
+          "url": "https://github.com/oil-oil/oil-tone"
+        },
+        {
+          "title": "skills.sh 安装页",
+          "url": "https://www.skills.sh/oil-oil/oil-ui/oil-ui"
+        }
+      ],
+      "what_to_borrow": "最接近我们想要的“菜单/点菜”工作流：方向探索、对比页、截图评审、交付说明都已有模板；中文语境与“少读、按需加载”的写法可直接复用。",
+      "caveats": "安装量不算高、体系仍在快速迭代；它明确不覆盖业务流程设计（交给 oil-ux）和表单/浮层专项细则，需要和我们的组件库/规范拼接。"
+    },
+    {
+      "name": "superdesign",
+      "repo": "superdesigndev/superdesign-skill",
+      "path": "skills/superdesign",
+      "url": "https://github.com/superdesigndev/superdesign-skill",
+      "stars": 1195,
+      "installs": 13600,
+      "license": "MIT",
+      "category": "design/tooling",
+      "why_popular": "把无限画布、多模型并排探索与真实代码库上下文结合的设计 agent，约 1.3 万安装，代表“设计工具型 skill”。",
+      "core_guidance": [
+        "先判定是否有真实代码库：有则自动 init 六件套（components/layouts/routes/theme/pages/extractable-components），没有则用对话收集受众、平台、风格与参考。",
+        "继续已有工作前先查 resume 状态；有有效 target 就复用项目/草稿/设计方向，不重复冷发现。",
+        "在画布上并行生成多方向、多模型对比；让用户看实时 canvas 并反馈，再决定是否继续生成，避免浪费 credits。",
+        "资产有路由：临时截图/参考 → 画布引用节点；logo/字体/品牌图 → Brand Assets；成品图 → 项目内容。",
+        "Logo 不变量：有合适品牌 logo 时必须在设计/组件中真实渲染，不得用首字母、emoji、通用符号、自造 SVG 或纯文字替代。",
+        "修改用 replace 产生版本历史，分支只用于用户要比较的备选；换方向不要硬叠旧稿。",
+        "生成后给可点击的 canvas/preview 链接，并用 2–3 个具体下一步选项收尾，不自动再花 credits。"
+      ],
+      "references": [
+        {
+          "title": "Superdesign 官网",
+          "url": "https://superdesign.dev"
+        },
+        {
+          "title": "SKILL.md 原文",
+          "url": "https://github.com/superdesigndev/superdesign-skill/blob/main/skills/superdesign/SKILL.md"
+        },
+        {
+          "title": "SUPERDESIGN 操作规范（references）",
+          "url": "https://github.com/superdesigndev/superdesign-skill/blob/main/skills/superdesign/references/SUPERDESIGN.md"
+        },
+        {
+          "title": "skills.sh 安装页",
+          "url": "https://www.skills.sh/superdesigndev/superdesign-skill/superdesign"
+        }
+      ],
+      "what_to_borrow": "若我们做“菜单”的交互式画廊，可借用它的 canvas 预览/版本历史/多方向并排；其“资产按用途路由”和“logo 不变量”能避免 AI 用自造符号替代品牌资产。",
+      "caveats": "强依赖付费 CLI/账号与外部服务，并非纯本地 skill；设计判断大量外包给模型/画布，可迁移的硬规则相对少。"
+    },
+    {
+      "name": "extract-design-system",
+      "repo": "arvindrk/extract-design-system",
+      "path": "skills/extract-design-system",
+      "url": "https://github.com/arvindrk/extract-design-system",
+      "stars": 425,
+      "installs": 133700,
+      "license": "MIT",
+      "category": "design-system/tokens",
+      "why_popular": "把任意公开网站的设计原语抽成 token 文件，skills.sh 约 13.4 万安装，是设计 token 工作流的常见入口。",
+      "core_guidance": [
+        "只提取公开可达页面的设计原语，不承诺完整组件库或像素级还原。",
+        "区分 raw.json、normalized.json 与 tokens.json/tokens.css：先生成可审阅的中间产物，再生成 starter tokens。",
+        "不得推断未明确提取到的组件或语义 token；结果在人工审阅前不能当权威。",
+        "单页不能代表整个产品设计系统；动态/局部页面要标明不完整。",
+        "修改现有设计系统或应用样式前必须确认；默认只输出 generated 文件。",
+        "提取产物仅用于初始化，不应覆盖已有 design system 或 app styling。",
+        "用真实浏览器（Playwright chromium）访问并提取，而不是只看 HTML 源码。"
+      ],
+      "references": [
+        {
+          "title": "extract-design-system 仓库",
+          "url": "https://github.com/arvindrk/extract-design-system"
+        },
+        {
+          "title": "SKILL.md 原文",
+          "url": "https://github.com/arvindrk/extract-design-system/blob/main/skills/extract-design-system/SKILL.md"
+        },
+        {
+          "title": "skills.sh 安装页",
+          "url": "https://www.skills.sh/arvindrk/extract-design-system/extract-design-system"
+        }
+      ],
+      "what_to_borrow": "我们做“从截图/网站抽风格”时可以采用它的 raw → normalized → tokens 三段式，并要求人工审阅；也提醒不要用单页推断整个品牌。",
+      "caveats": "只生成 starter token，不生成有品味的视觉方案；从网站提取的颜色/字体是“事实采样”，仍需人工判断主次与语义。"
+    },
+    {
+      "name": "sleek-design-mobile-apps",
+      "repo": "sleekdotdesign/agent-skills",
+      "path": "skills/design-mobile-apps",
+      "url": "https://github.com/sleekdotdesign/agent-skills",
+      "stars": 610,
+      "installs": 13,
+      "license": "MIT",
+      "category": "mobile/design",
+      "why_popular": "Sleek 官方的移动端设计 skill（画布 + REST API），被 skills.sh 设计主题收录；安装量低，但“style direction 段落”写法对移动界面很实用。",
+      "core_guidance": [
+        "一个项目只持有一个风格方向；默认把变体放同一项目（项目数有套餐上限），只在用户要并排比较时才拆项目。",
+        "有参考图/参考 App/氛围词/避雷时，先写一段完整 style direction：情绪 2–3 个形容词、色彩策略（逻辑不是 hex）、字体气质、布局哲学、组件风格（圆角/边框 vs 阴影/导航）、图像与插画风格、1–2 个识别细节。",
+        "把个性放在颜色、字体、图像上，而不是奇怪布局或导航；风格方向必须 commit 到调色板、字体与整体气质，只写情绪只是 hint。",
+        "style direction 与 referenceId 二选一：参考本身已带完整 style guide；借参考的 pattern，但弃其品牌、内容与名字。",
+        "每次 run 后必须截图给用户：user shot（手机屏高）给用户，review shot（fullHeight）给自己审；新屏一屏一张 + 全项目合影。",
+        "用户说看不到内容时，先看全高截图与组件 HTML（可能被高度上限、折叠或轮播隐藏），再判断缺失。",
+        "设计稿是目标不是代码：需要实现时先读实现指南，按目标平台落地。",
+        "保持用户所有约束；不要用主观偏好覆盖他们给的参考。"
+      ],
+      "references": [
+        {
+          "title": "Sleek 官网",
+          "url": "https://sleek.design"
+        },
+        {
+          "title": "Sleek API 文档",
+          "url": "https://sleek.design/api/v1/docs"
+        },
+        {
+          "title": "SKILL.md 原文",
+          "url": "https://github.com/sleekdotdesign/agent-skills/blob/main/skills/design-mobile-apps/SKILL.md"
+        },
+        {
+          "title": "designing.md（风格方向与截图流程）",
+          "url": "https://github.com/sleekdotdesign/agent-skills/blob/main/skills/design-mobile-apps/designing.md"
+        },
+        {
+          "title": "skills.sh 安装页",
+          "url": "https://www.skills.sh/sleekdotdesign/agent-skills/sleek-design-mobile-apps"
+        }
+      ],
+      "what_to_borrow": "“用一段结构化段落描述风格方向”的七个要素，可直接成为我们菜单每条风格的描述模板；user shot / review shot 的双重截图概念也值得借用。",
+      "caveats": "强依赖 Sleek 云服务与 API key，安装量极低；SKILL.md 主体是 API 操作，设计规则分布在 designing.md，不适合作为本地离线 skill 照搬。"
+    }
+  ]
+}
