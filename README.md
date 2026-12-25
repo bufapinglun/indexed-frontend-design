@@ -6,9 +6,9 @@ A lean, index-driven Agent Skill for building and reviewing frontend UI with a n
 
 **Core idea:** do not dump a huge design spec or prewritten component code into `SKILL.md`. Instead, give every style, motion, component and layout a stable name/ID. A prompt can say `ST-02 Ink + MO-08 Toast Slide + CP-01 UiToast`, and the agent looks up only those entries, opens only their source files, then verifies the rendered page with Playwright screenshots.
 
-**New in v1.2.0 — Design Menu Studio:** open any of the 78 curated cards (20 websites, 20 apps, 12 layouts, 8 palettes, 8 type pairings, 10 references) into a large reviewable studio: a re-drawn live preview on the left, its 4–6 recommended components on the right. Click a component to spotlight and centre it in the preview, flip any of the 20 component families / 54 variant styles to see a live re-render, order ("点菜") individual component dishes, and copy one `DM1` prompt that resolves only the chosen cards and component variants. Open <https://bufapinglun.github.io/indexed-frontend-design/design-menu.html>.
+**New in v1.2 — Design Menu Studio:** open any of the 78 curated cards (20 websites, 20 apps, 12 layouts, 8 palettes, 8 type pairings, 10 references) into a large reviewable studio: a re-drawn live preview on the left, its 4–6 recommended components on the right. Click a component to spotlight and centre it in the preview, flip any of the 20 component families / 54 variant styles to see a live re-render, order ("点菜") individual component dishes, and copy one `DM1` prompt that resolves only the chosen cards and component variants. Open <https://bufapinglun.github.io/indexed-frontend-design/design-menu.html>.
 
-**中文简介：** 一个索引驱动的 Agent Skill——用命名图鉴、封闭设计 tokens 和真实 Playwright 渲染检查来构建/审阅前端 UI。v1.2.0 内置 78 张带图、可点菜的 Design Menu，并升级为 Studio：左边实时重绘预览，右边组件选配（20 个组件族 / 54 个款式），组件也能单独点菜。完整中文说明见 [README.zh-CN.md](./README.zh-CN.md)。
+**中文简介：** 一个索引驱动的 Agent Skill——用命名图鉴、封闭设计 tokens 和真实 Playwright 渲染检查来构建/审阅前端 UI。v1.2 内置 78 张带图、可点菜的 Design Menu，并升级为 Studio：左边实时重绘预览，右边组件选配（20 个组件族 / 54 个款式），组件也能单独点菜。完整中文说明见 [README.zh-CN.md](./README.zh-CN.md)。
 
 ## References we studied
 
@@ -72,6 +72,10 @@ We read the `SKILL.md` and cited references of 21 widely installed design Skills
 
 Also relevant: [impeccable](https://github.com/pbakaus/impeccable/tree/main/.agents/skills/impeccable) — its craft-floor reference became REF-08. Full survey with all 21 Skills, snapshot star/install counts, extracted guidance, caveats and links: [`references/research/popular-skills.md`](./references/research/popular-skills.md) and [`popular-skills.json`](./references/research/popular-skills.json).
 
+### Component & motion references
+
+The Studio's component families also have implementation upstreams — verified on GitHub 2026-12-26. They are references only; the page bundles no package or third-party code. Components: [Sonner](https://github.com/emilkowalski/sonner) · [cmdk](https://github.com/dip/cmdk) · [input-otp](https://github.com/guilhermerodz/input-otp) · [NumberFlow](https://github.com/barvian/number-flow) · [Embla Carousel](https://github.com/davidjerleke/embla-carousel) · [dnd-kit](https://github.com/clauderic/dnd-kit) · [DayPicker](https://github.com/gpbl/react-day-picker) · [React Dropzone](https://github.com/react-dropzone/react-dropzone) · [TanStack Table](https://github.com/TanStack/table) · [Floating UI](https://github.com/floating-ui/floating-ui). Motion grammar: [AnimatedTabBar](https://github.com/exyte/AnimatedTabBar) · [UnionTabView](https://github.com/unionst/union-tab-view) · [Curved Navigation Bar Pro](https://github.com/aslamambiloly/curved_navigation_bar_pro) · [Fluid Bottom Navigation](https://github.com/10clouds/FluidBottomNavigation-android) · [animated-tab-bar](https://github.com/Ramotion/animated-tab-bar) · [FloatingButton](https://github.com/exyte/FloatingButton) · [FoldingCell](https://github.com/Ramotion/folding-cell) · [LiquidSwipe](https://github.com/exyte/LiquidSwipe) · [Compose Lab](https://github.com/DimiVlachos/compose-lab). See [`references/component-motion-references.md`](./references/component-motion-references.md) for the mapping, what to borrow, platform caveats and what the Studio adopted (a **参考实现** chip on the ten linked families + `component-lookup` output).
+
 All 78 menu cards, their exact source URLs, source types, capture notes and confidence are listed in **[REFERENCES.md](./REFERENCES.md)** and recorded in [`design-menu.manifest.json`](./design-menu.manifest.json).
 
 ## Why this exists
@@ -106,6 +110,7 @@ references/
   visual-qa.md                 Screenshot acceptance checklist and fix matrix
   codex-review-prompt.md       Generic review prompt for run-with-codex.sh
   design-menu.md               Design Menu ID routing, DM1 prompt, limits, confidence notes, copyright
+  component-motion-references.md  Upstream component libraries + 9 motion pattern references
   research/popular-skills.md   Survey of 21 popular design Skills (optional background)
 assets/
   starter/                     Ready-to-copy starter profile (tokens, CSS, motion, atlas, page)
@@ -317,6 +322,7 @@ The public package is checked with:
 - `design-check.mjs --selftest` → 13/13 violation classes detected
 - full `design-check.mjs` on the starter page → PASS, 0 errors / 0 warnings, 8 renders (2 themes × 4 viewports)
 - full `design-check.mjs` on `design-menu.html` → PASS, 0 errors / 0 warnings, 8 renders (2 themes × 4 viewports; 320/375/768/1440)
+- 19 implementation references re-verified via GitHub API → all MIT; Studio reference links / `component-lookup` output covered by the interaction suite
 - DM1 prompt length: worst-case 8 cards + 6 component dishes + 80-char note = 1531 chars, under the 1600 hard cap (8 cards alone: 1018 / 1097 chars)
 - interaction test: selecting, replacing, undo, section limits, prompt copy, search, theme, localStorage persistence; Studio open/motion, component spotlight + centring, all 54 variant re-renders, component dish add/remove, details switch and `component-lookup`
 - manual privacy scan for local paths, private project names, emails, tokens and credentials

@@ -76,6 +76,7 @@ if (args.list) {
       console.log(`${f.atlas_id} · ${f.name_zh} / ${f.name}  [${f.id}]`);
       console.log(`  ${f.summary}`);
       console.log(`  款式: ${f.variants.map((v) => `${v.id}=${v.label}`).join(' · ')}  (默认 ${f.default_variant})`);
+      if (f.refs?.length) console.log(`  参考实现: ${f.refs.map((r) => `${r.name} ${r.url}`).join(' · ')}`);
     }
   }
   process.exit(0);
@@ -125,6 +126,7 @@ if (args.json) {
       default_variant: family.default_variant,
       variant,
       variants: family.variants,
+      refs: family.refs || [],
       used_by: recipeIds.get(family.id),
     })),
   }, null, 2));
@@ -137,6 +139,7 @@ if (args.json) {
     console.log(`  选款: ${variant.id} · ${variant.label}${variant.id === family.default_variant ? '（默认）' : ''}`);
     console.log(`  配方: ${variant.hint}`);
     console.log(`  组件摘要: ${family.summary}`);
+    for (const ref of family.refs || []) console.log(`  参考实现: ${ref.name} — ${ref.note} (${ref.url})`);
     console.log(`  同族变体: ${family.variants.map((v) => `${v.id}=${v.label}${v.id === variant.id ? '*' : ''}`).join(' · ')}`);
     console.log(`  用在 ${used.length} 张卡的组件选配中${used.length ? '：' + used.slice(0, 8).join(', ') + (used.length > 8 ? ' …' : '') : ''}`);
     console.log('');

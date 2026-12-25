@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.2.1 — 2026-12-26
+
+- Added and verified 19 implementation references: ten component libraries (Sonner, cmdk, input-otp, NumberFlow, Embla Carousel, dnd-kit, DayPicker, React Dropzone, TanStack Table, Floating UI) and nine motion pattern references (AnimatedTabBar, UnionTabView, Curved Navigation Bar Pro, Fluid Bottom Navigation, animated-tab-bar, FloatingButton, FoldingCell, LiquidSwipe, Compose Lab).
+- Added optional `refs` to the CP-01…CP-10 families in `design-menu.components.json`; the Studio's expanded component panel now shows a **参考实现** link, and `component-lookup.mjs` prints the same reference + note.
+- Added top-level `motion_refs` records and a new [`references/component-motion-references.md`](./references/component-motion-references.md) with what to borrow, platform caveats and maintenance notes.
+- No packages were added, no third-party code/assets were copied, the 78-card count and DM1 prompt structure are unchanged.
+
 ## v1.2.0 — 2026-12-26
 
 - Upgraded the Design Menu to a **Studio**: clicking a card smoothly enlarges it into a split view with a re-drawn live preview on the left and a component picker / details panel on the right. The left pane re-renders in the card's own palette and type; a component click scrolls to and spotlights its block; variant chips update only that block immediately. On narrow screens the panes stack and the dialog is full-screen.

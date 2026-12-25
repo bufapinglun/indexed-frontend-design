@@ -1,6 +1,6 @@
 {
   "schema": "design-menu-components/1",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "updated": "2026-12-26",
   "source": "Workspace atlas CP-01…CP-20 + design-system.css; recipes classified by subagents.",
   "note": "Component families add a live component sandbox on top of each Design Menu card. Recipes are recommended component sets, not a literal inventory of the source website.",
@@ -148,6 +148,14 @@
           "label": "隔行",
           "hint": "隔行使用弱底色，表头不加粗重黑线。"
         }
+      ],
+      "refs": [
+        {
+          "name": "TanStack Table",
+          "repo": "TanStack/table",
+          "url": "https://github.com/TanStack/table",
+          "note": "headless 列模型、排序 / 筛选 / 分页"
+        }
       ]
     },
     {
@@ -200,6 +208,14 @@
           "label": "可撤销",
           "hint": "行内反馈条：左边说明，右边「撤销」操作。"
         }
+      ],
+      "refs": [
+        {
+          "name": "Sonner",
+          "repo": "emilkowalski/sonner",
+          "url": "https://github.com/emilkowalski/sonner",
+          "note": "堆叠 toast、promise 状态、滑动与键盘关闭"
+        }
       ]
     },
     {
@@ -225,6 +241,14 @@
           "id": "trend",
           "label": "带趋势",
           "hint": "大数字配趋势徽标（+18%）与一行周期说明。"
+        }
+      ],
+      "refs": [
+        {
+          "name": "NumberFlow",
+          "repo": "barvian/number-flow",
+          "url": "https://github.com/barvian/number-flow",
+          "note": "逐位滚动、Intl 格式化、尊重减弱动效"
         }
       ]
     },
@@ -252,6 +276,14 @@
           "label": "全幅",
           "hint": "一张大卡片占满整行，底部用圆点显示页数。"
         }
+      ],
+      "refs": [
+        {
+          "name": "Embla Carousel",
+          "repo": "davidjerleke/embla-carousel",
+          "url": "https://github.com/davidjerleke/embla-carousel",
+          "note": "指针/触控手势、吸附与响应式 slide"
+        }
       ]
     },
     {
@@ -272,6 +304,14 @@
           "id": "inline",
           "label": "行内",
           "hint": "页面内展开的搜索区：输入框 + 若干建议结果。"
+        }
+      ],
+      "refs": [
+        {
+          "name": "cmdk",
+          "repo": "dip/cmdk",
+          "url": "https://github.com/dip/cmdk",
+          "note": "无障碍筛选、分组结果、键盘选择"
         }
       ]
     },
@@ -299,6 +339,14 @@
           "label": "胶囊",
           "hint": "6 个胶囊形输入位，强调色填充当前格。"
         }
+      ],
+      "refs": [
+        {
+          "name": "input-otp",
+          "repo": "guilhermerodz/input-otp",
+          "url": "https://github.com/guilhermerodz/input-otp",
+          "note": "单一隐藏输入 + 视觉分格，粘贴自动分配"
+        }
       ]
     },
     {
@@ -319,6 +367,14 @@
           "id": "range",
           "label": "日期范围",
           "hint": "起止两个日期高亮，中间日期为浅色范围。"
+        }
+      ],
+      "refs": [
+        {
+          "name": "DayPicker",
+          "repo": "gpbl/react-day-picker",
+          "url": "https://github.com/gpbl/react-day-picker",
+          "note": "可定制的日格、焦点管理、范围选择"
         }
       ]
     },
@@ -345,6 +401,14 @@
           "id": "tinted",
           "label": "色底",
           "hint": "用强调色浅底的填充上传区，配文件列表。"
+        }
+      ],
+      "refs": [
+        {
+          "name": "React Dropzone",
+          "repo": "react-dropzone/react-dropzone",
+          "url": "https://github.com/react-dropzone/react-dropzone",
+          "note": "拖入状态、文件校验、键盘打开与无障碍"
         }
       ]
     },
@@ -388,6 +452,14 @@
           "label": "编号",
           "hint": "每行左侧换成编号，拖动时保持顺序状态。"
         }
+      ],
+      "refs": [
+        {
+          "name": "dnd-kit",
+          "repo": "clauderic/dnd-kit",
+          "url": "https://github.com/clauderic/dnd-kit",
+          "note": "拖拽把手、键盘排序、碰撞与插入位置"
+        }
       ]
     },
     {
@@ -408,6 +480,14 @@
           "id": "tip",
           "label": "提示",
           "hint": "悬停信息图标后弹出的短提示气泡，带小箭头。"
+        }
+      ],
+      "refs": [
+        {
+          "name": "Floating UI",
+          "repo": "floating-ui/floating-ui",
+          "url": "https://github.com/floating-ui/floating-ui",
+          "note": "翻转 / 避让、偏移、autoUpdate 与无障碍"
         }
       ]
     },
@@ -1332,5 +1412,98 @@
       ],
       "note": "Token表配筛选与大数字，用徽标和浮层演示三层变量审计"
     }
-  }
+  },
+  "motion_refs": [
+    {
+      "id": "MR-01",
+      "name": "AnimatedTabBar",
+      "name_zh": "灵动导航栏",
+      "repo": "exyte/AnimatedTabBar",
+      "url": "https://github.com/exyte/AnimatedTabBar",
+      "platform": "SwiftUI",
+      "note": "选中指示器的 parabolic / teleport / straight 轨迹、凹陷 notch 随选中项伸缩，DropletButton / WiggleButton 图标回弹。",
+      "caution": "SwiftUI 实现；只借鉴轨迹、阻尼和分阶段节奏，不搬运球体资产，改用项目 motion tokens。"
+    },
+    {
+      "id": "MR-02",
+      "name": "UnionTabView",
+      "name_zh": "苹果液态玻璃",
+      "repo": "unionst/union-tab-view",
+      "url": "https://github.com/unionst/union-tab-view",
+      "platform": "SwiftUI / iOS 26",
+      "note": "Liquid Glass 胶囊、滑动选择指示、自定义 tab item 与 animated badge。",
+      "caution": "glassEffect 是 iOS 26 API；Web 只能用背景模糊与高光模拟，必须保证对比度和文字可读。"
+    },
+    {
+      "id": "MR-03",
+      "name": "Curved Navigation Bar Pro",
+      "name_zh": "果冻回弹导航栏",
+      "repo": "aslamambiloly/curved_navigation_bar_pro",
+      "url": "https://github.com/aslamambiloly/curved_navigation_bar_pro",
+      "platform": "Flutter",
+      "note": "弧形 notch 滑向选中项，FAB 气泡弹性滑行（gliding elastic bubble）与 elasticOut 预设。",
+      "caution": "Flutter 包；只参考弹性曲线与可中断的 spring 行为，颜色与形态换成项目 tokens。"
+    },
+    {
+      "id": "MR-04",
+      "name": "Fluid Bottom Navigation",
+      "name_zh": "流体导航栏",
+      "repo": "10clouds/FluidBottomNavigation-android",
+      "url": "https://github.com/10clouds/FluidBottomNavigation-android",
+      "platform": "Kotlin / Android",
+      "note": "Material 风格的 fluid bottom navigation：选中项形变、相邻图标随动。",
+      "caution": "最后推送 2019，仅作视觉模式参考，不当依赖，不背书其维护状态。"
+    },
+    {
+      "id": "MR-05",
+      "name": "RAMAnimatedTabBarController",
+      "name_zh": "图标微交互",
+      "repo": "Ramotion/animated-tab-bar",
+      "url": "https://github.com/Ramotion/animated-tab-bar",
+      "platform": "Swift / UIKit",
+      "note": "每个 tab 图标有自己的选中动画（弹跳、缩放等），切换时一起播放。",
+      "caution": "最后推送 2022；参考图标动画分解，控制幅度与时长，避免每次都弹。"
+    },
+    {
+      "id": "MR-06",
+      "name": "FloatingButton",
+      "name_zh": "悬浮按钮展开",
+      "repo": "exyte/FloatingButton",
+      "url": "https://github.com/exyte/FloatingButton",
+      "platform": "SwiftUI",
+      "note": "主按钮展开为直线 / 圆形子菜单，分步延迟（delays）与 spring 开合。",
+      "caution": "参考 stagger 与半径布局；Web 补齐焦点管理、Escape 关闭与点击外部关闭。"
+    },
+    {
+      "id": "MR-07",
+      "name": "FoldingCell",
+      "name_zh": "卡片折叠动画",
+      "repo": "Ramotion/folding-cell",
+      "url": "https://github.com/Ramotion/folding-cell",
+      "platform": "Swift / UIKit",
+      "note": "纸质卡片的多层折叠展开：多段 flap 依次展开，再露出详情。",
+      "caution": "最后推送 2024；可用 clip-path/3D transform 借鉴，不要复制其纸纹图。"
+    },
+    {
+      "id": "MR-08",
+      "name": "LiquidSwipe",
+      "name_zh": "液态滑动转场",
+      "repo": "exyte/LiquidSwipe",
+      "url": "https://github.com/exyte/LiquidSwipe",
+      "platform": "SwiftUI",
+      "note": "拖拽驱动的液态边缘转场，在前后页之间切换；最初复刻 Cuberto liquid-swipe。",
+      "caution": "手势重；必须提供点击/键盘替代，并为 prefers-reduced-motion 做静态切换。"
+    },
+    {
+      "id": "MR-09",
+      "name": "Compose Lab",
+      "name_zh": "创意交互动效合集",
+      "repo": "DimiVlachos/compose-lab",
+      "url": "https://github.com/DimiVlachos/compose-lab",
+      "platform": "Kotlin / Compose Multiplatform",
+      "note": "大量材质与层级驱动的创意交互：shadow sculpture、snow globe、french press、fogged mirror、collapsing header 等。",
+      "caution": "Compose 实现；挑单个效果拆成细小输入 + 明确状态机，产品界面不要整段照搬玩梗。"
+    }
+  ],
+  "refs_updated": "2026-12-26"
 }

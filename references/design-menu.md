@@ -3,7 +3,7 @@
 A "点菜" layer for frontend design. The human sees pictures, picks a few cards and copies one prompt. The agent resolves only the picked IDs with `menu-lookup.mjs`, then applies the project's own tokens and rules.
 
 - Live page: <https://bufapinglun.github.io/indexed-frontend-design/design-menu.html>
-- Source of truth: `design-menu.manifest.json` (schema `design-menu/1`, v1.2.0, 78 entries)
+- Source of truth: `design-menu.manifest.json` (schema `design-menu/1`, v1.2.1, 78 entries)
 - Human menu: `design-menu.html` + `design-menu.css` + `design-menu.js` + generated `design-menu.data.js`
 - Studio: `design-studio.css` + `design-studio.js` (split live preview, component picker, enlarged details)
 - Component dishes: `design-menu.components.json` (schema `design-menu-components/1`, 20 families, 54 variant styles, 78 recipes)
@@ -90,6 +90,8 @@ In **组件选配**, the card's 4–6 recipe components are listed in order. Cli
 | `month` | CP-19 ArMonthWeekCalendar | month · week |
 | `pending` | CP-20 ArPendingCard | card · row |
 
+Ten families (CP-01…CP-10) carry an optional `refs` array in `design-menu.components.json` — the verified upstream library (`name`, `repo`, `url`, one-line `note`). The Studio renders a **参考实现** chip inside the expanded component panel, and `component-lookup` prints the same line. The nine motion-pattern references and the platform / maintenance caveats are in [`component-motion-references.md`](./component-motion-references.md); their raw records live under top-level `motion_refs` in the components JSON. They do not change the DM1 prompt or the 78-card count.
+
 The DM1 prompt appends a block like this when dishes are picked:
 
 ```text
@@ -98,7 +100,7 @@ The DM1 prompt appends a block like this when dishes are picked:
 用 component-lookup.mjs 读取款式说明；只改点菜组件，用对应卡的 palette/type，不新增大组件。
 ```
 
-With component dishes but no selected cards, the first line reads `DM1 · v1.2.0 · 仅组件点菜`. Dishes and cards are separate lists in My Menu.
+With component dishes but no selected cards, the first line reads `DM1 · v1.2.1 · 仅组件点菜`. Dishes and cards are separate lists in My Menu.
 
 The page's "Generate prompt" button is the normal way to create this contract; it is deterministic and copies the exact same IDs in selection order. Do not append extra cards on the agent side.
 
@@ -114,7 +116,7 @@ They want to browse, not to have you guess. Point them to the live menu (`design
 - **medium** — partial/obstructed capture, a logged-out state, an App Store fallback composite, or a carousel frame. Read the entry's `notes`.
 - **low** — no usable capture; the prompt is brand-level and must be re-verified before being treated as a screenshot fact.
 
-Known gaps as of 2026-12-25 (v1.2.0): every one of the 78 entries has a cover. `APP-03` Overcast and `APP-06` Calm were backfilled from official US App Store screenshots after their websites could not be captured; they stay **medium** because these are store promo screenshots rather than live captures and their motion is unverified. Current counts: 64 high, 14 medium, 0 low. Other medium cards (for example Airbnb promo dialog, Shopify broken image, Microsoft carousel frame, IBM region dialog, App Store fallback for Arc/Revolut/Cash App) carry their reason in `notes`. Re-check a medium card's notes before treating it as live evidence; when capturing a better source, update the image and manifest, then rerun `build-menu-data.mjs`.
+Known gaps as of 2026-12-25 (v1.2.1): every one of the 78 entries has a cover. `APP-03` Overcast and `APP-06` Calm were backfilled from official US App Store screenshots after their websites could not be captured; they stay **medium** because these are store promo screenshots rather than live captures and their motion is unverified. Current counts: 64 high, 14 medium, 0 low. Other medium cards (for example Airbnb promo dialog, Shopify broken image, Microsoft carousel frame, IBM region dialog, App Store fallback for Arc/Revolut/Cash App) carry their reason in `notes`. Re-check a medium card's notes before treating it as live evidence; when capturing a better source, update the image and manifest, then rerun `build-menu-data.mjs`.
 
 ## Maintain
 

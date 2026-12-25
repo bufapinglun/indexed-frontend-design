@@ -999,6 +999,22 @@
       const hint = el('p', 'dm-comp__hint', variant ? variant.hint : '');
       hint.dataset.dmCompHint = '';
       body.appendChild(hint);
+      if (Array.isArray(family.refs) && family.refs.length) {
+        const refLine = el('p', 'dm-comp__ref');
+        refLine.appendChild(el('span', 'dm-comp__ref-label', '参考实现'));
+        for (const ref of family.refs) {
+          const link = el('a', 'dm-comp__ref-link', `${ref.name} ↗`);
+          link.href = ref.url;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          if (ref.note) {
+            link.setAttribute('aria-label', `${ref.name} 参考实现：${ref.note}`);
+            link.title = ref.note;
+          }
+          refLine.appendChild(link);
+        }
+        body.appendChild(refLine);
+      }
 
       const fieldset = el('fieldset', 'dm-comp__variants');
       fieldset.appendChild(el('legend', '', '款式'));

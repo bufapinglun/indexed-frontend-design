@@ -6,7 +6,7 @@
 
 **核心思路：** 不把整本设计规范或预写组件代码塞进 `SKILL.md`。每个风格、动效、组件和版式都有稳定的名称/ID；提示词只要写 `ST-02 Ink + MO-08 Toast Slide + CP-01 UiToast`，agent 就只查命中的条目、只打开对应的源文件，再用真实截图验收。
 
-**v1.2.0 全新 Design Menu Studio：** 78 张带图卡片（20 个官网风格、20 个 App 界面、12 个页面版式、8 个配色、8 个字体气质、10 个参考书架条目）现在每张都能放大进入 Studio：左边按卡片的配色与字体实时重绘预览，右边是该卡的 4–6 个推荐组件。点开组件会滚动到左边并高亮居中，切换 20 个组件族 / 54 个款式会即时重绘；组件也可以单独「点菜」写进 prompt。看中哪张就加哪张（最多 8 张），复制 `DM1` 给 agent，它只解析这些 ID 与点菜的组件款式。
+**v1.2 全新 Design Menu Studio：** 78 张带图卡片（20 个官网风格、20 个 App 界面、12 个页面版式、8 个配色、8 个字体气质、10 个参考书架条目）现在每张都能放大进入 Studio：左边按卡片的配色与字体实时重绘预览，右边是该卡的 4–6 个推荐组件。点开组件会滚动到左边并高亮居中，切换 20 个组件族 / 54 个款式会即时重绘；组件也可以单独「点菜」写进 prompt。看中哪张就加哪张（最多 8 张），复制 `DM1` 给 agent，它只解析这些 ID 与点菜的组件款式。
 
 在线查看：<https://bufapinglun.github.io/indexed-frontend-design/design-menu.html>
 
@@ -71,6 +71,10 @@ Design Menu 是对公开作品的提炼，不是凭空拼出的情绪板。下�
 - [web-artifacts-builder](https://github.com/anthropics/skills/tree/main/skills/web-artifacts-builder)（anthropics/skills）—— artifact / 工具工作流。
 
 另：[impeccable](https://github.com/pbakaus/impeccable/tree/main/.agents/skills/impeccable) 的 craft-floor 参考成了 REF-08。完整 21 个 Skill、星标与安装量快照、逐条提炼、注意事项和链接，见 [`references/research/popular-skills.md`](./references/research/popular-skills.md) 与 [`popular-skills.json`](./references/research/popular-skills.json)。
+
+### 组件与动效参考
+
+Studio 的组件族也核对了各自的实现上游（2026-12-26 在 GitHub 验证过）。它们只作参考，页面不打包任何依赖或第三方代码。组件：[Sonner](https://github.com/emilkowalski/sonner) · [cmdk](https://github.com/dip/cmdk) · [input-otp](https://github.com/guilhermerodz/input-otp) · [NumberFlow](https://github.com/barvian/number-flow) · [Embla Carousel](https://github.com/davidjerleke/embla-carousel) · [dnd-kit](https://github.com/clauderic/dnd-kit) · [DayPicker](https://github.com/gpbl/react-day-picker) · [React Dropzone](https://github.com/react-dropzone/react-dropzone) · [TanStack Table](https://github.com/TanStack/table) · [Floating UI](https://github.com/floating-ui/floating-ui)。动效语汇：[AnimatedTabBar](https://github.com/exyte/AnimatedTabBar) · [UnionTabView](https://github.com/unionst/union-tab-view) · [Curved Navigation Bar Pro](https://github.com/aslamambiloly/curved_navigation_bar_pro) · [Fluid Bottom Navigation](https://github.com/10clouds/FluidBottomNavigation-android) · [animated-tab-bar](https://github.com/Ramotion/animated-tab-bar) · [FloatingButton](https://github.com/exyte/FloatingButton) · [FoldingCell](https://github.com/Ramotion/folding-cell) · [LiquidSwipe](https://github.com/exyte/LiquidSwipe) · [Compose Lab](https://github.com/DimiVlachos/compose-lab)。逐条对应、可借鉴什么、平台限制和 Studio 的落地（10 个组件族在展开面板多了一枚 **参考实现** 链接，`component-lookup` 也会打印）见 [`references/component-motion-references.md`](./references/component-motion-references.md)。
 
 全部 78 张菜单卡的准确来源 URL、来源类型、采集备注和置信度见 [REFERENCES.md](./REFERENCES.md)，原始字段记录在 [`design-menu.manifest.json`](./design-menu.manifest.json)。
 
@@ -155,6 +159,7 @@ ID 前缀：`WEB` 官网风格 · `APP` App 界面 · `LAY` 页面版式 · `PAL
 - `build-tokens.mjs --check`、`build-atlas-data.mjs --check`、`build-menu-data.mjs --check`：通过
 - `design-check.mjs --selftest`：13/13 违规类别都能检出
 - `design-check.mjs` on `design-menu.html`：PASS，0 errors / 0 warnings，8 renders（2 themes × 4 viewports：320/375/768/1440）
+- 19 个实现参考通过 GitHub API 重新核对 → 均为 MIT；Studio 的参考链接与 `component-lookup` 输出已进交互回归
 - 交互测试：选择、替换、撤销、版块上限、复制 prompt、搜索、主题、localStorage 持久化；Studio 放大 / 重绘、组件高亮居中、54 个款式重绘、组件点菜 / 移除、详情切换与 `component-lookup`
 - DM1 prompt 最长 8 张卡 1018 字；加 80 字备注 1097 字。8 张卡 + 6 个组件点菜 + 80 字备注 = 1531 字，低于 1600 上限
 - 隐私扫描：无本地路径、私有项目名、邮箱、token 或凭据
@@ -172,6 +177,7 @@ references/
   token-contract.md            封闭刻度、命名与组件映射
   visual-qa.md                 截图验收清单
   design-menu.md               Design Menu 路由、DM1、限制、版权
+  component-motion-references.md  组件上游库与 9 个动效参考
   research/popular-skills.md   21 个设计类 Skill 调研
 assets/
   starter/                     starter profile

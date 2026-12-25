@@ -2,7 +2,7 @@
 name: indexed-frontend-design
 description: Build or review frontend UI with a named design atlas and closed design tokens. Resolves styles, motion, components and layouts by ID, plus Design Menu IDs (WEB/APP/LAY/PAL/TYP/REF) and component dishes (e.g. CP-12:outline), audits raw values, and renders real Playwright screenshots at mobile, tablet and desktop.
 metadata:
-  version: 1.2.0
+  version: 1.2.1
 ---
 
 # Indexed Frontend Design
@@ -75,6 +75,7 @@ If the prompt contains menu IDs or starts with `DM1`:
 | `references/token-contract.md` | adding tokens, native/Compose mapping, cleaning raw values |
 | `references/official-sources.md` | choosing a design system or verifying upstream rules |
 | `references/design-menu.md` | Design Menu ID routing, DM1 prompt, Studio component dishes, selection rules and screenshot copyright |
+| `references/component-motion-references.md` | implementation upstreams for Studio components and the nine motion pattern references |
 | `references/research/popular-skills.md` | the 21-skill survey behind the menu (optional; not loaded for normal UI work) |
 | `assets/starter/` | new project starter profile |
 | `assets/selftest/` | checker self-test fixture |

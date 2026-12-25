@@ -88,6 +88,25 @@ if (!exists(COMPONENTS)) {
       if (!variant.label || !variant.hint) fail(`component family ${family.id}/${variant.id}: missing label or hint`);
     }
     if (!variantIds.has(family.default_variant)) fail(`component family ${family.id}: default_variant ${family.default_variant} not found`);
+    if (family.refs !== undefined) {
+      if (!Array.isArray(family.refs)) fail(`component family ${family.id}: refs must be an array`);
+      for (const ref of family.refs || []) {
+        if (!ref.name || !ref.url || !ref.note) fail(`component family ${family.id}: ref needs name, url and note`);
+        if (ref.url && !/^https:\/\//.test(ref.url)) fail(`component family ${family.id}: ref url must be https`);
+      }
+    }
+  }
+  if (components.motion_refs !== undefined) {
+    if (!Array.isArray(components.motion_refs)) fail('motion_refs must be an array');
+    const motionIds = new Set();
+    for (const ref of components.motion_refs || []) {
+      if (!ref.id || motionIds.has(ref.id)) fail(`motion ref id missing or duplicate: ${ref.id || '(empty)'}`);
+      motionIds.add(ref.id);
+      for (const key of ['name', 'name_zh', 'url', 'platform', 'note']) {
+        if (!ref[key] || typeof ref[key] !== 'string') fail(`motion ref ${ref.id}: missing ${key}`);
+      }
+      if (ref.url && !/^https:\/\//.test(ref.url)) fail(`motion ref ${ref.id}: url must be https`);
+    }
   }
 }
 const familyIdSet = new Set((components?.families || []).map((f) => f.id));
