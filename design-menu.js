@@ -19,6 +19,12 @@
     node.decoding = 'async';
     return node;
   };
+  const escHtml = (value) => String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 
   if (!DATA) {
     const main = $('#dm-sections');
@@ -32,6 +38,7 @@
   const rules = DATA.selection_rules || {};
   const STORAGE_KEY = 'design-menu-v1';
   const COMPONENT_STORAGE_KEY = 'design-menu-components-v1';
+  const TUNING_STORAGE_KEY = 'design-menu-tuning-v2';
   const DEFAULT_VISIBLE = 8;
   const MAX_PROMPT = 1600;
   const MAX_COMPONENT_PICKS = 6;
@@ -48,15 +55,19 @@
     search: '',
     componentPicks: {},
     componentCart: [],
+    tuning: { density: 'comfortable', scale: 'standard' },
   };
   let lastDetailTrigger = null;
   let lastPromptTrigger = null;
   let toastTimer = 0;
+  let studioFlashTimer = 0;
+  let pendingDetailToast = null;
   let undoSnapshot = null;
   let activeStudioEntry = null;
   let activeStudioFamily = null;
   let activeStudioTab = 'components';
   let activeStudioMode = 'live';
+  const studioInspectedByEntry = new Map();
 
   const tabs = $('#dm-theme-toggle');
   const searchInput = $('#dm-search');
@@ -94,6 +105,17 @@
   const studioTabs = $$('.dm-studio__tab');
   const studioModes = $$('.dm-studio__mode');
   const studioLive = $('#dm-studio-live');
+  const studioFlash = $('#dm-studio-flash');
+  const studioShell = $('#dm-studio-shell');
+  const studioSide = $('.dm-studio__side');
+  const studioInspector = $('#dm-studio-inspector');
+  const motionOptionButtons = $$('.dm-motion-option');
+  const motionReplay = $('#dm-motion-replay');
+  const motionNote = $('#dm-motion-note');
+  const motionRefsList = $('#dm-motionrefs-list');
+  const menuTaste = $('#dm-menu-taste');
+  const menuGroups = $('#dm-menu-groups');
+  const menuCounts = $('#dm-menu-counts');
   const selectedList = $('#dm-selected');
   const selectedCompList = $('#dm-selected-components');
   const selectedCompCount = $('#dm-comp-selected-count');
@@ -114,6 +136,8 @@
   }
   function toggleTheme() {
     const next = document.documentElement.dataset.theme === 'ink' ? 'paper' : 'ink';
+    const root = document.documentElement;
+    root.dataset.themeSwapping = '';
     document.documentElement.dataset.theme = next;
     try { localStorage.setItem('dm.theme', next); } catch {}
     try {
@@ -122,6 +146,10 @@
       history.replaceState(null, '', url.toString());
     } catch {}
     syncThemeButton();
+    void root.offsetWidth;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => { delete root.dataset.themeSwapping; });
+    });
   }
 
   // ── Selection state ────────────────────────────────────────────────────
@@ -168,6 +196,71 @@
   function isComponentPicked(entryId, familyId) {
     return state.componentCart.includes(componentKey(entryId, familyId));
   }
+  function loadTuning() {
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(TUNING_STORAGE_KEY) || 'null'); } catch {}
+    if (!raw || typeof raw !== 'object') return;
+    if (raw.density === 'comfortable' || raw.density === 'compact') state.tuning.density = raw.density;
+    if (raw.scale === 'compact' || raw.scale === 'standard' || raw.scale === 'display') state.tuning.scale = raw.scale;
+  }
+  function saveTuning() {
+    try { localStorage.setItem(TUNING_STORAGE_KEY, JSON.stringify(state.tuning)); } catch {}
+  }
+  function applyTuningToPreview() {
+    const root = previewHost && previewHost.querySelector('.dmp');
+    if (!root) return;
+    root.dataset.dmpDensity = state.tuning.density;
+    root.dataset.dmpScale = state.tuning.scale;
+  }
+  function syncTuningUI() {
+    for (const button of $$('[data-dm-tune]')) {
+      button.setAttribute('aria-pressed', String(state.tuning[button.dataset.dmTune] === button.dataset.dmTuneValue));
+    }
+  }
+  function setTuning(key, value) {
+    if (key === 'density' && ['comfortable', 'compact'].includes(value)) state.tuning.density = value;
+    else if (key === 'scale' && ['compact', 'standard', 'display'].includes(value)) state.tuning.scale = value;
+    else return;
+    saveTuning();
+    applyTuningToPreview();
+    syncTuningUI();
+    if (promptDialog && promptDialog.open) updatePrompt();
+    if (studioLive) studioLive.textContent = key === 'density'
+      ? `密度：${value === 'compact' ? '紧凑' : '舒适'}`
+      : `字级：${value === 'compact' ? '小' : value === 'display' ? '大' : '标准'}`;
+  }
+  function currentMotionLevel() {
+    return document.documentElement.dataset.motion || 'standard';
+  }
+  function motionTimeScale() {
+    const level = currentMotionLevel();
+    return level === 'calm' ? 0.6 : level === 'expressive' ? 1.2 : 1;
+  }
+  function syncMotionUI() {
+    const level = currentMotionLevel();
+    if (studioShell) studioShell.dataset.motion = level;
+    for (const button of motionOptionButtons) {
+      button.setAttribute('aria-pressed', String(button.dataset.dmMotionLevel === level));
+    }
+    const reduced = studioPrefersReducedMotion();
+    if (motionNote) motionNote.textContent = reduced
+      ? '系统已开启减弱动效，预览保持静态；文字与高亮仍会更新。'
+      : '强度只缩放已有反馈，不改变内容；↻ 重播当前组件的代表动效。';
+    if (motionReplay) {
+      motionReplay.disabled = reduced || !activeStudioFamily;
+      motionReplay.setAttribute('aria-label', activeStudioFamily ? `重播 ${familyOf(activeStudioFamily)?.name_zh || '当前组件'} 的动效` : '重播当前组件的动效');
+    }
+    for (const button of $$('[data-dm-replay]')) button.disabled = reduced;
+  }
+  function setMotionLevel(level) {
+    if (!['calm', 'standard', 'expressive'].includes(level)) return;
+    document.documentElement.dataset.motion = level;
+    if (studioShell) studioShell.dataset.motion = level;
+    try { localStorage.setItem('dm.motion.v2', level); } catch {}
+    syncMotionUI();
+    if (promptDialog && promptDialog.open) updatePrompt();
+    if (studioLive) studioLive.textContent = `动效强度：${level === 'calm' ? '克制' : level === 'expressive' ? '生动' : '标准'}`;
+  }
   function saveComponentState() {
     try {
       localStorage.setItem(COMPONENT_STORAGE_KEY, JSON.stringify({ version: 1, picks: state.componentPicks, cart: state.componentCart }));
@@ -212,14 +305,28 @@
     if (!family || !entry || !(entry.components || []).includes(familyId)) return;
     const variant = family.variants.find((v) => v.id === variantId);
     if (!variant) return;
+    const focusedVariant = document.activeElement instanceof Element && document.activeElement.matches('[data-dm-variant]')
+      ? document.activeElement.dataset.dmVariant
+      : null;
     state.componentPicks[entryId] = state.componentPicks[entryId] || {};
     state.componentPicks[entryId][familyId] = variantId;
     saveComponentState();
     if (activeStudioEntry === entryId) {
-      renderStudioPreview(entryId);
-      updateStudioVariantUI(entryId, familyId);
+      patchStudioBlock(entryId, familyId);
+      syncStudioBlockIndex();
+      renderInspector(entry, familyId);
+      updateStudioPickState();
+      syncTuningUI();
+      if (focusedVariant) {
+        const nextButton = studioInspector && studioInspector.querySelector(`[data-dm-variant="${focusedVariant}"]`);
+        if (nextButton) nextButton.focus({ preventScroll: true });
+      }
+      if (studioLive) studioLive.textContent = `已换为 ${variant.label} · ${family.name_zh} · ${family.atlas_id}`;
     }
-    if (promptDialog && promptDialog.open) updatePrompt();
+    if (promptDialog && promptDialog.open) {
+      renderMenuGroups();
+      updatePrompt();
+    }
   }
   function toggleComponentPick(entryId, familyId) {
     const entry = byId.get(entryId);
@@ -263,10 +370,10 @@
     if (!raw || typeof raw !== 'object') return;
     const next = { primary: null, layout: [], palette: null, type: null, reference: [] };
     if (typeof raw.primary === 'string' && byId.has(raw.primary) && isPrimarySection(byId.get(raw.primary).section)) next.primary = raw.primary;
-    if (Array.isArray(raw.layout)) next.layout = raw.layout.filter((id) => byId.has(id) && byId.get(id).section === 'layout').slice(0, maxForSection('layout'));
+    if (Array.isArray(raw.layout)) next.layout = [...new Set(raw.layout.filter((id) => byId.has(id) && byId.get(id).section === 'layout'))].slice(0, maxForSection('layout'));
     if (typeof raw.palette === 'string' && byId.has(raw.palette) && byId.get(raw.palette).section === 'palette') next.palette = raw.palette;
     if (typeof raw.type === 'string' && byId.has(raw.type) && byId.get(raw.type).section === 'type') next.type = raw.type;
-    if (Array.isArray(raw.reference)) next.reference = raw.reference.filter((id) => byId.has(id) && byId.get(id).section === 'reference').slice(0, maxForSection('reference'));
+    if (Array.isArray(raw.reference)) next.reference = [...new Set(raw.reference.filter((id) => byId.has(id) && byId.get(id).section === 'reference'))].slice(0, maxForSection('reference'));
     state.selection = next;
     const total = getSelectedIds().length;
     if (total > maxTotal()) state.selection.reference = state.selection.reference.slice(0, Math.max(0, state.selection.reference.length - (total - maxTotal())));
@@ -278,23 +385,72 @@
     syncUi();
   }
 
+  function showStudioFlash(message) {
+    if (!studioFlash) return;
+    studioFlash.textContent = message;
+    studioFlash.hidden = false;
+    if (typeof studioFlash.getAnimations === 'function') {
+      for (const animation of studioFlash.getAnimations()) animation.cancel();
+    }
+    if (!studioPrefersReducedMotion()) {
+      studioFlash.animate([
+        { opacity: 0, transform: 'translateY(var(--space-4))' },
+        { opacity: 1, transform: 'translateY(var(--space-0))' },
+      ], { duration: 200 * motionTimeScale(), easing: cssEasing('--ease-emphasized') });
+    }
+    window.clearTimeout(studioFlashTimer);
+    studioFlashTimer = window.setTimeout(() => { if (studioFlash) studioFlash.hidden = true; }, 3600);
+  }
+
   function showToast(message, undoable = false, snapshot = null) {
     if (!toast || !toastText) return;
+    if (detailDialog && detailDialog.open) {
+      if (studioLive) studioLive.textContent = message;
+      showStudioFlash(message);
+      pendingDetailToast = undoable ? { message, snapshot: snapshot || snapshotSelection() } : null;
+      return;
+    }
     toastText.textContent = message;
     toastUndo.hidden = !undoable;
     undoSnapshot = undoable ? (snapshot || snapshotSelection()) : null;
+    const wasHidden = toast.hidden;
+    if (typeof toast.getAnimations === 'function') {
+      for (const animation of toast.getAnimations()) animation.cancel();
+    }
     toast.hidden = false;
+    if (wasHidden && !studioPrefersReducedMotion()) {
+      toast.animate([
+        { opacity: 0, transform: 'translateY(var(--space-8)) scale(0.98)' },
+        { opacity: 1, transform: 'translateY(var(--space-0)) scale(1)' },
+      ], { duration: 200 * motionTimeScale(), easing: cssEasing('--ease-emphasized') });
+    }
     window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => {
-      toast.hidden = true;
-      undoSnapshot = null;
+      hideToast();
     }, 5200);
   }
   function hideToast() {
     if (!toast) return;
-    toast.hidden = true;
     undoSnapshot = null;
     window.clearTimeout(toastTimer);
+    if (toast.hidden) return;
+    if (studioPrefersReducedMotion() || typeof toast.animate !== 'function') {
+      toast.hidden = true;
+      return;
+    }
+    const animation = toast.animate([
+      { opacity: 1 },
+      { opacity: 0 },
+    ], { duration: 150 * motionTimeScale(), easing: cssEasing('--ease-exit'), fill: 'forwards' });
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      try { animation.cancel(); } catch {}
+      if (toast) toast.hidden = true;
+    };
+    animation.finished.then(finish, finish);
+    window.setTimeout(finish, 280);
   }
 
   function addOrToggle(id) {
@@ -378,6 +534,12 @@
     if (entry.palette) parts.push(...entry.palette.map((p) => `${p.role} ${p.label} ${p.hex}`));
     if (entry.type) parts.push(entry.type.display, entry.type.body, entry.type.fallback, entry.type.scale_note);
     if (entry.display) parts.push(entry.display, entry.body, entry.fallback, entry.scale_note);
+    for (const familyId of entry.components || []) {
+      const family = familyOf(familyId);
+      if (!family) continue;
+      parts.push(family.atlas_id, family.name, family.name_zh, family.summary || '');
+      for (const variant of family.variants || []) parts.push(variant.id, variant.label, variant.hint || '');
+    }
     return parts.filter(Boolean).join(' ').toLowerCase();
   }
   const searchIndex = new Map(entries.map((e) => [e.id, makeSearchText(e)]));
@@ -625,12 +787,35 @@
   function syncUi() {
     const count = selectedCount();
     const picked = pickedComponents();
-    if (headerCount) headerCount.textContent = String(count);
+    const clearSelection = document.getElementById('dm-clear-selection');
+    if (clearSelection) clearSelection.disabled = count === 0 && picked.length === 0;
+    if (headerCount) {
+      const previous = headerCount.dataset.dmCount;
+      headerCount.textContent = String(count);
+      headerCount.dataset.dmCount = String(count);
+      if (previous !== undefined && previous !== String(count) && !studioPrefersReducedMotion()) {
+        headerCount.animate([
+          { transform: 'scale(1)' },
+          { transform: 'scale(1.18)' },
+          { transform: 'scale(1)' },
+        ], { duration: 200 * motionTimeScale(), easing: cssEasing('--ease-emphasized') });
+      }
+    }
     if (dockCount) dockCount.textContent = String(count);
     if (dockComponents) dockComponents.hidden = picked.length === 0;
     if (dockCompCount) dockCompCount.textContent = String(picked.length);
     if (openMenuBtn) openMenuBtn.setAttribute('aria-label', `打开我的菜单，已选 ${count} 项，已点 ${picked.length} 个组件`);
-    if (dock) dock.hidden = count === 0 && picked.length === 0;
+    if (dock) {
+      const showDock = count > 0 || picked.length > 0;
+      const wasHidden = dock.hidden;
+      dock.hidden = !showDock;
+      if (showDock && wasHidden && !studioPrefersReducedMotion()) {
+        requestAnimationFrame(() => dock.animate([
+          { opacity: 0, transform: 'translateY(var(--space-8))' },
+          { opacity: 1, transform: 'translateY(var(--space-0))' },
+        ], { duration: 300 * motionTimeScale(), easing: cssEasing('--ease-enter') }));
+      }
+    }
     if (document.body) document.body.classList.toggle('dm-has-dock', count > 0 || picked.length > 0);
     if (onlySelectedBtn) {
       onlySelectedBtn.hidden = count === 0;
@@ -652,8 +837,7 @@
       card.classList.toggle('is-selected', isSelected(card.dataset.dmId));
     }
     if (promptDialog && promptDialog.open) {
-      renderSelectedList();
-      renderSelectedComponentsList();
+      renderMenuGroups();
       updatePrompt();
     }
     updateStudioPickState();
@@ -697,9 +881,6 @@
     if (entry.images && entry.images.mobile) addImageFigure(mediaGrid, entry.images.mobile, `${entry.name_zh} 移动端首屏参考`, '移动端首屏参考');
     if (mediaGrid.children.length) detailBody.appendChild(mediaGrid);
 
-    const summary = el('p', 'ds-type-body', entry.summary || '');
-    detailBody.appendChild(summary);
-
     if (entry.prompt) {
       const promptBlock = el('div', 'dm-detail__prompt');
       promptBlock.appendChild(el('p', 'ds-type-caption ds-mb-8', '可直接粘贴给 AI'));
@@ -708,11 +889,6 @@
     }
 
     const actions = el('div', 'dm-detail__actions');
-    const add = el('button', 'ds-btn ds-btn--secondary dm-card__add', '＋ 加入');
-    add.type = 'button';
-    add.dataset.dmAdd = entry.id;
-    add.setAttribute('aria-pressed', String(isSelected(entry.id)));
-    actions.appendChild(add);
     const copy = el('button', 'ds-btn ds-btn--ghost', '复制这张卡的提示词');
     copy.type = 'button';
     copy.dataset.dmCopyCard = entry.id;
@@ -784,19 +960,34 @@
     const entry = byId.get(id);
     if (!entry) return;
     lastDetailTrigger = trigger || null;
+    const triggerBlock = trigger && trigger.dataset ? trigger.dataset.dmOpenBlock : '';
     const wasOpen = detailDialog.open;
     buildStudio(entry);
     syncUi();
+    if (promptDialog && promptDialog.open && trigger && !trigger.isConnected) {
+      const base = `[data-dm-open-studio="${id}"]`;
+      const fresh = promptDialog.querySelector(triggerBlock ? `${base}[data-dm-open-block="${triggerBlock}"]` : base);
+      if (fresh) lastDetailTrigger = fresh;
+    }
     if (!wasOpen) {
       detailDialog.showModal();
       document.body.classList.add('dm-modal-open');
       animateStudioOpen(trigger);
     }
     if (studioViewport) studioViewport.scrollTop = 0;
+    requestAnimationFrame(() => {
+      positionStudioTabIndicator(false);
+      neutralizePreviewFocus(previewHost);
+      syncMotionUI();
+    });
   }
 
   function studioPrefersReducedMotion() {
     return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  function cssEasing(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || 'ease';
   }
 
   function animateStudioOpen(trigger) {
@@ -815,12 +1006,43 @@
     const dx = cx - tx;
     const dy = cy - ty;
     const style = getComputedStyle(document.documentElement);
-    const duration = parseFloat(style.getPropertyValue('--duration-slow')) || 500;
+    const duration = (parseFloat(style.getPropertyValue('--duration-slow')) || 500) * motionTimeScale();
     const easing = style.getPropertyValue('--ease-standard').trim() || 'ease';
     shell.animate([
       { transformOrigin: 'center', transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, opacity: 0.72 },
       { transformOrigin: 'center', transform: 'translate(0, 0) scale(1, 1)', opacity: 1 },
     ], { duration, easing });
+  }
+
+  function requestCloseDialog(dialog) {
+    if (!dialog || !dialog.open || dialog.dataset.closing) return;
+    const target = dialog === detailDialog
+      ? dialog.querySelector('.dm-studio__shell')
+      : dialog.querySelector('.dm-dialog__panel');
+    if (!target || studioPrefersReducedMotion() || typeof target.animate !== 'function') {
+      dialog.close();
+      return;
+    }
+    dialog.dataset.closing = '';
+    target.inert = true;
+    const style = getComputedStyle(document.documentElement);
+    const duration = (parseFloat(style.getPropertyValue('--duration-fast')) || 150) * motionTimeScale();
+    const easing = style.getPropertyValue('--ease-exit').trim() || 'ease-in';
+    const animation = target.animate([
+      { opacity: 1, transform: 'translateY(var(--space-0))' },
+      { opacity: 0, transform: 'translateY(var(--space-4))' },
+    ], { duration, easing, fill: 'forwards' });
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      try { animation.cancel(); } catch {}
+      dialog.removeAttribute('data-closing');
+      target.inert = false;
+      if (dialog.open) dialog.close();
+    };
+    animation.finished.then(finish, finish);
+    window.setTimeout(finish, duration + 120);
   }
 
   // ── Studio: live preview, component picker and enlarged details ────────
@@ -863,6 +1085,8 @@
     for (const block of $$('[data-dmp-family]', previewHost)) {
       const on = block.dataset.dmpFamily === familyId;
       block.classList.toggle('is-dmp-active', on);
+      const inspect = block.querySelector('.dmp-block__inspect');
+      if (inspect) inspect.setAttribute('aria-pressed', String(on));
       if (on) target = block;
     }
     if (scroll && target && studioViewport) {
@@ -873,55 +1097,290 @@
     }
   }
 
+  function neutralizePreviewFocus(root) {
+    if (!root || !root.querySelectorAll) return;
+    for (const el of root.querySelectorAll('.dmp-block__canvas a[href], .dmp-block__canvas button, .dmp-block__canvas input, .dmp-block__canvas select, .dmp-block__canvas textarea, .dmp-block__canvas summary, .dmp-block__canvas [tabindex]')) {
+      el.setAttribute('tabindex', '-1');
+    }
+    // Chrome makes scrollable containers tabbable even without tabindex.
+    for (const el of root.querySelectorAll('.dmp-block__canvas *')) {
+      const style = getComputedStyle(el);
+      if (/(auto|scroll)/.test(style.overflowX + style.overflowY) && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)) {
+        el.setAttribute('tabindex', '-1');
+      }
+    }
+  }
+
   function renderStudioPreview(entryId) {
     const entry = byId.get(entryId);
     if (!entry || !previewHost || !window.DesignStudio) return;
     const node = window.DesignStudio.renderPreview(entry, (familyId) => getChosenVariant(entryId, familyId));
     previewHost.replaceChildren(node);
+    neutralizePreviewFocus(previewHost);
+    applyTuningToPreview();
     if (activeStudioFamily) markStudioBlock(activeStudioFamily, false);
   }
 
-  function updateStudioVariantUI(entryId, familyId) {
-    if (!studioCompList) return;
-    const article = studioCompList.querySelector(`[data-dm-comp="${familyId}"]`);
-    if (!article) return;
-    const family = familyOf(familyId);
-    const variantId = getChosenVariant(entryId, familyId);
-    const variant = getVariantObject(family, variantId);
-    for (const button of $$('[data-dm-variant]', article)) {
-      button.setAttribute('aria-pressed', String(button.dataset.dmVariant === variantId));
+  function patchStudioBlock(entryId, familyId) {
+    const entry = byId.get(entryId);
+    if (!entry || !previewHost || !window.DesignStudio) return null;
+    const old = previewHost.querySelector(`[data-dmp-family="${familyId}"]`);
+    if (!old) {
+      renderStudioPreview(entryId);
+      return null;
     }
-    const hint = $('[data-dm-comp-hint]', article);
-    if (hint && variant) hint.textContent = variant.hint;
+    const oldTop = old.getBoundingClientRect().top;
+    const freshRoot = window.DesignStudio.renderPreview(entry, (id) => getChosenVariant(entryId, id));
+    const fresh = freshRoot.querySelector(`[data-dmp-family="${familyId}"]`);
+    if (!fresh) {
+      renderStudioPreview(entryId);
+      return null;
+    }
+    old.replaceWith(fresh);
+    neutralizePreviewFocus(previewHost);
+    applyTuningToPreview();
+    markStudioBlock(activeStudioFamily, false);
+    if (studioViewport) {
+      const delta = fresh.getBoundingClientRect().top - oldTop;
+      if (delta) studioViewport.scrollTop += delta;
+    }
+    if (!studioPrefersReducedMotion()) {
+      const style = getComputedStyle(document.documentElement);
+      const duration = (parseFloat(style.getPropertyValue('--duration-standard')) || 200) * motionTimeScale();
+      const easing = style.getPropertyValue('--ease-standard').trim() || 'ease';
+      fresh.animate([
+        { opacity: 0.45, transform: 'translateY(var(--space-4))' },
+        { opacity: 1, transform: 'translateY(var(--space-0))' },
+      ], { duration, easing });
+    }
+    return fresh;
   }
 
-  function syncStudioActiveRows() {
+  function syncStudioBlockIndex() {
     if (!studioCompList) return;
-    for (const article of $$('[data-dm-comp]', studioCompList)) {
-      const on = article.dataset.dmComp === activeStudioFamily;
-      article.classList.toggle('is-active', on);
-      const head = $('[data-dm-comp-toggle]', article);
-      if (head) head.setAttribute('aria-expanded', String(on));
-      const chev = $('.dm-comp__chev', article);
-      if (chev) chev.textContent = on ? '−' : '＋';
-      const body = $('.dm-comp__body', article);
-      if (body) body.hidden = !on;
+    for (const button of $$('[data-dm-block-pick]', studioCompList)) {
+      const familyId = button.dataset.dmBlockPick;
+      button.setAttribute('aria-pressed', String(familyId === activeStudioFamily));
+      const variant = getVariantObject(familyOf(familyId), activeStudioEntry ? getChosenVariant(activeStudioEntry, familyId) : null);
+      const label = button.querySelector('[data-dm-block-variant]');
+      if (label && variant) label.textContent = variant.label;
+    }
+  }
+
+  const INSPECT_COLOR_VARS = {
+    accent: 'accent', 'on-accent': 'onAccent', ink: 'ink', bg: 'bg', surface: 'surface', muted: 'muted',
+    line: 'line', soft: 'soft', accent2: 'accent2', 'accent-text': 'accentText', 'on-accent2': 'onAccent2',
+  };
+
+  function paletteNameFor(entry, value) {
+    if (!value) return '';
+    const found = (entry.palette || []).find((p) => String(p.hex || '').toLowerCase() === String(value).toLowerCase());
+    return found ? [found.label, found.hex].filter(Boolean).join(' · ') : '';
+  }
+
+  function motionPresetOf(id) {
+    return (DATA.motion_presets || []).find((item) => item.id === id) || { id, name: id, motionClass: '', timing: '' };
+  }
+
+  function expandCssTokenText(text) {
+    return String(text || '').replace(/--[a-z0-9-]+/g, (token) => {
+      const value = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+      return value ? `${token} · ${value}` : token;
+    });
+  }
+
+  function renderInspector(entry, familyId) {
+    if (!studioInspector) return;
+    const family = familyOf(familyId);
+    if (!family) {
+      studioInspector.replaceChildren();
+      studioInspector.removeAttribute('data-dm-inspected');
+      delete studioInspector.dataset.dmComp;
+      return;
+    }
+    const variantId = getChosenVariant(entry.id, familyId);
+    const variant = getVariantObject(family, variantId);
+    const index = (entry.components || []).indexOf(familyId);
+    const theme = (window.DesignStudio && window.DesignStudio.theme(entry)) || {};
+    for (const [key, themeKey] of Object.entries(INSPECT_COLOR_VARS)) {
+      if (theme[themeKey]) studioInspector.style.setProperty(`--dmp-${key}`, theme[themeKey]);
+      else studioInspector.style.removeProperty(`--dmp-${key}`);
+    }
+    const colors = (family.design && family.design.colors) || [];
+    const colorRows = colors.map((key) => {
+      const themeKey = INSPECT_COLOR_VARS[key] || key;
+      const value = theme[themeKey] || '';
+      if (!value) return '';
+      return `<li class="dm-insp__token"><span class="dm-insp__swatch" data-role="${escHtml(key)}" aria-hidden="true"></span><code>--dmp-${escHtml(key)}</code><span class="dm-insp__tokenval">${escHtml(value)}</span></li>`;
+    }).join('');
+    const originalPaletteRows = (entry.palette || []).map((p) => `<li class="dm-insp__token dm-insp__paletteitem"><span class="dm-insp__swatch" style="background:${escHtml(p.hex || 'transparent')}" aria-hidden="true"></span><code>${escHtml(p.role || '')}</code><span class="dm-insp__tokenval">${escHtml(p.label || '')} · ${escHtml(p.hex || '')}</span></li>`).join('');
+    const variantButtons = (family.variants || []).map((item) => `<button class="dm-variant" type="button" data-dm-variant="${escHtml(item.id)}" aria-pressed="${item.id === variantId}" aria-label="${escHtml(family.name_zh)}款式：${escHtml(item.label)}">${escHtml(item.label)}</button>`).join('');
+    const refs = (family.refs || []).map((ref) => `<a class="dm-comp__ref-link" href="${escHtml(ref.url)}" target="_blank" rel="noopener noreferrer" aria-label="${escHtml(ref.name)} 参考实现：${escHtml(ref.note || '')}" title="${escHtml(ref.note || '')}">${escHtml(ref.name)} ↗</a>`).join('');
+    const motionRows = (family.motions || []).map(({ preset, trigger }) => {
+      const meta = motionPresetOf(preset);
+      return `<li class="dm-insp__motion"><div><span class="dm-insp__motion-name">${escHtml(preset)} ${escHtml(meta.name || '')}</span><span class="dm-insp__motion-timing">${escHtml(meta.timing || '')} · ${escHtml(trigger || '')}</span></div><button class="dm-insp__replay" type="button" data-dm-replay="${escHtml(preset)}" aria-label="重播 ${escHtml(family.name_zh)} 的 ${escHtml(meta.name || preset)}">↻ 重播</button></li>`;
+    }).join('');
+    const motionNote = entry.motion ? `<p class="ds-type-caption dm-insp__motion-note">整卡动效气质（采集描述）：${escHtml(String(entry.motion).replace(/^静态推断[：:]\s*/, ''))}</p>` : '';
+    const noteItem = (key, label, modifier) => {
+      const items = family.notes && family.notes[key] ? family.notes[key] : [];
+      if (!items.length) return '';
+      return `<div class="dm-insp__note dm-insp__note--${modifier}"><dt>${escHtml(label)}</dt><dd><ul>${items.map((item) => `<li>${escHtml(item)}</li>`).join('')}</ul></dd></div>`;
+    };
+    const type = entry.type || {};
+    const displayName = type.display || entry.display || '';
+    const bodyName = type.body || entry.body || '';
+    const scaleNote = type.scale_note || entry.scale_note || '';
+    const cardSignatures = (entry.signatures || []).map((item) => `<li>${escHtml(item)}</li>`).join('');
+    const cardLayout = entry.layout || '';
+    const tuneRow = (key, label, options) => `<div class="dm-tune__group" role="group" aria-label="${escHtml(label)}"><span class="dm-tune__label">${escHtml(label)}</span>${options.map(([value, text]) => `<button class="dm-tune__btn" type="button" data-dm-tune="${escHtml(key)}" data-dm-tune-value="${escHtml(value)}" aria-pressed="${state.tuning[key] === value}">${escHtml(text)}</button>`).join('')}</div>`;
+    const designFont = [...new Set([displayName, bodyName].filter(Boolean))].join(' / ') || '沿用页面字体';
+    const radiusText = expandCssTokenText(family.design && family.design.radius);
+    const densityText = expandCssTokenText(family.design && family.design.density);
+    studioInspector.dataset.dmComp = familyId;
+    studioInspector.dataset.dmInspected = familyId;
+    studioInspector.setAttribute('aria-label', `${family.name_zh} 组件检查器`);
+    studioInspector.innerHTML = `
+      <nav class="dm-insp__nav" aria-label="检查器分区">
+        <button class="dm-insp__navbtn" type="button" data-dm-insp-jump="component">组件</button>
+        <button class="dm-insp__navbtn" type="button" data-dm-insp-jump="design">设计</button>
+        <button class="dm-insp__navbtn" type="button" data-dm-insp-jump="motion">动效</button>
+        <button class="dm-insp__navbtn" type="button" data-dm-insp-jump="notes">事项</button>
+      </nav>
+      <header class="dm-inspector__head">
+        <p class="ds-type-caption dm-inspector__kicker">${String(index + 1).padStart(2, '0')} · ${escHtml(family.atlas_id)} · ${escHtml(family.name)} · <span data-dm-insp-variant-label>${escHtml(variant ? variant.label : '')}</span></p>
+        <h3 class="ds-type-title-sm" id="dm-inspector-title">${escHtml(family.name_zh)}</h3>
+        <p class="ds-type-body-sm ds-muted">${escHtml(family.summary || '')}</p>
+        <div class="dm-comp__variants dm-inspector__variants" role="group" aria-label="${escHtml(family.name_zh)}的款式">
+          <span class="dm-inspector__variants-label">款式 · ${escHtml(family.variants.length)} 种</span>
+          ${variantButtons}
+        </div>
+        <p class="dm-comp__hint" data-dm-comp-hint>${escHtml(variant ? variant.hint : '')}</p>
+        <div class="dm-comp__actions">
+          <button class="ds-btn ds-btn--secondary dm-comp__add" type="button" data-dm-comp-add="${escHtml(familyId)}" aria-pressed="${String(isComponentPicked(entry.id, familyId))}">＋ 点菜组件</button>
+          <span class="dm-comp__status"></span>
+        </div>
+        <div class="dm-tune" role="group" aria-label="预览微调">
+          ${tuneRow('density', '密度', [['comfortable', '舒适'], ['compact', '紧凑']])}
+          ${tuneRow('scale', '字级', [['compact', '小'], ['standard', '标准'], ['display', '大']])}
+        </div>
+      </header>
+      <div class="dm-insp__grid">
+        <section class="dm-insp__sec" data-dm-insp="component" aria-labelledby="dm-insp-h-component">
+          <h4 class="dm-insp__title" id="dm-insp-h-component">组件</h4>
+          <dl class="dm-insp__facts">
+            <div><dt>家族</dt><dd>${escHtml(family.name_zh)} · ${escHtml(family.group)}</dd></div>
+            <div><dt>Atlas</dt><dd><a href="atlas.html#${escHtml(family.atlas_id)}" target="_blank" rel="noopener noreferrer">${escHtml(family.atlas_id)} · ${escHtml(family.name)}</a></dd></div>
+            <div><dt>款式</dt><dd>${escHtml(variant ? variant.label : '')} <code>${escHtml(variantId || '')}</code></dd></div>
+          </dl>
+          ${refs ? `<p class="dm-inspector__refs"><span>参考实现</span>${refs}</p>` : ''}
+        </section>
+        <section class="dm-insp__sec" data-dm-insp="design" aria-labelledby="dm-insp-h-design">
+          <h4 class="dm-insp__title" id="dm-insp-h-design">设计</h4>
+          <p class="ds-type-caption dm-insp__caption">预览解析（含可读性修正）</p>
+          <ul class="dm-insp__tokens">${colorRows || '<li class="ds-type-caption">本卡没有配色数据，沿用页面 theme。</li>'}</ul>
+          <dl class="dm-insp__metrics">
+            <div><dt>字体</dt><dd>${escHtml(designFont)}<span> · ${escHtml((family.design && family.design.type) || '')}</span></dd></div>
+            <div><dt>形状</dt><dd>${escHtml(radiusText || '—')}</dd></div>
+            <div><dt>密度</dt><dd>${escHtml(densityText || '—')}</dd></div>
+          </dl>
+          ${originalPaletteRows ? `<details class="dm-insp__more"><summary>这张卡的原始色板 · ${entry.palette.length} 色</summary><ul class="dm-insp__tokens dm-insp__palette">${originalPaletteRows}</ul></details>` : ''}
+          ${scaleNote ? `<details class="dm-insp__more"><summary>这张卡的字阶观察</summary><p class="ds-type-caption">${escHtml(scaleNote)}</p></details>` : ''}
+          ${cardLayout ? `<details class="dm-insp__more"><summary>这张卡的构图细节</summary><p class="ds-type-caption">${escHtml(cardLayout)}</p></details>` : ''}
+          ${cardSignatures ? `<details class="dm-insp__more"><summary>这张卡的 ${entry.signatures.length} 条签名手法</summary><ul class="dm-insp__signatures">${cardSignatures}</ul></details>` : ''}
+        </section>
+        <section class="dm-insp__sec" data-dm-insp="motion" aria-labelledby="dm-insp-h-motion">
+          <h4 class="dm-insp__title" id="dm-insp-h-motion">动效</h4>
+          <ul class="dm-insp__motion-list">${motionRows || '<li class="ds-type-caption">本块还没有动效预设。</li>'}</ul>
+          ${motionNote}
+        </section>
+        <section class="dm-insp__sec" data-dm-insp="notes" aria-labelledby="dm-insp-h-notes">
+          <h4 class="dm-insp__title" id="dm-insp-h-notes">事项</h4>
+          <dl class="dm-insp__notes">
+            ${noteItem('do', '宜', 'do')}
+            ${noteItem('avoid', '忌', 'avoid')}
+            ${noteItem('a11y', '无障碍', 'a11y')}
+          </dl>
+        </section>
+      </div>`;
+    if (studioPrefersReducedMotion()) {
+      for (const button of $$('[data-dm-replay]', studioInspector)) button.disabled = true;
+    }
+  }
+
+  function renderBlockIndex(entryId) {
+    if (!studioCompList) return;
+    const entry = byId.get(entryId);
+    if (!entry) return;
+    studioCompList.replaceChildren();
+    studioCompList.className = 'dm-block-index';
+    studioCompList.setAttribute('role', 'group');
+    const recipe = entry.components || [];
+    studioCompList.setAttribute('aria-label', `本卡组件索引（${recipe.length}）`);
+    if (!recipe.length) {
+      studioCompList.appendChild(el('p', 'dm-studio__empty', '这张卡还没有组件归类。'));
+      return;
+    }
+    for (const familyId of recipe) {
+      const family = familyOf(familyId);
+      if (!family) continue;
+      const variant = getVariantObject(family, getChosenVariant(entry.id, familyId));
+      const button = el('button', 'dm-block-index__btn');
+      button.type = 'button';
+      button.dataset.dmBlockPick = familyId;
+      button.setAttribute('aria-controls', 'dm-studio-inspector');
+      button.setAttribute('aria-pressed', String(familyId === activeStudioFamily));
+      const index = recipe.indexOf(familyId);
+      button.innerHTML = `<span class="dm-block-index__num">${String(index + 1).padStart(2, '0')}</span><span class="dm-block-index__text"><span class="dm-block-index__name">${escHtml(family.name_zh)}</span><span class="dm-block-index__variant" data-dm-block-variant>${escHtml(variant ? variant.label : '')}</span></span>`;
+      studioCompList.appendChild(button);
+    }
+    syncStudioBlockIndex();
+  }
+
+  function selectStudioBlock(familyId, options = {}) {
+    const entry = activeStudioEntry ? byId.get(activeStudioEntry) : null;
+    if (!entry || !(entry.components || []).includes(familyId)) return;
+    const previous = activeStudioFamily;
+    activeStudioFamily = familyId;
+    replayCursor = 0;
+    studioInspectedByEntry.set(entry.id, familyId);
+    if (activeStudioTab !== 'components') setStudioTab('components');
+    markStudioBlock(familyId, options.scroll === 'center');
+    syncStudioBlockIndex();
+    renderInspector(entry, familyId);
+    updateStudioPickState();
+    syncMotionUI();
+    if (studioLive && !options.silent) {
+      const family = familyOf(familyId);
+      const variant = getVariantObject(family, getChosenVariant(entry.id, familyId));
+      studioLive.textContent = `已打开 ${family.name_zh} 组件 · ${family.atlas_id} · ${variant ? variant.label : ''}`;
+    }
+    if (previous !== familyId && studioInspector && !studioPrefersReducedMotion()) {
+      const style = getComputedStyle(document.documentElement);
+      studioInspector.animate([
+        { opacity: 0.4, transform: 'translateY(var(--space-4))' },
+        { opacity: 1, transform: 'translateY(var(--space-0))' },
+      ], { duration: (parseFloat(style.getPropertyValue('--duration-standard')) || 200) * motionTimeScale(), easing: style.getPropertyValue('--ease-standard').trim() || 'ease' });
+    }
+    if (options.revealInspector !== false && studioInspector && studioPanelComponents) {
+      requestAnimationFrame(() => {
+        const scroller = window.innerWidth < 840 && studioSide ? studioSide : studioPanelComponents;
+        const box = scroller.getBoundingClientRect();
+        const rect = studioInspector.getBoundingClientRect();
+        if (rect.top < box.top || rect.bottom > box.bottom) {
+          studioInspector.scrollIntoView({ block: 'nearest', behavior: studioPrefersReducedMotion() ? 'auto' : 'smooth' });
+        }
+      });
     }
   }
 
   function activateStudioFamily(familyId) {
-    const entry = activeStudioEntry ? byId.get(activeStudioEntry) : null;
-    if (!entry || !(entry.components || []).includes(familyId)) return;
-    activeStudioFamily = familyId;
-    markStudioBlock(familyId, true);
-    syncStudioActiveRows();
-    updateStudioPickState();
-    const family = familyOf(familyId);
-    if (studioLive) studioLive.textContent = family ? `已定位：${family.name_zh}` : '';
+    selectStudioBlock(familyId, { scroll: 'center' });
   }
 
-  function setStudioTab(tab) {
-    activeStudioTab = tab === 'details' ? 'details' : 'components';
+  function setStudioTab(tab, options = {}) {
+    const next = tab === 'details' ? 'details' : 'components';
+    const previous = activeStudioTab;
+    activeStudioTab = next;
     for (const button of studioTabs) {
       const on = button.id === `dm-studio-tab-${activeStudioTab}`;
       button.setAttribute('aria-selected', String(on));
@@ -929,21 +1388,70 @@
     }
     if (studioPanelComponents) studioPanelComponents.hidden = activeStudioTab !== 'components';
     if (studioPanelDetails) studioPanelDetails.hidden = activeStudioTab !== 'details';
+    if (options.animate !== false && previous !== next) {
+      if (window.innerWidth < 840 && studioSide && studioTabs.length) {
+        studioSide.scrollTop = 0;
+        const tabsTop = studioTabs[0].getBoundingClientRect().top - studioSide.getBoundingClientRect().top;
+        studioSide.scrollTop = Math.max(0, tabsTop);
+      } else {
+        const panel = activeStudioTab === 'details' ? studioPanelDetails : studioPanelComponents;
+        if (panel) panel.scrollTop = 0;
+      }
+    }
+    if (options.focusTab && studioTabs.length) {
+      const current = studioTabs.find((button) => button.getAttribute('aria-selected') === 'true');
+      if (current) current.focus();
+    }
+    positionStudioTabIndicator(options.animate !== false && previous !== next);
+  }
+
+  function positionStudioTabIndicator(animate) {
+    if (!studioTabs.length) return;
+    const current = studioTabs.find((button) => button.getAttribute('aria-selected') === 'true');
+    const indicator = $('.dm-studio__tab-indicator');
+    if (!current || !indicator) return;
+    const left = current.offsetLeft;
+    const width = current.offsetWidth;
+    if (!width) return;
+    const oldLeft = parseFloat(indicator.dataset.left || 'NaN');
+    const oldWidth = parseFloat(indicator.dataset.width || 'NaN');
+    indicator.style.transform = `translateX(${left}px)`;
+    indicator.style.width = `${width}px`;
+    indicator.dataset.left = String(left);
+    indicator.dataset.width = String(width);
+    if (animate && !studioPrefersReducedMotion() && Number.isFinite(oldLeft) && Number.isFinite(oldWidth) && oldWidth > 0) {
+      indicator.animate([
+        { transform: `translateX(${oldLeft}px) scaleX(${oldWidth / width})` },
+        { transform: `translateX(${left}px) scaleX(1)` },
+      ], { duration: 200 * motionTimeScale(), easing: (getComputedStyle(document.documentElement).getPropertyValue('--ease-standard') || 'ease').trim() });
+    }
   }
 
   function setStudioMode(mode) {
+    const previous = activeStudioMode;
     activeStudioMode = mode === 'shots' ? 'shots' : 'live';
+    const changed = previous !== activeStudioMode;
     for (const button of studioModes) {
       button.setAttribute('aria-pressed', String(button.dataset.dmStudioMode === activeStudioMode));
     }
     if (previewHost) previewHost.hidden = activeStudioMode !== 'live';
     if (shotsHost) shotsHost.hidden = activeStudioMode !== 'shots';
     if (studioViewport) studioViewport.scrollTop = 0;
+    if (changed && studioViewport && !studioPrefersReducedMotion()) {
+      const target = activeStudioMode === 'shots' ? shotsHost : previewHost;
+      if (target) {
+        const style = getComputedStyle(document.documentElement);
+        target.animate([
+          { opacity: 0.3, transform: `translateX(calc(var(--space-8) * ${activeStudioMode === 'shots' ? '1' : '-1'}))` },
+          { opacity: 1, transform: 'translateX(var(--space-0))' },
+        ], { duration: 200 * motionTimeScale(), easing: style.getPropertyValue('--ease-standard').trim() || 'ease' });
+      }
+    }
   }
 
   function updateStudioPickState() {
-    if (!studioCompList || !activeStudioEntry) return;
-    for (const button of $$('[data-dm-comp-add]', studioCompList)) {
+    if (!activeStudioEntry || !studioInspector) return;
+    for (const button of $$('[data-dm-comp-add]', studioInspector)) {
       const familyId = button.dataset.dmCompAdd;
       const family = familyOf(familyId);
       const on = isComponentPicked(activeStudioEntry, familyId);
@@ -953,99 +1461,22 @@
       const status = button.closest('.dm-comp__actions')?.querySelector('.dm-comp__status');
       if (status) status.textContent = on ? '已加入我的菜单' : '';
     }
-    if (studioAddStatus && activeStudioEntry) {
+    if (studioAddStatus) {
       const count = pickedComponents().filter((item) => item.entry.id === activeStudioEntry).length;
-      studioAddStatus.textContent = count ? `已点 ${count} 个组件` : '';
+      studioAddStatus.textContent = count ? `本卡已点菜 ${count} 个` : '';
     }
   }
 
   function renderStudioComponentList(entryId) {
-    if (!studioCompList) return;
-    const entry = byId.get(entryId);
-    if (!entry) return;
-    studioCompList.replaceChildren();
-    const recipe = entry.components || [];
-    if (!recipe.length) {
-      studioCompList.appendChild(el('p', 'dm-studio__empty', '这张卡还没有组件归类。'));
-      return;
-    }
-    recipe.forEach((familyId, index) => {
-      const family = familyOf(familyId);
-      if (!family) return;
-      const article = el('article', 'dm-comp');
-      article.dataset.dmComp = familyId;
-      const bodyId = `dm-comp-body-${entry.id}-${familyId}`;
-      const isOpen = activeStudioFamily === familyId;
-      article.classList.toggle('is-active', isOpen);
-
-      const head = el('button', 'dm-comp__head');
-      head.type = 'button';
-      head.dataset.dmCompToggle = familyId;
-      head.setAttribute('aria-expanded', String(isOpen));
-      head.setAttribute('aria-controls', bodyId);
-      head.appendChild(el('span', 'dm-comp__num', String(index + 1).padStart(2, '0')));
-      const main = el('span', 'dm-comp__main');
-      main.appendChild(el('span', 'dm-comp__name', family.name_zh));
-      main.appendChild(el('span', 'dm-comp__atlas', `${family.atlas_id} · ${family.name}`));
-      head.appendChild(main);
-      head.appendChild(el('span', 'dm-comp__chev', isOpen ? '−' : '＋'));
-      article.appendChild(head);
-
-      const body = el('div', 'dm-comp__body');
-      body.id = bodyId;
-      body.hidden = !isOpen;
-      const variantId = getChosenVariant(entry.id, familyId);
-      const variant = getVariantObject(family, variantId);
-      const hint = el('p', 'dm-comp__hint', variant ? variant.hint : '');
-      hint.dataset.dmCompHint = '';
-      body.appendChild(hint);
-      if (Array.isArray(family.refs) && family.refs.length) {
-        const refLine = el('p', 'dm-comp__ref');
-        refLine.appendChild(el('span', 'dm-comp__ref-label', '参考实现'));
-        for (const ref of family.refs) {
-          const link = el('a', 'dm-comp__ref-link', `${ref.name} ↗`);
-          link.href = ref.url;
-          link.target = '_blank';
-          link.rel = 'noopener noreferrer';
-          if (ref.note) {
-            link.setAttribute('aria-label', `${ref.name} 参考实现：${ref.note}`);
-            link.title = ref.note;
-          }
-          refLine.appendChild(link);
-        }
-        body.appendChild(refLine);
-      }
-
-      const fieldset = el('fieldset', 'dm-comp__variants');
-      fieldset.appendChild(el('legend', '', '款式'));
-      for (const item of family.variants) {
-        const button = el('button', 'dm-variant', item.label);
-        button.type = 'button';
-        button.dataset.dmVariant = item.id;
-        button.setAttribute('aria-pressed', String(item.id === variantId));
-        button.setAttribute('aria-label', `${family.name_zh}款式：${item.label}`);
-        fieldset.appendChild(button);
-      }
-      body.appendChild(fieldset);
-
-      const actions = el('div', 'dm-comp__actions');
-      const add = el('button', 'ds-btn ds-btn--secondary dm-comp__add', '＋ 点菜组件');
-      add.type = 'button';
-      add.dataset.dmCompAdd = familyId;
-      add.setAttribute('aria-pressed', String(isComponentPicked(entry.id, familyId)));
-      actions.appendChild(add);
-      actions.appendChild(el('span', 'dm-comp__status', ''));
-      body.appendChild(actions);
-      article.appendChild(body);
-      studioCompList.appendChild(article);
-    });
-    syncStudioActiveRows();
-    updateStudioPickState();
+    renderBlockIndex(entryId);
   }
 
   function buildStudio(entry) {
     activeStudioEntry = entry.id;
-    activeStudioFamily = null;
+    const remembered = studioInspectedByEntry.get(entry.id);
+    activeStudioFamily = remembered && (entry.components || []).includes(remembered)
+      ? remembered
+      : (entry.components || [])[0] || null;
     activeStudioTab = 'components';
     activeStudioMode = 'live';
     buildDetail(entry);
@@ -1055,7 +1486,11 @@
       detailSection.textContent = sec ? sec.label : entry.section;
     }
     if (studioSummary) studioSummary.textContent = entry.summary || '';
-    if (studioCompCount) studioCompCount.textContent = String((entry.components || []).length);
+    if (studioCompCount) {
+      const componentCount = (entry.components || []).length;
+      studioCompCount.textContent = String(componentCount);
+      studioCompCount.setAttribute('aria-label', `本卡 ${componentCount} 个组件`);
+    }
     if (studioCompNote) {
       studioCompNote.textContent = entry.component_note ? `组件归类：${entry.component_note}` : '';
       studioCompNote.hidden = !entry.component_note;
@@ -1067,12 +1502,215 @@
     if (studioAddStatus) studioAddStatus.textContent = '';
     renderStudioPreview(entry.id);
     renderStudioShots(entry);
-    renderStudioComponentList(entry.id);
-    setStudioTab('components');
+    renderBlockIndex(entry.id);
+    renderInspector(entry, activeStudioFamily);
+    setStudioTab('components', { animate: false });
     setStudioMode('live');
+    syncStudioBlockIndex();
+    updateStudioPickState();
+    syncTuningUI();
+    syncMotionUI();
     if (studioPanelComponents) studioPanelComponents.scrollTop = 0;
     if (studioPanelDetails) studioPanelDetails.scrollTop = 0;
+    if (studioSide) studioSide.scrollTop = 0;
     if (studioLive) studioLive.textContent = '';
+    if (studioFlash) { studioFlash.hidden = true; studioFlash.textContent = ''; }
+    window.clearTimeout(studioFlashTimer);
+  }
+
+  const MOTION_REF_HOME = {
+    'MR-01': 'Studio 标签指示条',
+    'MR-02': '实时预览 / 参考原图 切换',
+    'MR-03': '按钮按下与勾选强调',
+    'MR-04': '底部菜单 dock 的出现',
+    'MR-05': '标签选中时的图标微动',
+    'MR-06': '点菜按钮与计数反馈',
+    'MR-07': '块检查器的折叠节奏',
+    'MR-08': '实时预览 ↔ 参考原图转场',
+    'MR-09': '重播与整页反馈语汇',
+  };
+
+  function renderMotionRefs() {
+    if (!motionRefsList) return;
+    const refs = DATA.component_system && Array.isArray(DATA.component_system.motion_refs) ? DATA.component_system.motion_refs : [];
+    motionRefsList.innerHTML = refs.map((ref) => `<article class="dm-motionref" data-dm-motion-ref="${escHtml(ref.id)}">
+      <div class="dm-motionref__head"><span class="dm-motionref__id">${escHtml(ref.id)}</span><h4 class="ds-type-title-sm">${escHtml(ref.name_zh)}</h4><span class="dm-motionref__platform">${escHtml(ref.platform)}</span></div>
+      <p class="ds-type-caption dm-motionref__name">${escHtml(ref.name)} · ${escHtml(ref.repo || '')}</p>
+      <p class="dm-motionref__note">${escHtml(ref.note || '')}</p>
+      <p class="ds-type-caption dm-motionref__caution">${escHtml(ref.caution || '')}</p>
+      <p class="ds-type-caption dm-motionref__home"><b>Studio 落地：</b>${escHtml(MOTION_REF_HOME[ref.id] || '')}</p>
+      <a class="dm-motionref__link" href="${escHtml(ref.url)}" target="_blank" rel="noopener noreferrer" aria-label="${escHtml(ref.name)} 来源 GitHub">来源 ↗</a>
+    </article>`).join('');
+  }
+
+  let replayCursor = 0;
+
+  function replayBlockMotion(familyId, presetId) {
+    if (studioPrefersReducedMotion() || !previewHost) return false;
+    const block = previewHost.querySelector(`[data-dmp-family="${familyId}"]`);
+    if (!block) return false;
+    const preset = motionPresetOf(presetId);
+    if (presetId === 'MO-10') {
+      const track = block.querySelector('.dmp-carousel__track,.dmp-stackcards,.dmp-coverd');
+      if (track) {
+        const style = getComputedStyle(document.documentElement);
+        track.animate([{ transform: 'translateX(var(--space-8))' }, { transform: 'translateX(var(--space-0))' }], { duration: 200 * motionTimeScale(), easing: style.getPropertyValue('--ease-standard').trim() || 'ease' });
+        return true;
+      }
+    }
+    let target = null;
+    if (presetId === 'MO-05') target = block.querySelector('.dmp-timeline,.dmp-tablewrap,.dmp-command__list,.dmp-bars') || block.querySelector('.dmp-block__canvas') || block;
+    else if (presetId === 'MO-09') target = block.querySelector('.dmp-metric__value,.dmp-ring__value,.dmp-summaryring__ring strong,.dmp-summary__card strong') || block.querySelector('.dmp-block__canvas');
+    else if (presetId === 'MO-13') target = block.querySelector('.dmp-map__canvas') || block.querySelector('.dmp-block__canvas');
+    else if (presetId === 'MO-12') target = block.querySelector('.dmp-pop__panel,.dmp-command,.dmp-toast') || block.querySelector('.dmp-block__canvas');
+    else if (presetId === 'MO-08') target = block.querySelector('.dmp-toast') || block.querySelector('.dmp-toaststack') || block.querySelector('.dmp-block__canvas');
+    else if (presetId === 'MO-06') target = block.querySelector('.dmp-btn--primary') || block.querySelector('.dmp-block__canvas');
+    else if (presetId === 'MO-07') target = block.querySelector('.dmp-card,.dmp-tile,.dmp-btn--primary') || block.querySelector('.dmp-block__canvas');
+    else if (presetId === 'MO-14') target = block.querySelector('.dmp-otp__cell.is-on,.dmp-field__placeholder') || block.querySelector('.dmp-block__canvas');
+    else target = block.querySelector('.dmp-block__canvas') || block;
+    if (!target) return false;
+    const classes = String(preset.motionClass || '').split(/\s+/).filter(Boolean);
+    target.classList.remove(...classes, 'is-demo', 'is-playing');
+    void target.offsetWidth;
+    if (presetId === 'MO-05') target.classList.add('mo-stagger', 'is-playing');
+    else if (classes.length) target.classList.add(...classes, 'is-demo');
+    window.clearTimeout(target.__dmReplayTimer);
+    if (target.__dmReplayCleanup) target.removeEventListener('animationend', target.__dmReplayCleanup);
+    const cleanupReplay = () => {
+      window.clearTimeout(target.__dmReplayTimer);
+      target.classList.remove(...classes, 'is-demo', 'is-playing');
+      target.removeEventListener('animationend', onReplayEnd);
+      target.__dmReplayCleanup = null;
+    };
+    const onReplayEnd = (event) => { if (event.target === target) cleanupReplay(); };
+    target.__dmReplayCleanup = onReplayEnd;
+    target.addEventListener('animationend', onReplayEnd);
+    target.__dmReplayTimer = window.setTimeout(cleanupReplay, 1000);
+    return true;
+  }
+
+  function replayCurrentMotion() {
+    if (!activeStudioFamily || !activeStudioEntry) return;
+    const family = familyOf(activeStudioFamily);
+    const presets = (family && family.motions) || [];
+    if (!presets.length) {
+      if (studioLive) studioLive.textContent = '这个组件还没有可重播的动效预设。';
+      return;
+    }
+    const pick = presets[0];
+    const preset = motionPresetOf(pick.preset);
+    if (replayBlockMotion(activeStudioFamily, pick.preset) && studioLive) {
+      studioLive.textContent = `重播 ${preset.id} ${preset.name || ''}`;
+    }
+  }
+
+  function renderMenuTaste() {
+    if (!menuTaste) return;
+    const pick = state.selection.primary ? byId.get(state.selection.primary)
+      : state.selection.layout.length ? byId.get(state.selection.layout[0]) : null;
+    if (!pick) {
+      menuTaste.innerHTML = '';
+      return;
+    }
+    const keywords = (pick.keywords || []).slice(0, 4).map((word) => `<li class="dm-taste__chip">${escHtml(word)}</li>`).join('');
+    const accent = (pick.palette || []).find((p) => /accent|highlight|primary/i.test(p.role || ''));
+    const meta = [accent ? `配色 ${accent.label || accent.role} ${accent.hex}` : '', pick.type && pick.type.display ? `字体 ${pick.type.display}` : ''].filter(Boolean).join(' · ');
+    const motionLine = pick.motion ? pick.motion.split(/[；;。]/)[0] : '';
+    const overrides = [];
+    if (state.selection.palette) {
+      const paletteEntry = byId.get(state.selection.palette);
+      if (paletteEntry) overrides.push(`配色 ${paletteEntry.id} ${paletteEntry.name_zh}`);
+    }
+    if (state.selection.type) {
+      const typeEntry = byId.get(state.selection.type);
+      if (typeEntry) overrides.push(`字体 ${typeEntry.id} ${typeEntry.name_zh}`);
+    }
+    menuTaste.innerHTML = `<section class="dm-taste" aria-label="主风格气质">
+      <p class="ds-type-caption">${state.selection.primary ? '主风格自带气质' : '所选气质'} · ${escHtml(pick.id)} ${escHtml(pick.name_zh)}</p>
+      <ul class="dm-taste__chips" aria-label="关键词">${keywords}</ul>
+      ${meta ? `<p class="ds-type-caption dm-taste__meta">${escHtml(meta)}</p>` : ''}
+      ${motionLine ? `<p class="ds-type-caption dm-taste__motion">动效：${escHtml(motionLine)}</p>` : ''}
+      ${overrides.length ? `<p class="ds-type-caption dm-taste__override">另选覆盖：${escHtml(overrides.join(' · '))}</p>` : ''}
+    </section>`;
+  }
+
+  function menuEntryItem(entry) {
+    const cover = entry.images && entry.images.cover
+      ? `<span class="dm-menu-pick__thumb"><img src="${escHtml(entry.images.cover)}" alt="" loading="lazy"></span>` : '';
+    const keywords = (entry.keywords || []).slice(0, 3).join(' · ');
+    const motion = entry.motion ? `<span class="dm-menu-pick__motion">动效 ${escHtml(entry.motion.split(/[；;。]/)[0])}</span>` : '';
+    return `<li class="dm-menu-pick" data-dm-pick="${escHtml(entry.id)}">
+      <button class="dm-menu-pick__open" type="button" data-dm-open-studio="${escHtml(entry.id)}" aria-label="在 Studio 打开 ${escHtml(entry.id)} ${escHtml(entry.name_zh)}">
+        ${cover}
+        <span class="dm-menu-pick__text">
+          <span class="dm-menu-pick__id">${escHtml(entry.id)}</span>
+          <span class="dm-menu-pick__name">${escHtml(entry.name_zh)}</span>
+          <span class="dm-menu-pick__taste">${escHtml(keywords)}</span>
+          ${motion}
+        </span>
+        <span class="dm-menu-pick__openmark" aria-hidden="true">↗</span>
+      </button>
+      <button class="dm-menu-pick__remove" type="button" data-dm-remove="${escHtml(entry.id)}" aria-label="从我的菜单移除 ${escHtml(entry.name_zh)}">移除</button>
+    </li>`;
+  }
+
+  function renderMenuGroups() {
+    if (!menuGroups) return;
+    const comps = pickedComponents();
+    if (menuCounts) menuCounts.textContent = `已选 ${selectedCount()} / ${maxTotal()} · 组件 ${comps.length} / ${MAX_COMPONENT_PICKS}`;
+    renderMenuTaste();
+    const groupDefs = [
+      { key: 'primary', label: '主风格', ids: state.selection.primary ? [state.selection.primary] : [], max: rules.primary?.max ?? 1, hint: '官网风格 / App 界面共用' },
+      { key: 'layout', label: '版式', ids: state.selection.layout, max: rules.layout?.max ?? 2, hint: '第一张管整页，第二张管局部' },
+      { key: 'palette', label: '配色', ids: state.selection.palette ? [state.selection.palette] : [], max: rules.palette?.max ?? 1 },
+      { key: 'type', label: '字体', ids: state.selection.type ? [state.selection.type] : [], max: rules.type?.max ?? 1 },
+      { key: 'reference', label: '参考书架', ids: state.selection.reference, max: rules.reference?.max ?? 3 },
+    ];
+    let html = '';
+    const populatedGroups = groupDefs.filter((group) => group.ids.length);
+    if (!populatedGroups.length && !comps.length) {
+      menuGroups.innerHTML = `<div class="dm-menu-empty">
+        <p class="ds-type-title-sm">还没有选任何设计</p>
+        <p class="ds-type-caption">回到目录，点一张「官网风格」或「App 界面」最容易开始；打开任意卡片，也能在组件检查器里单独点菜。</p>
+        <div class="ds-cluster ds-mt-16">
+          <button class="ds-btn ds-btn--secondary" type="button" data-dm-menu-go="dm-sec-web">去看官网风格</button>
+          <button class="ds-btn ds-btn--ghost" type="button" data-dm-menu-go="dm-sec-app">去看 App 界面</button>
+        </div>
+      </div>`;
+      return;
+    }
+    for (const group of populatedGroups) {
+      const items = group.ids.map((id) => byId.get(id)).filter(Boolean).map(menuEntryItem).join('');
+      html += `<section class="dm-menu-group" aria-labelledby="dm-menu-g-${group.key}">
+        <div class="dm-menu-group__head"><h3 class="ds-type-title-sm" id="dm-menu-g-${group.key}">${escHtml(group.label)}</h3><span class="ds-type-caption">${group.ids.length} / ${group.max}${group.hint ? ` · ${escHtml(group.hint)}` : ''}</span></div>
+        <ul class="dm-menu-list">${items}</ul>
+      </section>`;
+    }
+    const compItems = comps.map((item) => {
+      const options = item.family.variants.map((v) => `<option value="${escHtml(v.id)}"${v.id === item.variantId ? ' selected' : ''}>${escHtml(v.label)}</option>`).join('');
+      const firstMotion = (item.family.motions || [])[0];
+      const motionMeta = firstMotion ? motionPresetOf(firstMotion.preset) : null;
+      return `<li class="dm-menu-pick dm-menu-pick--comp" data-dm-pick="${escHtml(item.key)}">
+        <button class="dm-menu-pick__open" type="button" data-dm-open-studio="${escHtml(item.entry.id)}" data-dm-open-block="${escHtml(item.family.id)}" aria-label="在 Studio 调整 ${escHtml(item.entry.id)} 的 ${escHtml(item.family.name_zh)} 组件">
+          <span class="dm-menu-pick__text">
+            <span class="dm-menu-pick__id">${escHtml(item.entry.id)} · ${escHtml(item.family.atlas_id)}</span>
+            <span class="dm-menu-pick__name">${escHtml(item.family.name_zh)} · ${escHtml(item.variant.label)}</span>
+            <span class="dm-menu-pick__taste">${motionMeta ? `${escHtml(motionMeta.id)} ${escHtml(motionMeta.name)} · ${escHtml(motionMeta.timing)}` : '无动效预设'}</span>
+          </span>
+          <span class="dm-menu-pick__openmark" aria-hidden="true">↗</span>
+        </button>
+        <div class="dm-menu-pick__ctrl">
+          <label class="ds-visually-hidden" for="dm-menu-var-${escHtml(item.entry.id)}-${escHtml(item.family.id)}">${escHtml(item.family.name_zh)} 款式</label>
+          <select class="dm-menu-pick__select" id="dm-menu-var-${escHtml(item.entry.id)}-${escHtml(item.family.id)}" data-dm-menu-variant="${escHtml(item.key)}">${options}</select>
+          <button class="dm-menu-pick__remove" type="button" data-dm-remove-component="${escHtml(item.key)}" aria-label="移除点菜组件 ${escHtml(item.family.name_zh)} · ${escHtml(item.variant.label)}">移除</button>
+        </div>
+      </li>`;
+    }).join('');
+    if (comps.length) html += `<section class="dm-menu-group" aria-labelledby="dm-menu-g-components">
+      <div class="dm-menu-group__head"><h3 class="ds-type-title-sm" id="dm-menu-g-components">点菜组件</h3><span class="ds-type-caption">${comps.length} / ${MAX_COMPONENT_PICKS}</span></div>
+      <ul class="dm-menu-list">${compItems}</ul>
+    </section>`;
+    menuGroups.innerHTML = html;
   }
 
   // ── Prompt dialog ──────────────────────────────────────────────────────
@@ -1169,6 +1807,14 @@
     lines.push('只用项目 tokens 与 .ds-* 类；禁裸 px/色值/内联 style/CDN；触控 ≥44px，移动优先。别复制品牌 logo/截图/插画/文案/字体；缺 token 用最近值并说明。');
     lines.push('');
     lines.push('先回述；缺 ID 询问；完成后 design-check；不改 manifest/ID。');
+    const tweaks = [];
+    if (state.tuning.density === 'compact') tweaks.push('密度=紧凑');
+    if (state.tuning.scale !== 'standard') tweaks.push(`字级=${state.tuning.scale === 'display' ? '大' : '小'}`);
+    if (currentMotionLevel() !== 'standard') tweaks.push(`动效强度=${currentMotionLevel() === 'calm' ? '克制' : '生动'}`);
+    if (tweaks.length) {
+      lines.push('');
+      lines.push(`预览微调：${tweaks.join(' · ')}（只影响对应细节，不改菜单 ID）。`);
+    }
     lines.push('');
     lines.push(`补充：${userNote && userNote.value.trim() ? userNote.value.trim() : '无'}`);
     return lines.join('\n');
@@ -1189,12 +1835,19 @@
 
   function openPrompt(trigger) {
     lastPromptTrigger = trigger || null;
-    renderSelectedList();
-    renderSelectedComponentsList();
+    renderMenuGroups();
     updatePrompt();
     if (!promptDialog.open) {
       promptDialog.showModal();
       document.body.classList.add('dm-modal-open');
+      const panel = promptDialog.querySelector('.dm-dialog__panel');
+      if (panel && !studioPrefersReducedMotion()) {
+        const style = getComputedStyle(document.documentElement);
+        panel.animate([
+          { opacity: 0, transform: 'translateY(var(--space-8))' },
+          { opacity: 1, transform: 'translateY(var(--space-0))' },
+        ], { duration: (parseFloat(style.getPropertyValue('--duration-standard')) || 200) * motionTimeScale(), easing: style.getPropertyValue('--ease-emphasized').trim() || 'ease' });
+      }
     }
   }
 
@@ -1244,6 +1897,44 @@
       if (studioMode) { setStudioMode(studioMode.dataset.dmStudioMode); return; }
       const studioTab = target.closest('[data-dm-studio-tab]');
       if (studioTab) { setStudioTab(studioTab.dataset.dmStudioTab); return; }
+      const previewPick = target.closest('[data-dmp-select]');
+      if (previewPick && previewHost && previewHost.contains(previewPick)) {
+        selectStudioBlock(previewPick.dataset.dmpSelect, { scroll: 'none' });
+        return;
+      }
+      const blockPick = target.closest('[data-dm-block-pick]');
+      if (blockPick) { selectStudioBlock(blockPick.dataset.dmBlockPick, { scroll: 'center' }); return; }
+      const tuneButton = target.closest('[data-dm-tune]');
+      if (tuneButton) { setTuning(tuneButton.dataset.dmTune, tuneButton.dataset.dmTuneValue); return; }
+      const menuGo = target.closest('[data-dm-menu-go]');
+      if (menuGo) {
+        const destination = document.getElementById(menuGo.dataset.dmMenuGo);
+        if (promptDialog && promptDialog.open) requestCloseDialog(promptDialog);
+        window.setTimeout(() => {
+          if (destination) destination.scrollIntoView({ block: 'start', behavior: studioPrefersReducedMotion() ? 'auto' : 'smooth' });
+        }, studioPrefersReducedMotion() ? 0 : 180);
+        return;
+      }
+      const inspJump = target.closest('[data-dm-insp-jump]');
+      if (inspJump && studioInspector) {
+        const section = studioInspector.querySelector(`[data-dm-insp="${inspJump.dataset.dmInspJump}"]`);
+        if (section) {
+          for (const button of $$('[data-dm-insp-jump]', studioInspector)) button.removeAttribute('aria-current');
+          inspJump.setAttribute('aria-current', 'true');
+          section.scrollIntoView({ block: 'start', behavior: studioPrefersReducedMotion() ? 'auto' : 'smooth' });
+        }
+        return;
+      }
+      const motionOption = target.closest('[data-dm-motion-level]');
+      if (motionOption) { setMotionLevel(motionOption.dataset.dmMotionLevel); return; }
+      if (target.closest('#dm-motion-replay')) { replayCurrentMotion(); return; }
+      const replayButton = target.closest('[data-dm-replay]');
+      if (replayButton && activeStudioFamily) {
+        const presetId = replayButton.dataset.dmReplay;
+        replayBlockMotion(activeStudioFamily, presetId);
+        if (studioLive) studioLive.textContent = `重播 ${presetId} ${motionPresetOf(presetId).name || ''}`;
+        return;
+      }
       const compToggle = target.closest('[data-dm-comp-toggle]');
       if (compToggle) { activateStudioFamily(compToggle.dataset.dmCompToggle); return; }
       const compVariant = target.closest('[data-dm-variant]');
@@ -1258,6 +1949,15 @@
       if (add) { event.preventDefault(); addOrToggle(add.dataset.dmAdd); return; }
       const detail = target.closest('[data-dm-detail]');
       if (detail) { event.preventDefault(); openDetail(detail.dataset.dmDetail, detail); return; }
+      const openStudio = target.closest('[data-dm-open-studio]');
+      if (openStudio) {
+        event.preventDefault();
+        const entryId = openStudio.dataset.dmOpenStudio;
+        const blockId = openStudio.dataset.dmOpenBlock;
+        if (blockId) studioInspectedByEntry.set(entryId, blockId);
+        openDetail(entryId, openStudio);
+        return;
+      }
       const more = target.closest('[data-dm-more]');
       if (more) {
         const id = more.dataset.dmMore;
@@ -1288,11 +1988,11 @@
       const close = target.closest('[data-dm-close]');
       if (close) {
         const dialog = close.closest('dialog');
-        if (dialog) dialog.close();
+        if (dialog) requestCloseDialog(dialog);
         return;
       }
       if (target === detailDialog || target === promptDialog) {
-        if (target.open) target.close();
+        if (target.open) requestCloseDialog(target);
       }
     });
     if (tabs) tabs.addEventListener('click', toggleTheme);
@@ -1324,17 +2024,70 @@
       saveSelection();
       saveComponentState();
       syncUi();
-      renderSelectedList();
-      renderSelectedComponentsList();
+      renderMenuGroups();
       updatePrompt();
     });
     for (const dialog of [detailDialog, promptDialog]) {
       if (!dialog) continue;
+      dialog.addEventListener('cancel', (event) => {
+        event.preventDefault();
+        requestCloseDialog(dialog);
+      });
       dialog.addEventListener('close', () => {
         const trigger = dialog === detailDialog ? lastDetailTrigger : lastPromptTrigger;
         if (!$$('dialog[open]').length) document.body.classList.remove('dm-modal-open');
-        if (trigger && trigger.isConnected) trigger.focus();
+        if (!$$('dialog[open]').length && pendingDetailToast) {
+          const pending = pendingDetailToast;
+          pendingDetailToast = null;
+          showToast(pending.message, true, pending.snapshot);
+        }
+        window.setTimeout(() => {
+          let target = trigger;
+          if ((!target || !target.isConnected) && trigger && trigger.dataset && promptDialog && promptDialog.open) {
+            const entryId = trigger.dataset.dmOpenStudio;
+            const blockId = trigger.dataset.dmOpenBlock;
+            if (entryId) {
+              target = promptDialog.querySelector(`[data-dm-open-studio="${entryId}"]${blockId ? `[data-dm-open-block="${blockId}"]` : ''}`)
+                || promptDialog.querySelector('[data-dm-open-studio]')
+                || promptDialog.querySelector('[data-dm-close]')
+                || promptDialog;
+            }
+          }
+          if (target && target.isConnected && typeof target.focus === 'function') target.focus();
+        }, 60);
       });
+    }
+    if (promptDialog) {
+      promptDialog.addEventListener('change', (event) => {
+        const picker = event.target instanceof Element ? event.target.closest('[data-dm-menu-variant]') : null;
+        if (!picker) return;
+        const [entryId, familyId] = splitComponentKey(picker.dataset.dmMenuVariant);
+        if (!entryId || !familyId) return;
+        setComponentVariant(entryId, familyId, picker.value);
+        const next = Array.from(menuGroups.querySelectorAll('[data-dm-menu-variant]')).find((node) => node.dataset.dmMenuVariant === picker.dataset.dmMenuVariant);
+        if (next) next.focus({ preventScroll: true });
+      });
+    }
+    if (studioTabs.length) {
+      const tablist = $('.dm-studio__tabs');
+      if (tablist) tablist.addEventListener('keydown', (event) => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        const current = studioTabs.findIndex((button) => button === document.activeElement || button.getAttribute('aria-selected') === 'true');
+        let next = 0;
+        if (event.key === 'End') next = studioTabs.length - 1;
+        else if (event.key === 'Home') next = 0;
+        else next = (current + (event.key === 'ArrowRight' ? 1 : -1) + studioTabs.length) % studioTabs.length;
+        setStudioTab(studioTabs[next].dataset.dmStudioTab, { focusTab: true });
+      });
+    }
+    window.addEventListener('resize', () => {
+      positionStudioTabIndicator(false);
+      neutralizePreviewFocus(previewHost);
+    });
+    if (window.matchMedia) {
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+      if (reduced.addEventListener) reduced.addEventListener('change', () => syncMotionUI());
     }
   }
 
@@ -1342,11 +2095,14 @@
   syncThemeButton();
   loadSelection();
   loadComponentState();
+  loadTuning();
   renderSections();
   renderJumps();
   renderHeroSamples();
   renderResearch();
+  renderMotionRefs();
   bindEvents();
+  syncMotionUI();
   const counts = Object.fromEntries(sectionOrder.map((id) => [id, (sectionEntries.get(id) || []).length]));
   const heroCounts = $('#dm-hero-counts');
   if (heroCounts) {

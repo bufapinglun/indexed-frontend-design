@@ -23,6 +23,7 @@ const args = parseArgs(process.argv.slice(2));
 const ROOT = args.root;
 const MANIFEST = path.join(ROOT, 'design-menu.manifest.json');
 const COMPONENTS = path.join(ROOT, 'design-menu.components.json');
+const ATLAS = path.join(ROOT, 'atlas.manifest.json');
 const OUTPUT = args.out || path.join(ROOT, 'design-menu.data.js');
 
 const validSections = new Set(['web', 'app', 'layout', 'palette', 'type', 'reference']);
@@ -66,6 +67,34 @@ if (!Array.isArray(manifest.sections) || !manifest.sections.length) fail('sectio
 if (!Array.isArray(manifest.entries) || !manifest.entries.length) fail('entries missing');
 if (!manifest.selection_rules) fail('selection_rules missing');
 
+let motionPresets = [];
+if (exists(ATLAS)) {
+  try {
+    const atlas = JSON.parse(fs.readFileSync(ATLAS, 'utf8'));
+    motionPresets = (atlas.entries || [])
+      .filter((entry) => entry.category === 'motion')
+      .map((entry) => ({ id: entry.id, name: entry.name, motionClass: entry.motionClass || '', timing: entry.timing || '', summary: entry.summary || '', appearance: entry.appearance || '', whenToUse: entry.whenToUse || '' }));
+  } catch (err) {
+    warn(`atlas.manifest.json could not be read: ${err.message}`);
+  }
+}
+if (!motionPresets.length) {
+  // The downloadable skill ships only the starter atlas. Keep the menu's
+  // 17-motion vocabulary with the menu data so it can be rebuilt standalone.
+  const fallback = path.join(ROOT, 'design-menu.motion-presets.json');
+  if (exists(fallback)) {
+    try {
+      const pack = JSON.parse(fs.readFileSync(fallback, 'utf8'));
+      if (Array.isArray(pack.presets)) motionPresets = pack.presets;
+    } catch (err) {
+      warn(`design-menu.motion-presets.json could not be read: ${err.message}`);
+    }
+  } else if (!exists(ATLAS)) {
+    warn('atlas.manifest.json missing: motion preview metadata unavailable');
+  }
+}
+const motionPresetIds = new Set(motionPresets.map((m) => m.id));
+
 let components = null;
 if (!exists(COMPONENTS)) {
   fail('design-menu.components.json is missing');
@@ -73,9 +102,12 @@ if (!exists(COMPONENTS)) {
   components = JSON.parse(fs.readFileSync(COMPONENTS, 'utf8'));
   if (!components || components.schema !== 'design-menu-components/1') fail('component system schema must be "design-menu-components/1"');
   if (!Array.isArray(components.families) || !components.families.length) fail('component families missing');
+  if (components.version && components.version !== manifest.version) fail(`component version ${components.version} does not match manifest version ${manifest.version}`);
   const familyIds = new Set();
+  let variantTotal = 0;
   for (const family of components.families || []) {
     if (!family.id || familyIds.has(family.id)) fail(`component family id missing or duplicate: ${family.id || '(empty)'}`);
+    if (!/^[a-z0-9-]+$/.test(family.id)) fail(`component family id must be a slug: ${family.id}`);
     familyIds.add(family.id);
     for (const key of ['atlas_id', 'name', 'name_zh', 'group', 'summary', 'default_variant']) {
       if (!family[key] || typeof family[key] !== 'string') fail(`component family ${family.id}: missing ${key}`);
@@ -84,15 +116,38 @@ if (!exists(COMPONENTS)) {
     const variantIds = new Set();
     for (const variant of family.variants || []) {
       if (!variant.id || variantIds.has(variant.id)) fail(`component family ${family.id}: variant id missing or duplicate`);
+      if (!/^[a-z0-9-]+$/.test(variant.id)) fail(`component family ${family.id}: variant id must be a slug: ${variant.id}`);
       variantIds.add(variant.id);
+      variantTotal += 1;
       if (!variant.label || !variant.hint) fail(`component family ${family.id}/${variant.id}: missing label or hint`);
     }
     if (!variantIds.has(family.default_variant)) fail(`component family ${family.id}: default_variant ${family.default_variant} not found`);
+    for (const key of ['notes', 'design', 'motions']) {
+      if (family[key] === undefined) fail(`component family ${family.id}: missing v2 ${key}`);
+    }
     if (family.refs !== undefined) {
       if (!Array.isArray(family.refs)) fail(`component family ${family.id}: refs must be an array`);
       for (const ref of family.refs || []) {
         if (!ref.name || !ref.url || !ref.note) fail(`component family ${family.id}: ref needs name, url and note`);
         if (ref.url && !/^https:\/\//.test(ref.url)) fail(`component family ${family.id}: ref url must be https`);
+      }
+    }
+    if (family.notes !== undefined) {
+      for (const key of ['do', 'avoid', 'a11y']) {
+        if (!Array.isArray(family.notes?.[key]) || !family.notes[key].length) fail(`component family ${family.id}: notes.${key} must be a non-empty array`);
+      }
+    }
+    if (family.design !== undefined) {
+      if (!Array.isArray(family.design.colors) || !family.design.colors.length) fail(`component family ${family.id}: design.colors missing`);
+      for (const key of ['type', 'radius', 'density']) {
+        if (!family.design[key] || typeof family.design[key] !== 'string') fail(`component family ${family.id}: design.${key} missing`);
+      }
+    }
+    if (family.motions !== undefined) {
+      if (!Array.isArray(family.motions)) fail(`component family ${family.id}: motions must be an array`);
+      for (const motion of family.motions || []) {
+        if (!motion.preset || !motionPresetIds.has(motion.preset)) fail(`component family ${family.id}: unknown motion preset ${motion.preset || '(empty)'}`);
+        if (!motion.trigger) fail(`component family ${family.id}: motion trigger missing`);
       }
     }
   }
@@ -108,6 +163,7 @@ if (!exists(COMPONENTS)) {
       if (ref.url && !/^https:\/\//.test(ref.url)) fail(`motion ref ${ref.id}: url must be https`);
     }
   }
+  if (variantTotal !== 100) fail(`v2 component vocabulary should have 100 variants, found ${variantTotal}`);
 }
 const familyIdSet = new Set((components?.families || []).map((f) => f.id));
 
@@ -162,6 +218,7 @@ for (const entry of manifest.entries || []) {
 const data = JSON.parse(JSON.stringify(manifest));
 data.sections = data.sections.map((s) => ({ ...s, count: sectionCount[s.id] || 0 }));
 data.images_checked_at = manifest.generated_at || "unknown";
+data.motion_presets = motionPresets;
 data.component_system = components;
 for (const entry of data.entries) {
   const recipe = recipeSet[entry.id];

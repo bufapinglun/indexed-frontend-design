@@ -8,6 +8,7 @@
     "include": [
       "design-menu.html",
       "design-menu.css",
+      "design-motion.css",
       "design-studio.css"
     ],
     "exclude": [

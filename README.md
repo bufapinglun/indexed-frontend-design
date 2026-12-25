@@ -6,9 +6,9 @@ A lean, index-driven Agent Skill for building and reviewing frontend UI with a n
 
 **Core idea:** do not dump a huge design spec or prewritten component code into `SKILL.md`. Instead, give every style, motion, component and layout a stable name/ID. A prompt can say `ST-02 Ink + MO-08 Toast Slide + CP-01 UiToast`, and the agent looks up only those entries, opens only their source files, then verifies the rendered page with Playwright screenshots.
 
-**New in v1.2 — Design Menu Studio:** open any of the 78 curated cards (20 websites, 20 apps, 12 layouts, 8 palettes, 8 type pairings, 10 references) into a large reviewable studio: a re-drawn live preview on the left, its 4–6 recommended components on the right. Click a component to spotlight and centre it in the preview, flip any of the 20 component families / 54 variant styles to see a live re-render, order ("点菜") individual component dishes, and copy one `DM1` prompt that resolves only the chosen cards and component variants. Open <https://bufapinglun.github.io/indexed-frontend-design/design-menu.html>.
+**New in v2.0 — Design Menu Studio v2:** open any of the 78 curated cards (20 websites, 20 apps, 12 layouts, 8 palettes, 8 type pairings, 10 references) into the deeper Studio. Click **any block in the left preview** to inspect that component on the right: **组件 / 设计 / 动效 / 事项** (component facts, real design tokens, motion presets and notes) — all editable. Switch between **20 component families / 100 variant styles**, tune density and type scale, pick a motion intensity or replay, then order ("点菜") a single component dish or add the whole card to a grouped My Menu and copy one `DM1` prompt. Web and App previews are the most detailed: an App phone shell, signature chips, per-card colour provenance and motion notes. Open <https://bufapinglun.github.io/indexed-frontend-design/design-menu.html>.
 
-**中文简介：** 一个索引驱动的 Agent Skill——用命名图鉴、封闭设计 tokens 和真实 Playwright 渲染检查来构建/审阅前端 UI。v1.2 内置 78 张带图、可点菜的 Design Menu，并升级为 Studio：左边实时重绘预览，右边组件选配（20 个组件族 / 54 个款式），组件也能单独点菜。完整中文说明见 [README.zh-CN.md](./README.zh-CN.md)。
+**中文简介：** 一个索引驱动的 Agent Skill——用命名图鉴、封闭设计 tokens 和真实 Playwright 渲染检查来构建/审阅前端 UI。v2.0 的 Design Menu Studio 可点击左边实时预览的任意组件，在右边的 **组件 / 设计 / 动效 / 事项** 四段检查器里逐项修改；内置 78 张带图卡片、20 个组件族 / 100 个款式、密度与字级微调、三档动效强度和重播。完整中文说明见 [README.zh-CN.md](./README.zh-CN.md)。
 
 ## References we studied
 
@@ -118,8 +118,10 @@ assets/
   selftest/                    Fixtures used by design-check.mjs --selftest
 design-menu.html               Design Menu page (live site root redirects here)
 design-menu.css / .js          Page styles and interactions
-design-studio.css / .js        Studio split view, live preview, component picker
-design-menu.components.json    20 component families, 54 variant styles, 78 recipes
+design-studio.css / .js        Studio split view, live preview, click-to-inspect, tuning
+design-motion.css              Shared motion keyframes used by preview replay
+design-menu.components.json    20 component families, 100 variant styles, 78 recipes
+design-menu.motion-presets.json  17 motion presets for standalone rebuilds
 design-menu.data.js            Generated data used by the page
 design-menu.manifest.json      Design Menu source of truth (schema design-menu/1)
 ```
@@ -194,7 +196,7 @@ The page is fully static: no analytics, remote fonts or API calls; it only opens
 
 Content notes: 78 entries, schema `design-menu/1`; every card now has a cover. Confidence is 64 high / 14 medium / 0 low. `APP-03` (Overcast) and `APP-06` (Calm) were backfilled from official iPhone/iPad App Store screenshots and remain medium because these are store promo screenshots rather than live captures and motion is unverified. Every medium card carries its reason in `notes`; open the detail dialog or filter by keyword.
 
-The Studio adds **20 component families** (CP-01…CP-20), **54 variant styles** and a **4–6 component recipe per card** in `design-menu.components.json`. A recipe is a recommended starting set, not a claim that the original site has exactly that inventory. A component dish is written `family:variant` (for example `CP-12:outline` → DsButton · 描边). Its palette/type come from the card named on its `组件点菜` line; only the picked variant is implemented, not extra components.
+The Studio adds **20 component families** (CP-01…CP-20), **100 variant styles** and a **4–6 component recipe per card** in `design-menu.components.json`. A recipe is a recommended starting set, not a claim that the original site has exactly that inventory. A component dish is written `family:variant` (for example `CP-12:outline` → DsButton · 描边). Its palette/type come from the card named on its `组件点菜` line; only the picked variant is implemented, not extra components.
 
 To rebuild the page data after editing the manifest:
 
@@ -323,8 +325,8 @@ The public package is checked with:
 - full `design-check.mjs` on the starter page → PASS, 0 errors / 0 warnings, 8 renders (2 themes × 4 viewports)
 - full `design-check.mjs` on `design-menu.html` → PASS, 0 errors / 0 warnings, 8 renders (2 themes × 4 viewports; 320/375/768/1440)
 - 19 implementation references re-verified via GitHub API → all MIT; Studio reference links / `component-lookup` output covered by the interaction suite
-- DM1 prompt length: worst-case 8 cards + 6 component dishes + 80-char note = 1531 chars, under the 1600 hard cap (8 cards alone: 1018 / 1097 chars)
-- interaction test: selecting, replacing, undo, section limits, prompt copy, search, theme, localStorage persistence; Studio open/motion, component spotlight + centring, all 54 variant re-renders, component dish add/remove, details switch and `component-lookup`
+- DM1 prompt length: worst-case 8 cards + 6 component dishes + 80-char note = 1531 chars, under the 1600 hard cap; with non-default tuning (compact/display/expressive) it is 1578 chars (8 cards alone: 1018 / 1097 chars)
+- interaction regression (92 Playwright checks, 0 console errors): selecting, replacing, deferred undo, section limits, prompt copy, search incl. component words, theme, localStorage; Studio open/close motion, preview-block click → four-section inspector, all 100 variants / 2,511 variant renders, density/type tuning, motion intensity + replay, grouped My Menu, reduced motion, 375/768 stacked scrolling, persistence and `component-lookup`
 - manual privacy scan for local paths, private project names, emails, tokens and credentials
 
 ## License and attribution

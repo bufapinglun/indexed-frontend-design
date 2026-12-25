@@ -2,8 +2,8 @@
 window.DESIGN_MENU = {
   "schema": "design-menu/1",
   "name": "Design Menu / 设计菜单",
-  "version": "1.2.1",
-  "skill_version": "1.2.1",
+  "version": "2.0.0",
+  "skill_version": "2.0.0",
   "generated_at": "2026-12-25",
   "prompt_format": "DM1",
   "page": "design-menu.html",
@@ -6047,9 +6047,164 @@ window.DESIGN_MENU = {
     }
   ],
   "images_checked_at": "2026-12-25",
+  "motion_presets": [
+    {
+      "id": "MO-01",
+      "name": "Fade Up 淡入上移",
+      "motionClass": "mo-fade-up",
+      "timing": "300ms / ease-enter",
+      "summary": "命名动效预设：Fade Up 淡入上移。",
+      "appearance": "opacity 0→1 + translateY 8px→0。",
+      "whenToUse": "区块和卡片首次进入、列表项出现。"
+    },
+    {
+      "id": "MO-02",
+      "name": "Fade In 淡入",
+      "motionClass": "mo-fade-in",
+      "timing": "200ms / ease-standard",
+      "summary": "命名动效预设：Fade In 淡入。",
+      "appearance": "仅 opacity 0→1。",
+      "whenToUse": "图片、蒙层、提示条出现。"
+    },
+    {
+      "id": "MO-03",
+      "name": "Scale In 缩放入场",
+      "motionClass": "mo-scale-in",
+      "timing": "300ms / ease-emphasized",
+      "summary": "命名动效预设：Scale In 缩放入场。",
+      "appearance": "opacity 0→1 + scale 0.96→1。",
+      "whenToUse": "弹窗、菜单、卡片入场。"
+    },
+    {
+      "id": "MO-04",
+      "name": "Slide In Right 右侧滑入",
+      "motionClass": "mo-slide-in-right",
+      "timing": "300ms / ease-enter",
+      "summary": "命名动效预设：Slide In Right 右侧滑入。",
+      "appearance": "opacity 0→1 + translateX 16px→0。",
+      "whenToUse": "抽屉、侧栏、辅助面板。"
+    },
+    {
+      "id": "MO-05",
+      "name": "Stagger List 列表错峰",
+      "motionClass": "mo-stagger",
+      "timing": "200ms × 子项 / ease-enter",
+      "summary": "命名动效预设：Stagger List 列表错峰。",
+      "appearance": "子项依次 Fade Up，每项延迟 35% instant。",
+      "whenToUse": "3–5 项列表或卡片组首次进入。"
+    },
+    {
+      "id": "MO-06",
+      "name": "Press Scale 按压缩放",
+      "motionClass": "mo-press",
+      "timing": "100ms / ease-standard",
+      "summary": "命名动效预设：Press Scale 按压缩放。",
+      "appearance": "active / 演示时 scale(0.97)。",
+      "whenToUse": "按钮、图标按钮、可点击卡片。"
+    },
+    {
+      "id": "MO-07",
+      "name": "Hover Lift 悬停浮起",
+      "motionClass": "mo-hover-lift",
+      "timing": "200ms / ease-standard",
+      "summary": "命名动效预设：Hover Lift 悬停浮起。",
+      "appearance": "hover / 演示时上移 2px + shadow-2。",
+      "whenToUse": "可点击卡片、资源项（指针设备）。"
+    },
+    {
+      "id": "MO-08",
+      "name": "Toast Slide 消息滑入",
+      "motionClass": "mo-toast-in",
+      "timing": "200ms / ease-emphasized",
+      "summary": "命名动效预设：Toast Slide 消息滑入。",
+      "appearance": "从下方滑入 8px + scale 0.98→1。",
+      "whenToUse": "UiToast 出现；离开用 150ms ease-exit。"
+    },
+    {
+      "id": "MO-09",
+      "name": "Digit Roll 数字滚动",
+      "motionClass": "mo-digit-roll",
+      "timing": "300ms / ease-emphasized",
+      "summary": "命名动效预设：Digit Roll 数字滚动。",
+      "appearance": "两行数字垂直滚动，等宽数字防抖动。",
+      "whenToUse": "UiAnimatedNumber、指标变化。"
+    },
+    {
+      "id": "MO-10",
+      "name": "Carousel Snap 滑动吸附",
+      "motionClass": "mo-snap-x",
+      "timing": "原生滚动 / 无 duration",
+      "summary": "命名动效预设：Carousel Snap 滑动吸附。",
+      "appearance": "横向滚动 + scroll-snap x mandatory。",
+      "whenToUse": "UiCarousel、横向卡片轨道。"
+    },
+    {
+      "id": "MO-11",
+      "name": "Drag Lift 拖拽浮起",
+      "motionClass": "mo-drag-lift",
+      "timing": "150ms / ease-standard",
+      "summary": "命名动效预设：Drag Lift 拖拽浮起。",
+      "appearance": "拖动时上移 4px、scale 1.02、opacity 0.86 + shadow-2。",
+      "whenToUse": "UiSortableList 拖动中的条目。"
+    },
+    {
+      "id": "MO-12",
+      "name": "Popover Pop 浮层弹出",
+      "motionClass": "mo-popover-pop",
+      "timing": "200ms / ease-emphasized",
+      "summary": "命名动效预设：Popover Pop 浮层弹出。",
+      "appearance": "从锚点方向 scale 0.96→1 + 上移 4px→0。",
+      "whenToUse": "UiPopover、菜单、Tooltip。"
+    },
+    {
+      "id": "MO-13",
+      "name": "Map Zoom 地图缩放",
+      "motionClass": "mo-map-zoom",
+      "timing": "300ms / ease-emphasized",
+      "summary": "命名动效预设：Map Zoom 地图缩放。",
+      "appearance": "scale 1→1.08→1 的缩放呼吸；真实地图用 MapLibre easeTo。",
+      "whenToUse": "UiMap 缩放与定位回中。"
+    },
+    {
+      "id": "MO-14",
+      "name": "Caret Blink 光标闪烁",
+      "motionClass": "mo-caret-blink",
+      "timing": "500ms / steps(2)",
+      "summary": "命名动效预设：Caret Blink 光标闪烁。",
+      "appearance": "500ms steps(2) 无限闪烁；reduced-motion 时静止。",
+      "whenToUse": "UiOTPInput 与输入聚焦。"
+    },
+    {
+      "id": "MO-15",
+      "name": "Skeleton Pulse 骨架呼吸",
+      "motionClass": "mo-skeleton-pulse",
+      "timing": "1s / ease-standard",
+      "summary": "命名动效预设：Skeleton Pulse 骨架呼吸。",
+      "appearance": "opacity 0.55↔1 循环。",
+      "whenToUse": "加载中的卡片与列表占位。"
+    },
+    {
+      "id": "MO-16",
+      "name": "Spinner 旋转加载",
+      "motionClass": "mo-spin",
+      "timing": "1s / linear",
+      "summary": "命名动效预设：Spinner 旋转加载。",
+      "appearance": "linear 1s 无限旋转，仅用于小范围加载。",
+      "whenToUse": "按钮 loading、局部刷新。"
+    },
+    {
+      "id": "MO-17",
+      "name": "Reduced Motion 减弱动效",
+      "motionClass": "",
+      "timing": "系统偏好驱动",
+      "summary": "命名动效预设：Reduced Motion 减弱动效。",
+      "appearance": "prefers-reduced-motion 下关闭动画、取消过渡与 transform 复位。",
+      "whenToUse": "所有动效必须支持；开启后不播放装饰动画。"
+    }
+  ],
   "component_system": {
     "schema": "design-menu-components/1",
-    "version": "1.1.0",
+    "version": "2.0.0",
     "updated": "2026-12-26",
     "source": "Workspace atlas CP-01…CP-20 + design-system.css; recipes classified by subagents.",
     "note": "Component families add a live component sandbox on top of each Design Menu card. Recipes are recommended component sets, not a literal inventory of the source website.",
@@ -6082,6 +6237,58 @@ window.DESIGN_MENU = {
             "id": "ghost",
             "label": "幽灵",
             "hint": "按钮只用文字与轻底色，无实心大色块；悬停时出现浅色背景。"
+          },
+          {
+            "id": "soft",
+            "label": "柔色",
+            "hint": "主按钮改成浅色底 + 深色字，声量更低。"
+          },
+          {
+            "id": "block",
+            "label": "通栏",
+            "hint": "主按钮拉满整行，其他操作退成轻量文字按钮。"
+          },
+          {
+            "id": "loading",
+            "label": "加载",
+            "hint": "主按钮显示加载指示与「处理中」，尺寸不跳。"
+          }
+        ],
+        "notes": {
+          "do": [
+            "每个视图只留一个主操作，主按钮用醒目色。",
+            "主次操作靠填充/描边区分，别只靠字号。"
+          ],
+          "avoid": [
+            "同一行放两个同权重主按钮。",
+            "把图标当按钮却没有文字或 aria-label。"
+          ],
+          "a11y": [
+            "落地用原生 button；图标按钮加 aria-label。",
+            "可点击区域至少 44×44，按压缩放不能替代 focus-visible。"
+          ]
+        },
+        "design": {
+          "colors": [
+            "accent",
+            "on-accent",
+            "ink",
+            "bg",
+            "surface",
+            "line"
+          ],
+          "type": "14 / 22 · semibold",
+          "radius": "--radius-sm",
+          "density": "--control-md · gap --space-8"
+        },
+        "motions": [
+          {
+            "preset": "MO-06",
+            "trigger": "按下"
+          },
+          {
+            "preset": "MO-07",
+            "trigger": "悬停"
           }
         ]
       },
@@ -6113,6 +6320,48 @@ window.DESIGN_MENU = {
             "id": "area",
             "label": "多行",
             "hint": "多行文本域 + 标签 + 字符提示，可用于写一段话。"
+          },
+          {
+            "id": "floating",
+            "label": "浮动",
+            "hint": "占位文案变成浮动标签，聚焦时上移到边线上。"
+          },
+          {
+            "id": "filled",
+            "label": "填色",
+            "hint": "输入框以浅色填底代替边框，更轻更柔和。"
+          }
+        ],
+        "notes": {
+          "do": [
+            "标签永远可见；placeholder 只做示例，不代替 label。",
+            "错误信息写在输入框下方，并关联 aria-describedby。"
+          ],
+          "avoid": [
+            "只用颜色表示错误/成功。",
+            "把输入框做成低于 44px 的装饰条。"
+          ],
+          "a11y": [
+            "input 关联 label；错误/帮助有 id 并被 aria-describedby 引用。",
+            "搜索框用 type=search，提交键可键盘到达。"
+          ]
+        },
+        "design": {
+          "colors": [
+            "surface",
+            "ink",
+            "muted",
+            "line",
+            "accent"
+          ],
+          "type": "16 / 26 · regular",
+          "radius": "--radius-sm",
+          "density": "--control-md"
+        },
+        "motions": [
+          {
+            "preset": "MO-14",
+            "trigger": "聚焦"
           }
         ]
       },
@@ -6144,6 +6393,53 @@ window.DESIGN_MENU = {
             "id": "split",
             "label": "分栏",
             "hint": "左文右图的横向内容卡，图文分成两栏；窄屏改为堆叠。"
+          },
+          {
+            "id": "cover",
+            "label": "封面",
+            "hint": "图占上半，文字压在下缘的暗部上，像杂志封面。"
+          },
+          {
+            "id": "list",
+            "label": "列表",
+            "hint": "卡片收成横向排布，图小字大，适合列表流。"
+          },
+          {
+            "id": "selectable",
+            "label": "可选",
+            "hint": "卡角带勾选圆点，整卡是可选中的卡片。"
+          }
+        ],
+        "notes": {
+          "do": [
+            "一张卡只承担一个主题；标题、说明、元信息按层级排。",
+            "整卡可点时，给清晰 hover 与键盘焦点。"
+          ],
+          "avoid": [
+            "全页面每张卡都加阴影和大圆角，层次会糊。",
+            "卡片内再嵌套整张可点击卡片。"
+          ],
+          "a11y": [
+            "如果整卡可点击，用真实链接/按钮包标题。",
+            "别只靠 hover 才显示关键操作。"
+          ]
+        },
+        "design": {
+          "colors": [
+            "surface",
+            "ink",
+            "muted",
+            "line",
+            "accent"
+          ],
+          "type": "display 18 / 28 · body 14 / 22",
+          "radius": "--radius-lg",
+          "density": "16px 内距 · 16px gap"
+        },
+        "motions": [
+          {
+            "preset": "MO-07",
+            "trigger": "悬停"
           }
         ]
       },
@@ -6170,6 +6466,48 @@ window.DESIGN_MENU = {
             "id": "solid",
             "label": "实心",
             "hint": "徽标用强调色实心填充，文字使用对比色。"
+          },
+          {
+            "id": "dot",
+            "label": "圆点",
+            "hint": "小圆点 + 文字，用来标状态而不是装饰。"
+          },
+          {
+            "id": "count",
+            "label": "计数",
+            "hint": "圆角计数泡 + 图标，适合通知与未读数。"
+          }
+        ],
+        "notes": {
+          "do": [
+            "只给真正需要被扫到的状态，不把普通说明做成徽标。",
+            "用文字或图形补充颜色，不只靠色相。"
+          ],
+          "avoid": [
+            "一行塞五六个相互竞争的徽标。",
+            "把徽标当作按钮却无点击反馈。"
+          ],
+          "a11y": [
+            "状态徽标有可读文本；纯装饰圆点加 aria-hidden。",
+            "对比度至少 4.5:1，小字号不要用浅色文字。"
+          ]
+        },
+        "design": {
+          "colors": [
+            "soft",
+            "ink",
+            "line",
+            "accent",
+            "on-accent"
+          ],
+          "type": "12 / 16 · medium",
+          "radius": "--radius-full",
+          "density": "4 / 8px padding"
+        },
+        "motions": [
+          {
+            "preset": "MO-03",
+            "trigger": "状态变化"
           }
         ]
       },
@@ -6196,6 +6534,16 @@ window.DESIGN_MENU = {
             "id": "striped",
             "label": "隔行",
             "hint": "隔行使用弱底色，表头不加粗重黑线。"
+          },
+          {
+            "id": "ruled",
+            "label": "网格",
+            "hint": "行列都画细线，数字对齐，信息一目了然。"
+          },
+          {
+            "id": "ledger",
+            "label": "账本",
+            "hint": "数字右对齐、等宽，表头用字距小字，像账本。"
           }
         ],
         "refs": [
@@ -6204,6 +6552,38 @@ window.DESIGN_MENU = {
             "repo": "TanStack/table",
             "url": "https://github.com/TanStack/table",
             "note": "headless 列模型、排序 / 筛选 / 分页"
+          }
+        ],
+        "notes": {
+          "do": [
+            "数字列右对齐且用等宽数字；表头固定对齐规则。",
+            "窄屏优先保留前几列或转为卡片行。"
+          ],
+          "avoid": [
+            "每格都用重边框，变成 Excel 墙。",
+            "仅靠色彩表达行状态。"
+          ],
+          "a11y": [
+            "用真实 table、th scope=col 与 caption。",
+            "排序/筛选用按钮并提供 aria-sort；键盘可操作。"
+          ]
+        },
+        "design": {
+          "colors": [
+            "surface",
+            "ink",
+            "muted",
+            "line",
+            "accent"
+          ],
+          "type": "13 / 20",
+          "radius": "--radius-lg",
+          "density": "12px cell · compact 8px"
+        },
+        "motions": [
+          {
+            "preset": "MO-05",
+            "trigger": "进入"
           }
         ]
       },
@@ -6230,6 +6610,48 @@ window.DESIGN_MENU = {
             "id": "warning",
             "label": "警示",
             "hint": "警示提示：使用警示语义色边与明确下一步。"
+          },
+          {
+            "id": "danger",
+            "label": "危险",
+            "hint": "危险操作的提示样式，语气更重。"
+          },
+          {
+            "id": "banner",
+            "label": "通栏",
+            "hint": "贴边的通栏提示，没有圆角，像横幅。"
+          }
+        ],
+        "notes": {
+          "do": [
+            "显示发生了什么、为什么以及下一步。",
+            "按严重级别配图标 + 文字 + 左侧色条。"
+          ],
+          "avoid": [
+            "整页同时弹多个警告。",
+            "用警报样式呈现不紧急的营销信息。"
+          ],
+          "a11y": [
+            "重要错误用 role=alert 或 aria-live；提供关闭/行动按钮。",
+            "不要只靠色条区分信息/成功/警示。"
+          ]
+        },
+        "design": {
+          "colors": [
+            "surface",
+            "ink",
+            "muted",
+            "line",
+            "accent"
+          ],
+          "type": "14 / 22",
+          "radius": "--radius-md",
+          "density": "16px padding"
+        },
+        "motions": [
+          {
+            "preset": "MO-02",
+            "trigger": "出现"
           }
         ]
       },
@@ -6256,6 +6678,21 @@ window.DESIGN_MENU = {
             "id": "action",
             "label": "可撤销",
             "hint": "行内反馈条：左边说明，右边「撤销」操作。"
+          },
+          {
+            "id": "stacked",
+            "label": "堆叠",
+            "hint": "多条提示叠成一摞，悬停展开并逐条关闭。"
+          },
+          {
+            "id": "lozenge",
+            "label": "胶囊条",
+            "hint": "单行胶囊条，图标文案同排，底部带倒计时线。"
+          },
+          {
+            "id": "frosted",
+            "label": "磨砂",
+            "hint": "半透明磨砂底配高光细边，压在内容之上。"
           }
         ],
         "refs": [
@@ -6264,6 +6701,39 @@ window.DESIGN_MENU = {
             "repo": "emilkowalski/sonner",
             "url": "https://github.com/emilkowalski/sonner",
             "note": "堆叠 toast、promise 状态、滑动与键盘关闭"
+          }
+        ],
+        "notes": {
+          "do": [
+            "自动消失前给足阅读时间；重要操作可撤销。",
+            "一条只讲一件事，位置固定不遮住主操作。"
+          ],
+          "avoid": [
+            "用 toast 承载必须确认的法律/错误信息。",
+            "堆叠超过三条并无处关闭。"
+          ],
+          "a11y": [
+            "容器用 role=status / aria-live=polite；错误可 assertive。",
+            "hover/focus 时暂停计时器，关闭按钮键盘可达。"
+          ]
+        },
+        "design": {
+          "colors": [
+            "surface",
+            "ink",
+            "muted",
+            "line",
+            "accent",
+            "on-accent"
+          ],
+          "type": "14 / 22 · 12 / 16",
+          "radius": "--radius-md",
+          "density": "16px padding"
+        },
+        "motions": [
+          {
+            "preset": "MO-08",
+            "trigger": "出现"
           }
         ]
       },
@@ -6290,6 +6760,21 @@ window.DESIGN_MENU = {
             "id": "trend",
             "label": "带趋势",
             "hint": "大数字配趋势徽标（+18%）与一行周期说明。"
+          },
+          {
+            "id": "ring",
+            "label": "环形",
+            "hint": "数字嵌在环形进度中，弧线按比例展开。"
+          },
+          {
+            "id": "bars",
+            "label": "柱列",
+            "hint": "数字下方七根周柱，高低变化一眼可见。"
+          },
+          {
+            "id": "progress",
+            "label": "进度",
+            "hint": "大数字加一条进度轨，端点标出目标值。"
           }
         ],
         "refs": [
@@ -6298,6 +6783,38 @@ window.DESIGN_MENU = {
             "repo": "barvian/number-flow",
             "url": "https://github.com/barvian/number-flow",
             "note": "逐位滚动、Intl 格式化、尊重减弱动效"
+          }
+        ],
+        "notes": {
+          "do": [
+            "先给最终数字，再让数字滚动；变化过程不要拖。",
+            "用等宽数字避免宽度跳动（font-variant-numeric）。"
+          ],
+          "avoid": [
+            "数字每秒都在动，变成装饰噪音。",
+            "把关键数字只放在动画里没静态文本。"
+          ],
+          "a11y": [
+            "最终值在 DOM 中可读取；动态更新限定播报。",
+            "prefers-reduced-motion 下直接显示最终值。"
+          ]
+        },
+        "design": {
+          "colors": [
+            "ink",
+            "muted",
+            "accent",
+            "accent2",
+            "bg"
+          ],
+          "type": "display 48 / 56",
+          "radius": "--radius-sm",
+          "density": "8–24px gap"
+        },
+        "motions": [
+          {
+            "preset": "MO-09",
+            "trigger": "数值变化"
           }
         ]
       },
@@ -6324,6 +6841,21 @@ window.DESIGN_MENU = {
             "id": "full",
             "label": "全幅",
             "hint": "一张大卡片占满整行，底部用圆点显示页数。"
+          },
+          {
+            "id": "stack",
+            "label": "叠片",
+            "hint": "三张卡叠成一摞，点击顶层翻到下一张。"
+          },
+          {
+            "id": "cover",
+            "label": "封面",
+            "hint": "整幅图卡，标题叠在底部渐暗遮罩上。"
+          },
+          {
+            "id": "thumbs",
+            "label": "缩略",
+            "hint": "大图在上，三张缩略图在下，点按切换。"
           }
         ],
         "refs": [
@@ -6332,6 +6864,39 @@ window.DESIGN_MENU = {
             "repo": "davidjerleke/embla-carousel",
             "url": "https://github.com/davidjerleke/embla-carousel",
             "note": "指针/触控手势、吸附与响应式 slide"
+          }
+        ],
+        "notes": {
+          "do": [
+            "保留前后按钮与键盘方向键；当前页有清晰指示。",
+            "露出下一张的边缘，告诉用户还能滑。"
+          ],
+          "avoid": [
+            "自动轮播且没有暂停按钮。",
+            "把核心信息只放在第二屏。"
+          ],
+          "a11y": [
+            "用 role=region aria-roledescription=carousel；每页有标签。",
+            "支持键盘切换，尊重减弱动效。"
+          ]
+        },
+        "design": {
+          "colors": [
+            "surface",
+            "ink",
+            "muted",
+            "line",
+            "accent2",
+            "soft"
+          ],
+          "type": "display 18 / 28",
+          "radius": "--radius-lg",
+          "density": "16px padding · 16px gap"
+        },
+        "motions": [
+          {
+            "preset": "MO-10",
+            "trigger": "滑动"
           }
         ]
       },
@@ -6353,6 +6918,21 @@ window.DESIGN_MENU = {
             "id": "inline",
             "label": "行内",
             "hint": "页面内展开的搜索区：输入框 + 若干建议结果。"
+          },
+          {
+            "id": "hero",
+            "label": "巨搜",
+            "hint": "超大搜索字段居中，分组结果排成两列。"
+          },
+          {
+            "id": "sheet",
+            "label": "底抽",
+            "hint": "自底部上滑的抽屉，圆角顶边与拖拽把手。"
+          },
+          {
+            "id": "twopane",
+            "label": "分栏",
+            "hint": "左列结果、右列预览，方向键切换内容。"
           }
         ],
         "refs": [
@@ -6361,6 +6941,40 @@ window.DESIGN_MENU = {
             "repo": "dip/cmdk",
             "url": "https://github.com/dip/cmdk",
             "note": "无障碍筛选、分组结果、键盘选择"
+          }
+        ],
+        "notes": {
+          "do": [
+            "输入即筛选，当前行始终清晰高亮；Esc 关闭。",
+            "分组结果 + 每行显示路径/快捷键。"
+          ],
+          "avoid": [
+            "把命令菜单当全站导航的替代品。",
+            "结果为空却没有任何提示。"
+          ],
+          "a11y": [
+            "输入框用 combobox 语义 + aria-activedescendant。",
+            "上下键/Enter/Esc 全可键盘完成。"
+          ]
+        },
+        "design": {
+          "colors": [
+            "surface",
+            "bg",
+            "ink",
+            "muted",
+            "line",
+            "soft",
+            "accent"
+          ],
+          "type": "14 / 22 · 12 / 16",
+          "radius": "--radius-lg",
+          "density": "12–16px row padding"
+        },
+        "motions": [
+          {
+            "preset": "MO-12",
+            "trigger": "呼出"
           }
         ]
       },
@@ -6387,6 +7001,16 @@ window.DESIGN_MENU = {
             "id": "pill",
             "label": "胶囊",
             "hint": "6 个胶囊形输入位，强调色填充当前格。"
+          },
+          {
+            "id": "joined",
+            "label": "连格",
+            "hint": "六格连成一个圆角框，只在内部画分隔线。"
+          },
+          {
+            "id": "spaced",
+            "label": "字距",
+            "hint": "无格子的大号宽字距数字，只有一根光标。"
           }
         ],
         "refs": [
@@ -6395,6 +7019,38 @@ window.DESIGN_MENU = {
             "repo": "guilhermerodz/input-otp",
             "url": "https://github.com/guilhermerodz/input-otp",
             "note": "单一隐藏输入 + 视觉分格，粘贴自动分配"
+          }
+        ],
+        "notes": {
+          "do": [
+            "单一输入或自动前进的格子；粘贴可填分布。",
+            "显示重发倒计时与错误提示。"
+          ],
+          "avoid": [
+            "六位输入分散在六个独立 input 里破坏自动填充。",
+            "错误只让边框变红。"
+          ],
+          "a11y": [
+            "最好用一个 autocomplete=one-time-code 的 input；若分格，用 aria-label。",
+            "输入后自动播报状态，不只靠颜色。"
+          ]
+        },
+        "design": {
+          "colors": [
+            "surface",
+            "ink",
+            "muted",
+            "line",
+            "accent"
+          ],
+          "type": "mono 18 / 28",
+          "radius": "--radius-sm",
+          "density": "48px cell · 8px gap"
+        },
+        "motions": [
+          {
+            "preset": "MO-14",
+            "trigger": "输入"
           }
         ]
       },
@@ -6416,6 +7072,16 @@ window.DESIGN_MENU = {
             "id": "range",
             "label": "日期范围",
             "hint": "起止两个日期高亮，中间日期为浅色范围。"
+          },
+          {
+            "id": "weekstrip",
+            "label": "周条",
+            "hint": "一周七天横排成条，所选日期放大为胶囊。"
+          },
+          {
+            "id": "dual",
+            "label": "双月",
+            "hint": "两个月份并排，共用一条连续日期范围。"
           }
         ],
         "refs": [
@@ -6424,6 +7090,39 @@ window.DESIGN_MENU = {
             "repo": "gpbl/react-day-picker",
             "url": "https://github.com/gpbl/react-day-picker",
             "note": "可定制的日格、焦点管理、范围选择"
+          }
+        ],
+        "notes": {
+          "do": [
+            "今天、选中、范围三者各有清晰不同表现。",
+            "支持方向键按日/周移动、Home 到本月。"
+          ],
+          "avoid": [
+            "把 12 个月都平铺进一个弹窗。",
+            "只靠颜色区分选择与范围。"
+          ],
+          "a11y": [
+            "用 role=grid + gridcell + aria-selected；日期按钮可访问名。",
+            "前后月按钮要有名称，范围两端的文本都要读到。"
+          ]
+        },
+        "design": {
+          "colors": [
+            "surface",
+            "ink",
+            "muted",
+            "line",
+            "accent",
+            "soft"
+          ],
+          "type": "13 / 20",
+          "radius": "--radius-lg",
+          "density": "36px day · 4px gap"
+        },
+        "motions": [
+          {
+            "preset": "MO-03",
+            "trigger": "选择"
           }
         ]
       },
@@ -6450,6 +7149,16 @@ window.DESIGN_MENU = {
             "id": "tinted",
             "label": "色底",
             "hint": "用强调色浅底的填充上传区，配文件列表。"
+          },
+          {
+            "id": "tiles",
+            "label": "缩略墙",
+            "hint": "已选文件排成缩略图墙，悬停出现移除钮。"
+          },
+          {
+            "id": "uploading",
+            "label": "上传中",
+            "hint": "每条文件带进度条与百分比，完成后打勾。"
           }
         ],
         "refs": [
@@ -6458,6 +7167,39 @@ window.DESIGN_MENU = {
             "repo": "react-dropzone/react-dropzone",
             "url": "https://github.com/react-dropzone/react-dropzone",
             "note": "拖入状态、文件校验、键盘打开与无障碍"
+          }
+        ],
+        "notes": {
+          "do": [
+            "明确说支持哪些文件、可以拖或点。",
+            "上传中显示进度，失败能重试。"
+          ],
+          "avoid": [
+            "只接受拖拽，却不给点选文件按钮。",
+            "拒绝格式后只说“失败”。"
+          ],
+          "a11y": [
+            "真实 input type=file 需可键盘操作；dropzone 用 label 关联。",
+            "上传状态用 aria-live 播报；目标区域≥44px。"
+          ]
+        },
+        "design": {
+          "colors": [
+            "bg",
+            "ink",
+            "muted",
+            "line",
+            "accent",
+            "on-accent"
+          ],
+          "type": "14 / 22",
+          "radius": "--radius-lg",
+          "density": "24px padding"
+        },
+        "motions": [
+          {
+            "preset": "MO-11",
+            "trigger": "拖入"
           }
         ]
       },
@@ -6479,6 +7221,49 @@ window.DESIGN_MENU = {
             "id": "dark",
             "label": "深色",
             "hint": "深色地图画布、白色地点文字与高亮图钉。"
+          },
+          {
+            "id": "route",
+            "label": "路线",
+            "hint": "一条路线串起多个点，途经点用小圆标。"
+          },
+          {
+            "id": "cluster",
+            "label": "聚合",
+            "hint": "附近地点聚成数字气泡，放大再散开。"
+          }
+        ],
+        "notes": {
+          "do": [
+            "地图只服务位置选择；旁侧提供地址/列表兜底。",
+            "标记有名称与选中态，点击弹出简要信息。"
+          ],
+          "avoid": [
+            "低对比线稿上叠小字。",
+            "把地图当装饰背景并加载巨大瓦片。"
+          ],
+          "a11y": [
+            "提供搜索与地点列表，键盘可达。",
+            "地图信息有文本替代；不可只靠颜色。"
+          ]
+        },
+        "design": {
+          "colors": [
+            "surface",
+            "soft",
+            "line",
+            "ink",
+            "muted",
+            "accent"
+          ],
+          "type": "12 / 16 · 14 / 22",
+          "radius": "--radius-lg",
+          "density": "16px card padding"
+        },
+        "motions": [
+          {
+            "preset": "MO-13",
+            "trigger": "定位"
           }
         ]
       },
@@ -6500,6 +7285,16 @@ window.DESIGN_MENU = {
             "id": "numbered",
             "label": "编号",
             "hint": "每行左侧换成编号，拖动时保持顺序状态。"
+          },
+          {
+            "id": "cardlist",
+            "label": "卡片",
+            "hint": "每行独立卡片，抓取时抬起并微微倾斜。"
+          },
+          {
+            "id": "checklist",
+            "label": "勾选",
+            "hint": "行首换成复选框，整行都能抓取排序。"
           }
         ],
         "refs": [
@@ -6508,6 +7303,38 @@ window.DESIGN_MENU = {
             "repo": "clauderic/dnd-kit",
             "url": "https://github.com/clauderic/dnd-kit",
             "note": "拖拽把手、键盘排序、碰撞与插入位置"
+          }
+        ],
+        "notes": {
+          "do": [
+            "给出清晰拖柄，拖动时保留占位与顺序预览。",
+            "支持键盘上移/下移与 Esc 取消。"
+          ],
+          "avoid": [
+            "整行靠不明显的拖拽且无备选操作。",
+            "拖动后不播报新顺序。"
+          ],
+          "a11y": [
+            "使用按钮拖柄 + 清晰的拖动说明。",
+            "提供上下移按钮作为键盘等价路径。"
+          ]
+        },
+        "design": {
+          "colors": [
+            "surface",
+            "ink",
+            "muted",
+            "line",
+            "accent"
+          ],
+          "type": "14 / 22",
+          "radius": "--radius-sm",
+          "density": "48px row · 8px gap"
+        },
+        "motions": [
+          {
+            "preset": "MO-11",
+            "trigger": "拖动"
           }
         ]
       },
@@ -6529,6 +7356,16 @@ window.DESIGN_MENU = {
             "id": "tip",
             "label": "提示",
             "hint": "悬停信息图标后弹出的短提示气泡，带小箭头。"
+          },
+          {
+            "id": "richcard",
+            "label": "信息卡",
+            "hint": "带头像、标题与两行说明的富信息气泡。"
+          },
+          {
+            "id": "confirm",
+            "label": "确认",
+            "hint": "标题加后果说明，底部两个按钮再确认。"
           }
         ],
         "refs": [
@@ -6537,6 +7374,38 @@ window.DESIGN_MENU = {
             "repo": "floating-ui/floating-ui",
             "url": "https://github.com/floating-ui/floating-ui",
             "note": "翻转 / 避让、偏移、autoUpdate 与无障碍"
+          }
+        ],
+        "notes": {
+          "do": [
+            "触发器与面板用 aria-controls/expanded 关联；Esc 关闭并归还焦点。",
+            "小提示用纯文本；复杂操作才放按钮。"
+          ],
+          "avoid": [
+            "大段表单全塞进 popover。",
+            "点击外部关闭却没有焦点管理。"
+          ],
+          "a11y": [
+            "用 aria-haspopup + aria-expanded；面板内首个可聚焦元素要可达。",
+            "避免 hover-only 触发；可点击或键盘可开。"
+          ]
+        },
+        "design": {
+          "colors": [
+            "surface",
+            "ink",
+            "muted",
+            "line",
+            "soft"
+          ],
+          "type": "13 / 20",
+          "radius": "--radius-md",
+          "density": "8–12px padding"
+        },
+        "motions": [
+          {
+            "preset": "MO-12",
+            "trigger": "打开"
           }
         ]
       },
@@ -6558,6 +7427,48 @@ window.DESIGN_MENU = {
             "id": "cards",
             "label": "卡片",
             "hint": "记录被包成一张张小卡，左侧保留日期与状态。"
+          },
+          {
+            "id": "connected",
+            "label": "连线",
+            "hint": "一条竖线串起每个事件，节点落在时间轴上。"
+          },
+          {
+            "id": "alternate",
+            "label": "交错",
+            "hint": "左右交错的时间线，中间留一根细线。"
+          }
+        ],
+        "notes": {
+          "do": [
+            "时间放左、内容在右，顺序从上到下。",
+            "用一条细线或节点强化时间方向，别重复阴影。"
+          ],
+          "avoid": [
+            "每项都大卡片导致时间线断裂。",
+            "使用超过两种节点颜色。"
+          ],
+          "a11y": [
+            "用有序列表；当前节点用 aria-current=step。",
+            "装饰线与圆点 aria-hidden；读屏保留文字。"
+          ]
+        },
+        "design": {
+          "colors": [
+            "bg",
+            "muted",
+            "accent",
+            "ink",
+            "line"
+          ],
+          "type": "12 / 16 · 14 / 22",
+          "radius": "--radius-md",
+          "density": "16px stack"
+        },
+        "motions": [
+          {
+            "preset": "MO-05",
+            "trigger": "进入"
           }
         ]
       },
@@ -6579,6 +7490,49 @@ window.DESIGN_MENU = {
             "id": "single",
             "label": "单张",
             "hint": "单张横向摘要条：图标 + 说明 + 数字。"
+          },
+          {
+            "id": "quad",
+            "label": "四宫格",
+            "hint": "四项摘要排成四宫格，每格一个小指标。"
+          },
+          {
+            "id": "ring",
+            "label": "圆环",
+            "hint": "一个环形完成度 + 两行下一步，焦点更集中。"
+          }
+        ],
+        "notes": {
+          "do": [
+            "只显示 3–4 个最该被看到的数字。",
+            "大数字与单位、周期说明成组出现。"
+          ],
+          "avoid": [
+            "摘要卡里塞详情和二级操作。",
+            "用颜色替代变化方向；↑/↓ 要有文字。"
+          ],
+          "a11y": [
+            "指标是定义列表或组；数字与标签在同一可访问项里。",
+            "变化用可见文字 + 图标，不只靠红绿。"
+          ]
+        },
+        "design": {
+          "colors": [
+            "surface",
+            "soft",
+            "muted",
+            "accent",
+            "ink",
+            "line"
+          ],
+          "type": "display 28 / 36 · 12 / 16",
+          "radius": "--radius-md",
+          "density": "16px padding · 16px gap"
+        },
+        "motions": [
+          {
+            "preset": "MO-01",
+            "trigger": "进入"
           }
         ]
       },
@@ -6600,6 +7554,49 @@ window.DESIGN_MENU = {
             "id": "week",
             "label": "周",
             "hint": "单周 7 列，突出本周与某一天的事件条。"
+          },
+          {
+            "id": "agenda",
+            "label": "议程",
+            "hint": "月历换成按日期分组的议程列表，窄屏好读。"
+          },
+          {
+            "id": "heat",
+            "label": "热力",
+            "hint": "日期格按安排数量由浅到深填色，看密度。"
+          }
+        ],
+        "notes": {
+          "do": [
+            "星期与日期对齐；今天与选中不会混淆。",
+            "点到某一天能看当天议程；小屏可改周视图。"
+          ],
+          "avoid": [
+            "把所有事件文字堆进日期格。",
+            "没有年月标题与前后切换。"
+          ],
+          "a11y": [
+            "用 grid + rowheader/columnheader；aria-current=date 标今天。",
+            "日期/事件可读；事件数量用文字而非仅圆点。"
+          ]
+        },
+        "design": {
+          "colors": [
+            "surface",
+            "ink",
+            "muted",
+            "line",
+            "accent",
+            "soft"
+          ],
+          "type": "13 / 20 · 12 / 16",
+          "radius": "--radius-lg",
+          "density": "36px day"
+        },
+        "motions": [
+          {
+            "preset": "MO-03",
+            "trigger": "切换"
           }
         ]
       },
@@ -6621,6 +7618,48 @@ window.DESIGN_MENU = {
             "id": "row",
             "label": "行",
             "hint": "一张紧凑的待确认行：一句建议 + 两个小操作。"
+          },
+          {
+            "id": "diff",
+            "label": "差异",
+            "hint": "旧值与新建议并排标出增删，确认前先看改动。"
+          },
+          {
+            "id": "batch",
+            "label": "批量",
+            "hint": "多条候选并成一组，勾选后一次确认或忽略。"
+          }
+        ],
+        "notes": {
+          "do": [
+            "确认前展示来源与完整建议；保留确认/忽略两条路。",
+            "批量时显示已选数量，并允许撤回。"
+          ],
+          "avoid": [
+            "高风险动作自动提交。",
+            "省略原句上下文只给修改结果。"
+          ],
+          "a11y": [
+            "确认/忽略用真实按钮；批量选择用 fieldset+legend。",
+            "来源/置信度与变更需可读；不以颜色作唯一差异。"
+          ]
+        },
+        "design": {
+          "colors": [
+            "surface",
+            "ink",
+            "muted",
+            "line",
+            "accent"
+          ],
+          "type": "16 / 26 · 12 / 16",
+          "radius": "--radius-md",
+          "density": "16px padding"
+        },
+        "motions": [
+          {
+            "preset": "MO-01",
+            "trigger": "出现"
           }
         ]
       }

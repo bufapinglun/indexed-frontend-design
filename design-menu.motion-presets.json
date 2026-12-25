@@ -1,0 +1,159 @@
+{
+  "schema": "design-menu-motion-presets/1",
+  "source": "atlas.manifest.json motion entries",
+  "presets": [
+    {
+      "id": "MO-01",
+      "name": "Fade Up 淡入上移",
+      "motionClass": "mo-fade-up",
+      "timing": "300ms / ease-enter",
+      "summary": "命名动效预设：Fade Up 淡入上移。",
+      "appearance": "opacity 0→1 + translateY 8px→0。",
+      "whenToUse": "区块和卡片首次进入、列表项出现。"
+    },
+    {
+      "id": "MO-02",
+      "name": "Fade In 淡入",
+      "motionClass": "mo-fade-in",
+      "timing": "200ms / ease-standard",
+      "summary": "命名动效预设：Fade In 淡入。",
+      "appearance": "仅 opacity 0→1。",
+      "whenToUse": "图片、蒙层、提示条出现。"
+    },
+    {
+      "id": "MO-03",
+      "name": "Scale In 缩放入场",
+      "motionClass": "mo-scale-in",
+      "timing": "300ms / ease-emphasized",
+      "summary": "命名动效预设：Scale In 缩放入场。",
+      "appearance": "opacity 0→1 + scale 0.96→1。",
+      "whenToUse": "弹窗、菜单、卡片入场。"
+    },
+    {
+      "id": "MO-04",
+      "name": "Slide In Right 右侧滑入",
+      "motionClass": "mo-slide-in-right",
+      "timing": "300ms / ease-enter",
+      "summary": "命名动效预设：Slide In Right 右侧滑入。",
+      "appearance": "opacity 0→1 + translateX 16px→0。",
+      "whenToUse": "抽屉、侧栏、辅助面板。"
+    },
+    {
+      "id": "MO-05",
+      "name": "Stagger List 列表错峰",
+      "motionClass": "mo-stagger",
+      "timing": "200ms × 子项 / ease-enter",
+      "summary": "命名动效预设：Stagger List 列表错峰。",
+      "appearance": "子项依次 Fade Up，每项延迟 35% instant。",
+      "whenToUse": "3–5 项列表或卡片组首次进入。"
+    },
+    {
+      "id": "MO-06",
+      "name": "Press Scale 按压缩放",
+      "motionClass": "mo-press",
+      "timing": "100ms / ease-standard",
+      "summary": "命名动效预设：Press Scale 按压缩放。",
+      "appearance": "active / 演示时 scale(0.97)。",
+      "whenToUse": "按钮、图标按钮、可点击卡片。"
+    },
+    {
+      "id": "MO-07",
+      "name": "Hover Lift 悬停浮起",
+      "motionClass": "mo-hover-lift",
+      "timing": "200ms / ease-standard",
+      "summary": "命名动效预设：Hover Lift 悬停浮起。",
+      "appearance": "hover / 演示时上移 2px + shadow-2。",
+      "whenToUse": "可点击卡片、资源项（指针设备）。"
+    },
+    {
+      "id": "MO-08",
+      "name": "Toast Slide 消息滑入",
+      "motionClass": "mo-toast-in",
+      "timing": "200ms / ease-emphasized",
+      "summary": "命名动效预设：Toast Slide 消息滑入。",
+      "appearance": "从下方滑入 8px + scale 0.98→1。",
+      "whenToUse": "UiToast 出现；离开用 150ms ease-exit。"
+    },
+    {
+      "id": "MO-09",
+      "name": "Digit Roll 数字滚动",
+      "motionClass": "mo-digit-roll",
+      "timing": "300ms / ease-emphasized",
+      "summary": "命名动效预设：Digit Roll 数字滚动。",
+      "appearance": "两行数字垂直滚动，等宽数字防抖动。",
+      "whenToUse": "UiAnimatedNumber、指标变化。"
+    },
+    {
+      "id": "MO-10",
+      "name": "Carousel Snap 滑动吸附",
+      "motionClass": "mo-snap-x",
+      "timing": "原生滚动 / 无 duration",
+      "summary": "命名动效预设：Carousel Snap 滑动吸附。",
+      "appearance": "横向滚动 + scroll-snap x mandatory。",
+      "whenToUse": "UiCarousel、横向卡片轨道。"
+    },
+    {
+      "id": "MO-11",
+      "name": "Drag Lift 拖拽浮起",
+      "motionClass": "mo-drag-lift",
+      "timing": "150ms / ease-standard",
+      "summary": "命名动效预设：Drag Lift 拖拽浮起。",
+      "appearance": "拖动时上移 4px、scale 1.02、opacity 0.86 + shadow-2。",
+      "whenToUse": "UiSortableList 拖动中的条目。"
+    },
+    {
+      "id": "MO-12",
+      "name": "Popover Pop 浮层弹出",
+      "motionClass": "mo-popover-pop",
+      "timing": "200ms / ease-emphasized",
+      "summary": "命名动效预设：Popover Pop 浮层弹出。",
+      "appearance": "从锚点方向 scale 0.96→1 + 上移 4px→0。",
+      "whenToUse": "UiPopover、菜单、Tooltip。"
+    },
+    {
+      "id": "MO-13",
+      "name": "Map Zoom 地图缩放",
+      "motionClass": "mo-map-zoom",
+      "timing": "300ms / ease-emphasized",
+      "summary": "命名动效预设：Map Zoom 地图缩放。",
+      "appearance": "scale 1→1.08→1 的缩放呼吸；真实地图用 MapLibre easeTo。",
+      "whenToUse": "UiMap 缩放与定位回中。"
+    },
+    {
+      "id": "MO-14",
+      "name": "Caret Blink 光标闪烁",
+      "motionClass": "mo-caret-blink",
+      "timing": "500ms / steps(2)",
+      "summary": "命名动效预设：Caret Blink 光标闪烁。",
+      "appearance": "500ms steps(2) 无限闪烁；reduced-motion 时静止。",
+      "whenToUse": "UiOTPInput 与输入聚焦。"
+    },
+    {
+      "id": "MO-15",
+      "name": "Skeleton Pulse 骨架呼吸",
+      "motionClass": "mo-skeleton-pulse",
+      "timing": "1s / ease-standard",
+      "summary": "命名动效预设：Skeleton Pulse 骨架呼吸。",
+      "appearance": "opacity 0.55↔1 循环。",
+      "whenToUse": "加载中的卡片与列表占位。"
+    },
+    {
+      "id": "MO-16",
+      "name": "Spinner 旋转加载",
+      "motionClass": "mo-spin",
+      "timing": "1s / linear",
+      "summary": "命名动效预设：Spinner 旋转加载。",
+      "appearance": "linear 1s 无限旋转，仅用于小范围加载。",
+      "whenToUse": "按钮 loading、局部刷新。"
+    },
+    {
+      "id": "MO-17",
+      "name": "Reduced Motion 减弱动效",
+      "motionClass": "",
+      "timing": "系统偏好驱动",
+      "summary": "命名动效预设：Reduced Motion 减弱动效。",
+      "appearance": "prefers-reduced-motion 下关闭动画、取消过渡与 transform 复位。",
+      "whenToUse": "所有动效必须支持；开启后不播放装饰动画。"
+    }
+  ]
+}

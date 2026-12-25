@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="paper">
+<html lang="zh-CN" data-theme="paper" data-motion="standard">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="design-system.css">
   <link rel="stylesheet" href="design-menu.css">
   <link rel="stylesheet" href="design-studio.css">
+  <link rel="stylesheet" href="design-motion.css">
   <script>
     (() => {
       const q = new URLSearchParams(location.search).get('theme');
@@ -20,6 +21,10 @@
         }
       } catch {}
       document.documentElement.dataset.theme = theme;
+      try {
+        const motion = localStorage.getItem('dm.motion.v2');
+        if (motion === 'calm' || motion === 'standard' || motion === 'expressive') document.documentElement.dataset.motion = motion;
+      } catch {}
     })();
   </script>
 </head>
@@ -135,7 +140,7 @@
   <footer class="ds-footer">
     <div class="ds-container ds-footer-inner">
       <p class="ds-type-caption">图片来自公开官网 / App Store 页面，截取于 2026-12-25；仅作设计研究参考，版权与商标归原公司所有。</p>
-      <p class="ds-type-caption">Design Menu Studio v1.2.1 · 与 indexed-frontend-design Skill 配套 · 本页可离线使用</p>
+      <p class="ds-type-caption">Design Menu Studio v2.0.0 · 与 indexed-frontend-design Skill 配套 · 本页可离线使用</p>
     </div>
   </footer>
 
@@ -165,7 +170,7 @@
           </div>
           <button class="ds-btn ds-btn--icon" type="button" data-dm-close aria-label="关闭详情">×</button>
         </div>
-        <div class="dm-studio__viewport" id="dm-studio-viewport" tabindex="0">
+        <div class="dm-studio__viewport" id="dm-studio-viewport" tabindex="0" role="region" aria-label="实时预览：点击组件可检查组件、设计、动效与事项">
           <div class="dm-studio__preview" id="dm-studio-preview"></div>
           <div class="dm-studio__shots" id="dm-studio-shots" hidden></div>
         </div>
@@ -179,22 +184,41 @@
             <button class="ds-btn ds-btn--secondary" type="button" id="dm-studio-add">＋ 加入我的菜单</button>
             <span class="ds-type-caption" id="dm-studio-add-status"></span>
           </div>
+          <div class="dm-motion-bar" aria-label="预览动效强度">
+            <span class="dm-motion-bar__label">动效</span>
+            <div class="dm-motion-bar__options" role="group" aria-label="动效强度">
+              <button class="dm-motion-option" type="button" data-dm-motion-level="calm" aria-pressed="false">克制</button>
+              <button class="dm-motion-option" type="button" data-dm-motion-level="standard" aria-pressed="true">标准</button>
+              <button class="dm-motion-option" type="button" data-dm-motion-level="expressive" aria-pressed="false">生动</button>
+            </div>
+            <button class="dm-motion-replay" type="button" id="dm-motion-replay">↻ 重播</button>
+            <p class="ds-type-caption dm-motion-bar__note" id="dm-motion-note"></p>
+          </div>
         </div>
         <div class="dm-studio__tabs" role="tablist" aria-label="设计详情视图">
           <button class="dm-studio__tab" type="button" role="tab" id="dm-studio-tab-components" data-dm-studio-tab="components" aria-controls="dm-studio-panel-components" aria-selected="true">组件选配 <span class="dm-studio__tab-count" id="dm-studio-comp-count">0</span></button>
           <button class="dm-studio__tab" type="button" role="tab" id="dm-studio-tab-details" data-dm-studio-tab="details" aria-controls="dm-studio-panel-details" aria-selected="false" tabindex="-1">设计详情</button>
+          <span class="dm-studio__tab-indicator" aria-hidden="true"></span>
         </div>
         <div class="dm-studio__panel" id="dm-studio-panel-components" role="tabpanel" aria-labelledby="dm-studio-tab-components">
-          <p class="ds-type-caption dm-studio__panel-note">点击组件，左边预览会滚到它并高亮；换个款式会实时重绘。点「点菜组件」会把它加入我的菜单。</p>
+          <p class="ds-type-caption dm-studio__panel-note">点左侧任意一块组件，或右边的索引，就能在这里检查它的组件、设计、动效与事项；换款式会即时重绘。查看不算加入菜单，只有「点菜组件」才写进 prompt。</p>
           <p class="dm-studio__component-note" id="dm-studio-component-note"></p>
           <div class="dm-comp-list" id="dm-comp-list"></div>
+          <article class="dm-inspector" id="dm-studio-inspector" aria-label="组件检查器" tabindex="-1"></article>
         </div>
         <div class="dm-studio__panel" id="dm-studio-panel-details" role="tabpanel" aria-labelledby="dm-studio-tab-details" hidden>
           <div id="dm-detail-body"></div>
+          <section class="dm-motionrefs" aria-labelledby="dm-motionrefs-title">
+            <p class="ds-eyebrow">MOTION REFS</p>
+            <h3 class="ds-type-title-sm ds-mt-8" id="dm-motionrefs-title">动效参考</h3>
+            <p class="ds-type-caption ds-mt-8">九条外部动效语汇，抽象成 Studio 里真实可用的交互。它们是模式参考，不是 Web 依赖。</p>
+            <div class="dm-motionrefs__list" id="dm-motionrefs-list"></div>
+          </section>
         </div>
       </aside>
     </div>
     <p class="dm-studio__live" id="dm-studio-live" role="status" aria-live="polite"></p>
+    <div class="dm-studio__flash" id="dm-studio-flash" aria-hidden="true" hidden></div>
   </dialog>
 
   <dialog class="dm-dialog dm-dialog--wide" id="dm-prompt" aria-labelledby="dm-prompt-title">
@@ -203,20 +227,14 @@
         <div>
           <p class="ds-eyebrow">MY MENU · DM1</p>
           <h2 class="ds-type-title" id="dm-prompt-title">我的菜单</h2>
+          <p class="ds-type-caption" id="dm-menu-counts"></p>
         </div>
         <button class="ds-btn ds-btn--icon" type="button" data-dm-close aria-label="关闭我的菜单">×</button>
       </div>
       <div class="dm-prompt__grid">
         <div class="dm-prompt__col">
-          <h3 class="ds-type-title-sm">已选</h3>
-          <ul class="dm-selected" id="dm-selected"></ul>
-          <div class="dm-prompt__components">
-            <div class="dm-prompt__section-head">
-              <h3 class="ds-type-title-sm">已点菜组件</h3>
-              <span class="ds-type-caption" id="dm-comp-selected-count">0</span>
-            </div>
-            <ul class="dm-selected" id="dm-selected-components"></ul>
-          </div>
+          <div id="dm-menu-taste"></div>
+          <div class="dm-menu-groups" id="dm-menu-groups"></div>
           <div class="ds-field ds-mt-24">
             <label class="ds-field__label" for="dm-user-note">补充要求（可选，≤80 字）</label>
             <textarea class="ds-textarea" id="dm-user-note" maxlength="80" placeholder="例如：做一个三栏的极简作品集首页；首屏不要人物照片。"></textarea>

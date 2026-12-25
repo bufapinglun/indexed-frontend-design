@@ -2,7 +2,7 @@
 name: indexed-frontend-design
 description: Build or review frontend UI with a named design atlas and closed design tokens. Resolves styles, motion, components and layouts by ID, plus Design Menu IDs (WEB/APP/LAY/PAL/TYP/REF) and component dishes (e.g. CP-12:outline), audits raw values, and renders real Playwright screenshots at mobile, tablet and desktop.
 metadata:
-  version: 1.2.1
+  version: 2.0.0
 ---
 
 # Indexed Frontend Design
@@ -37,7 +37,7 @@ If the prompt contains menu IDs or starts with `DM1`:
 3. Read only the returned entries. Do not load the whole manifest or `design-menu.data.js` for reasoning.
 4. Apply precedence: project tokens and accessibility > user note > same-dimension `PAL` / `TYP` / `LAY` overrides > primary style > `REF` method cards. Component dishes override only their own component's variant, using the palette/type of the card named on their dish line.
 5. Respect the selection contract: one primary (`WEB` and `APP` share the slot), ≤2 `LAY`, ≤1 `PAL`, ≤1 `TYP`, ≤3 `REF`, ≤8 total; component dishes are separate (≤6), optional, and do not consume the 8-card cap. Do not add unselected cards.
-6. No IDs yet? Point to the menu; do not guess a style. Read `references/design-menu.md` for the protocol, DM1 prompt, Studio component dishes and confidence notes.
+6. No IDs yet? Point to the menu; do not guess a style. Read `references/design-menu.md` for the protocol, DM1 prompt, Studio component dishes and confidence notes. Studio v2 has 20 component families / 100 variants; clicking any preview block opens 组件 / 设计 / 动效 / 事项 inspector sections.
 
 ## Workflow
 

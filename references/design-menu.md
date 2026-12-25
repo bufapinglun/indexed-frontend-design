@@ -3,10 +3,10 @@
 A "点菜" layer for frontend design. The human sees pictures, picks a few cards and copies one prompt. The agent resolves only the picked IDs with `menu-lookup.mjs`, then applies the project's own tokens and rules.
 
 - Live page: <https://bufapinglun.github.io/indexed-frontend-design/design-menu.html>
-- Source of truth: `design-menu.manifest.json` (schema `design-menu/1`, v1.2.1, 78 entries)
+- Source of truth: `design-menu.manifest.json` (schema `design-menu/1`, v2.0.0, 78 entries)
 - Human menu: `design-menu.html` + `design-menu.css` + `design-menu.js` + generated `design-menu.data.js`
 - Studio: `design-studio.css` + `design-studio.js` (split live preview, component picker, enlarged details)
-- Component dishes: `design-menu.components.json` (schema `design-menu-components/1`, 20 families, 54 variant styles, 78 recipes)
+- Component dishes: `design-menu.components.json` (schema `design-menu-components/1`, 20 families, 100 variant styles, 78 recipes)
 - Visual assets: `assets/menu/` (covers, mobile shots, colour strips, wireframes, palette/type/reference cards)
 - Lookup: `scripts/menu-lookup.mjs` (cards) and `scripts/component-lookup.mjs` (component dishes)
 - Rebuild the page data: `scripts/build-menu-data.mjs`
@@ -53,13 +53,15 @@ If a prompt starts with `设计菜单 DM1` or contains IDs such as `WEB-03`, `AP
 7. No dimension selected? Keep the project's tokens or the primary style. Do not invent a second system.
 8. The menu does not overrule the project's existing design system. A primary card is a *direction*, not a licence to change tokens, ignore WCAG, or bring in another token scale.
 
-A DM1 prompt also contains the hard constraints: use the project's tokens/`.ds-*` classes only; no raw px/colour/inline style/CDN; targets ≥44 px; mobile first; do not copy logos, screenshots, illustrations, copy or font files. The page caps the user's extra note at 80 characters. Current worst case after Studio: 8 cards + 6 component dishes + 80-character note = 1531 characters (8 cards without dishes: 1018 / 1097) — inside the 1600-character hard cap. The count turns warning-coloured if a future manifest change goes over; do not deliver a longer prompt.
+A DM1 prompt also contains the hard constraints: use the project's tokens/`.ds-*` classes only; no raw px/colour/inline style/CDN; targets ≥44 px; mobile first; do not copy logos, screenshots, illustrations, copy or font files. The page caps the user's extra note at 80 characters. Current worst case after Studio v2: 8 cards + 6 component dishes + 80-character note = 1531 characters, or 1578 with non-default tuning (8 cards without dishes: 1018 / 1097) — inside the 1600-character hard cap. The count turns warning-coloured if a future manifest change goes over; do not deliver a longer prompt.
 
 ## Studio: live preview and component dishes
 
-Clicking a card's image opens the enlarged Studio dialog. The left pane has two modes: **实时预览** re-draws a demo page from the card's palette and type plus its recommended components (the `实时示意，不是原站复刻` caption is intentional); **参考原图** shows the captured cover/mobile reference. The right pane has **组件选配** and **设计详情** tabs. On narrow screens the two panes stack. The opening uses a FLIP-style scale-from-card animation; it becomes instant under `prefers-reduced-motion`.
+Clicking a card's image opens the enlarged Studio dialog. The left pane has two modes: **实时预览** re-draws a demo page from the card's palette and type plus its recommended components (the `实时示意，不是原站复刻` caption is intentional); **参考原图** shows the captured cover/mobile reference. The right pane has **组件选配** and **设计详情** tabs. On narrow screens the two panes stack and the side column scrolls under sticky tabs. The opening uses a FLIP-style scale-from-card animation; it becomes instant under `prefers-reduced-motion`.
 
-In **组件选配**, the card's 4–6 recipe components are listed in order. Click one to expand its variant chips, scroll the left preview to that block and give it the `is-dmp-active` outline. Clicking a chip updates only that block immediately and remembers the choice. **点菜组件** adds that one `family:variant` dish to the prompt (up to 6; click again or use My Menu to remove). It does not add the whole card and does not consume the 8-card cap. Component state is stored locally under `design-menu-components-v1` together with the chosen variants, e.g.
+**Click to inspect (v2).** Every block in the live preview is clickable (its 检查 button is the keyboard path). Selecting a block gives it the `is-dmp-active` outline, centres it and fills the right inspector with four sections: **组件** (family, Atlas link, chosen variant, reference implementations), **设计** (resolved `--dmp-*` colour tokens and swatches, type, shape, density, plus the original card palette as provenance), **动效** (matching MO preset, timing, trigger, replay and the card's motion note) and **事项** (do / avoid / accessibility). A sticky jump strip scrolls to any of the four; the original 4–6 components also remain as a block index in **组件选配**. The card summary stays in the inspector head.
+
+**Tuning and motion (v2).** Variant chips at the inspector head re-render only that block. **密度** (舒适 / 紧凑) and **字级** (小 / 标准 / 大) change preview-level density/scale; the **动效强度** bar (克制 / 标准 / 生动) scales motion timing via `data-motion`, and each MO row has a per-block **重播**. Under `prefers-reduced-motion`, replays are disabled and motion becomes effectively instant. Web/App previews carry signature chips and App gets a phone shell so the two most-used shelves are the deepest. My Menu groups selections by 主风格 / 版式 / 配色 / 字体 / 参考书架, collapses empty groups, and lists component dishes separately with a live variant select. **点菜组件** adds that one `family:variant` dish to the prompt (up to 6; click again or use My Menu to remove). It does not add the whole card and does not consume the 8-card cap. Component state is stored locally under `design-menu-components-v1` together with the chosen variants, e.g.
 
 ```json
 {"version":1,"picks":{"WEB-01":{"button":"outline"}},"cart":["WEB-01::button"]}
@@ -69,28 +71,28 @@ In **组件选配**, the card's 4–6 recipe components are listed in order. Cli
 
 | Family | Atlas | Variants |
 |---|---|---|
-| `button` | CP-12 DsButton | solid · outline · pill · ghost |
-| `field` | CP-14 DsField | boxed · underline · search · area |
-| `card` | CP-13 DsCard | elevated · outlined · flat · split |
-| `badge` | CP-15 DsBadge | soft · outline · solid |
-| `table` | CP-09 UiDataTable | comfortable · compact · striped |
-| `alert` | CP-16 DsAlert | info · success · warning |
-| `toast` | CP-01 UiToast | success · error · action |
-| `number` | CP-04 UiAnimatedNumber | single · trio · trend |
-| `carousel` | CP-05 UiCarousel | peek · grid · full |
-| `command` | CP-02 UiCommandPalette | overlay · inline |
-| `otp` | CP-03 UiOTPInput | boxes · underline · pill |
-| `calendar` | CP-07 UiCalendar | picker · range |
-| `dropzone` | CP-08 UiFileDropzone | dashed · compact · tinted |
-| `map` | CP-11 UiMap | light · dark |
-| `sortable` | CP-06 UiSortableList | handle · numbered |
-| `popover` | CP-10 UiPopover | menu · tip |
-| `timeline` | CP-17 ArTimelineItem | line · cards |
-| `summary` | CP-18 ArSummaryCard | trio · single |
-| `month` | CP-19 ArMonthWeekCalendar | month · week |
-| `pending` | CP-20 ArPendingCard | card · row |
+| `button` | CP-12 DsButton | solid · outline · pill · ghost · soft · block · loading |
+| `field` | CP-14 DsField | boxed · underline · search · area · floating · filled |
+| `card` | CP-13 DsCard | elevated · outlined · flat · split · cover · list · selectable |
+| `badge` | CP-15 DsBadge | soft · outline · solid · dot · count |
+| `table` | CP-09 UiDataTable | comfortable · compact · striped · ruled · ledger |
+| `alert` | CP-16 DsAlert | info · success · warning · danger · banner |
+| `toast` | CP-01 UiToast | success · error · action · stacked · lozenge · frosted |
+| `number` | CP-04 UiAnimatedNumber | single · trio · trend · ring · bars · progress |
+| `carousel` | CP-05 UiCarousel | peek · grid · full · stack · cover · thumbs |
+| `command` | CP-02 UiCommandPalette | overlay · inline · hero · sheet · twopane |
+| `otp` | CP-03 UiOTPInput | boxes · underline · pill · joined · spaced |
+| `calendar` | CP-07 UiCalendar | picker · range · weekstrip · dual |
+| `dropzone` | CP-08 UiFileDropzone | dashed · compact · tinted · tiles · uploading |
+| `map` | CP-11 UiMap | light · dark · route · cluster |
+| `sortable` | CP-06 UiSortableList | handle · numbered · cardlist · checklist |
+| `popover` | CP-10 UiPopover | menu · tip · richcard · confirm |
+| `timeline` | CP-17 ArTimelineItem | line · cards · connected · alternate |
+| `summary` | CP-18 ArSummaryCard | trio · single · quad · ring |
+| `month` | CP-19 ArMonthWeekCalendar | month · week · agenda · heat |
+| `pending` | CP-20 ArPendingCard | card · row · diff · batch |
 
-Ten families (CP-01…CP-10) carry an optional `refs` array in `design-menu.components.json` — the verified upstream library (`name`, `repo`, `url`, one-line `note`). The Studio renders a **参考实现** chip inside the expanded component panel, and `component-lookup` prints the same line. The nine motion-pattern references and the platform / maintenance caveats are in [`component-motion-references.md`](./component-motion-references.md); their raw records live under top-level `motion_refs` in the components JSON. They do not change the DM1 prompt or the 78-card count.
+Ten families (CP-01…CP-10) carry an optional `refs` array in `design-menu.components.json` — the verified upstream library (`name`, `repo`, `url`, one-line `note`). The Studio renders a **参考实现** link inside the 组件 inspector so it can be opened directly, and `component-lookup` prints the same line. Every family also carries v2 `notes` (do / avoid / a11y), `design` (colour roles, type, shape, density) and `motions` (MO preset + trigger) contracts validated by `build-menu-data.mjs`; the 20 families sum to 100 unique variants. The nine motion-pattern references and the platform / maintenance caveats are in [`component-motion-references.md`](./component-motion-references.md); their raw records live under top-level `motion_refs` in the components JSON. They do not change the DM1 prompt or the 78-card count.
 
 The DM1 prompt appends a block like this when dishes are picked:
 
@@ -100,7 +102,7 @@ The DM1 prompt appends a block like this when dishes are picked:
 用 component-lookup.mjs 读取款式说明；只改点菜组件，用对应卡的 palette/type，不新增大组件。
 ```
 
-With component dishes but no selected cards, the first line reads `DM1 · v1.2.1 · 仅组件点菜`. Dishes and cards are separate lists in My Menu.
+With component dishes but no selected cards, the first line reads `DM1 · v2.0.0 · 仅组件点菜`. Dishes and cards are separate lists in My Menu; the v2 My Menu hides empty groups and has a single guided empty state.
 
 The page's "Generate prompt" button is the normal way to create this contract; it is deterministic and copies the exact same IDs in selection order. Do not append extra cards on the agent side.
 
@@ -116,7 +118,7 @@ They want to browse, not to have you guess. Point them to the live menu (`design
 - **medium** — partial/obstructed capture, a logged-out state, an App Store fallback composite, or a carousel frame. Read the entry's `notes`.
 - **low** — no usable capture; the prompt is brand-level and must be re-verified before being treated as a screenshot fact.
 
-Known gaps as of 2026-12-25 (v1.2.1): every one of the 78 entries has a cover. `APP-03` Overcast and `APP-06` Calm were backfilled from official US App Store screenshots after their websites could not be captured; they stay **medium** because these are store promo screenshots rather than live captures and their motion is unverified. Current counts: 64 high, 14 medium, 0 low. Other medium cards (for example Airbnb promo dialog, Shopify broken image, Microsoft carousel frame, IBM region dialog, App Store fallback for Arc/Revolut/Cash App) carry their reason in `notes`. Re-check a medium card's notes before treating it as live evidence; when capturing a better source, update the image and manifest, then rerun `build-menu-data.mjs`.
+Known gaps as of 2026-12-25 (v2.0.0): every one of the 78 entries has a cover. `APP-03` Overcast and `APP-06` Calm were backfilled from official US App Store screenshots after their websites could not be captured; they stay **medium** because these are store promo screenshots rather than live captures and their motion is unverified. Current counts: 64 high, 14 medium, 0 low. Other medium cards (for example Airbnb promo dialog, Shopify broken image, Microsoft carousel frame, IBM region dialog, App Store fallback for Arc/Revolut/Cash App) carry their reason in `notes`. Re-check a medium card's notes before treating it as live evidence; when capturing a better source, update the image and manifest, then rerun `build-menu-data.mjs`.
 
 ## Maintain
 
