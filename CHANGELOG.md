@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — documentation
+
+- Added a full Chinese introduction: `README.zh-CN.md`.
+- Added a curated “References we studied” section to `README.md` (and the Chinese README): official design systems, standards, featured website and App references, direct links, and the 10 most-installed Skills from the survey.
+- Added `REFERENCES.md`, the complete source ledger for all 78 Design Menu cards (66 linked cards, 53 unique URLs; 12 synthesized layouts), with source type and confidence.
+- No code, Design Menu data or runtime behaviour changed.
+
 ## v1.1.0 — 2026-12-25
 
 - Added the **Design Menu**: 78 cards across 20 website styles, 20 App interfaces, 12 layouts, 8 palettes, 8 typography pairings and 10 reference cards.

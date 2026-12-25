@@ -1,0 +1,186 @@
+# Indexed Frontend Design（中文简介）
+
+**简体中文** · [English](./README.md)
+
+一个索引驱动的 Agent Skill：用命名图鉴（atlas）、封闭的 design tokens 和真实 Playwright 渲染检查，来构建和审阅前端 UI。
+
+**核心思路：** 不把整本设计规范或预写组件代码塞进 `SKILL.md`。每个风格、动效、组件和版式都有稳定的名称/ID；提示词只要写 `ST-02 Ink + MO-08 Toast Slide + CP-01 UiToast`，agent 就只查命中的条目、只打开对应的源文件，再用真实截图验收。
+
+**v1.1.0 新增 Design Menu / 设计菜单：** 78 张带图卡片（20 个官网风格、20 个 App 界面、12 个页面版式、8 个配色、8 个字体气质、10 个参考书架条目）。看中哪张就加哪张，最多 8 张，复制生成的 `DM1` prompt 给 agent，它只解析这些 ID。
+
+在线查看：<https://bufapinglun.github.io/indexed-frontend-design/design-menu.html>
+
+## 参考来源（精选）
+
+Design Menu 是对公开作品的提炼，不是凭空拼出的情绪板。下面列出最知名的起点，以及我们从每张卡里提炼出的手法；**78 张卡的完整来源总表**（66 张有主链接，共 53 个唯一 URL；12 张版式为原创归纳）见 [REFERENCES.md](./REFERENCES.md)。
+
+### 设计体系与基础
+
+- **Starter 依据的官方体系：** [Apple 人机界面指南](https://developer.apple.com/design/human-interface-guidelines/)、[Material Design 3](https://m3.material.io/)、[Fluent 2](https://fluent2.microsoft.design/)、[IBM Carbon](https://carbondesignsystem.com/)、[Atlassian Design System](https://atlassian.design/)、[Ant Design](https://ant.design/)。提取出的规则与选型树在 [`references/official-sources.md`](./references/official-sources.md)。
+- **标准与工艺参考（REF-01…10）：** [WCAG 2.2](https://www.w3.org/TR/WCAG22/)、[WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/)、[Refactoring UI](https://www.refactoringui.com/)、[The Elements of Typographic Style](https://en.wikipedia.org/wiki/The_Elements_of_Typographic_Style)、[Vercel Web Interface Guidelines](https://github.com/vercel-labs/web-interface-guidelines)、[Impeccable craft floor](https://github.com/pbakaus/impeccable)、[Designing Fluid Interfaces（WWDC 2018）](https://developer.apple.com/videos/play/wwdc2018/803/)、[W3C Design Tokens](https://tr.designtokens.org/format/)。
+
+### 官网参考 —— 12 张精选
+
+| ID | 来源 | 提炼到的视觉手法 |
+|---|---|---|
+| WEB-01 | [Apple](https://www.apple.com/) | 雾灰留白里的单品仪式，安静而笃定。 |
+| WEB-02 | [Stripe](https://stripe.com/cn) | 白底编辑网格上，一道极光把长句写成主角。 |
+| WEB-03 | [Linear](https://linear.app/) | 黑场、细边与叠层产品窗，冷静的工程师夜班。 |
+| WEB-04 | [Vercel](https://vercel.com/) | 几乎全白的无字纪念碑：一枚三角，一句宣言。 |
+| WEB-05 | [Figma](https://www.figma.com/) | 灰紫竖幅上的白卡，把 prompt 当新画布。 |
+| WEB-06 | [Airbnb](https://www.airbnb.com/) | 粉霞、3D 玩具屋与一抹珊瑚红，把邀约做成礼物。 |
+| WEB-07 | [Notion](https://www.notion.com/) | 白纸、黑巨字、水彩绿，像一张聪明文档的封面。 |
+| WEB-09 | [Spotify](https://open.spotify.com/) | 空无一物的深色播放器，把界面收成黑胶色的壳。 |
+| WEB-11 | [GitHub](https://github.com/) | 1px 细线报纸网格里，一道彩虹切出浅薄荷 PR 截图。 |
+| WEB-15 | [OpenAI](https://openai.com/) | 70% 留白，把大圆角 prompt 输入框当成主角。 |
+| WEB-16 | [Anthropic](https://www.anthropic.com/) | 象牙纸底上大字衬线，黑色大图卡压住版心。 |
+| WEB-20 | [Discord](https://discord.com/) | 深靛星空里的大写标题，右侧 3D 角色群。 |
+
+本栏其余：WEB-08 [Shopify](https://www.shopify.com/) · WEB-10 [Netflix](https://www.netflix.com/jp-en/) · WEB-12 [Atlassian](https://www.atlassian.com/) · WEB-13 [Slack](https://slack.com/) · WEB-14 [Dropbox](https://www.dropbox.com/) · WEB-17 [Microsoft](https://www.microsoft.com/zh-cn) · WEB-18 [IBM](https://www.ibm.com/us-en) · WEB-19 [Google Design](https://design.google/)。
+
+### App 参考 —— 10 张精选
+
+| ID | 来源 | 提炼到的视觉手法 |
+|---|---|---|
+| APP-01 | [Things 3](https://culturedcode.com/things/) | 冷蓝灰纸面、白底三栏清单、彩色分组小图标。 |
+| APP-03 | [Overcast](https://apps.apple.com/us/app/overcast-podcast-app/id888422857) | 白底浅灰收听卡、彩色 Playlist 圆环；橙色只点图标与进度。 |
+| APP-05 | [Headspace](https://www.headspace.com/) | 暖米色圆角卡、黄色通栏、橙色角色与四列彩卡。 |
+| APP-06 | [Calm](https://apps.apple.com/us/app/calm/id571800810) | 天蓝柔和渐变、圆润白字与深蓝内容卡，安静治愈。 |
+| APP-11 | [Raycast](https://www.raycast.com/) | 纯黑场上一道斜向红光；深色圆角浮层与胶囊输入坞。 |
+| APP-12 | [Arc](https://arc.net/) | 奶油格纹配宝蓝粗字，巨大 iPhone 模型占满画面。 |
+| APP-13 | [Superhuman](https://superhuman.com/) | 天空蓝摄影加毛玻璃浮卡，白屏邮件列表点黄青标签。 |
+| APP-14 | [Revolut](https://www.revolut.com/) | 纯黑大数字，照片上叠磨砂余额卡，三格统计并排。 |
+| APP-16 | [Wise](https://wise.com/) | 白底全大写巨字，荧光绿胶囊与巨大金额。 |
+| APP-17 | [Craft](https://www.craft.do/) | 天蓝撕纸与衬线大标题，卡片墙铺着彩色描边便签。 |
+
+本栏其余：APP-02 [Flighty](https://flighty.com/) · APP-04 [Bear](https://bear.app/) · APP-07 [Day One](https://dayoneapp.com/) · APP-08 [Fantastical](https://flexibits.com/fantastical) · APP-09 [Endel](https://endel.io/) · APP-10 [Streaks](https://streaks.app/) · APP-15 [Cash App](https://cash.app/) · APP-18 [Mela](https://mela.recipes/) · APP-19 [Gentler Streak](https://gentlerstreak.com/) · APP-20 [Halide](https://halide.cam/)。
+
+### 设计类 Skill 调研
+
+2026-12-25，我们通读了 21 个安装量较高的设计类 Skill 的 `SKILL.md` 与它们引用的资料。其中安装量最高的 10 个：
+
+- [frontend-design](https://github.com/anthropics/skills/tree/main/skills/frontend-design)（anthropics/skills）—— prompt 优先的设计计划与反模板检查。
+- [web-design-guidelines](https://github.com/vercel-labs/agent-skills/tree/main/skills/web-design-guidelines)（vercel-labs/agent-skills）—— 可判定的界面规则与 `file:line` 输出。
+- [design-taste-frontend](https://github.com/Leonxlnx/taste-skill/tree/main/skills/taste-skill)（Leonxlnx/taste-skill）—— 品味阈值与反模式清单。
+- [emil-design-eng](https://github.com/emilkowalski/skills/tree/main/skills/emil-design-eng)（emilkowalski/skills）—— 动效工艺与按频率决定是否做动画。
+- [ui-ux-pro-max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/tree/main/.claude/skills/ui-ux-pro-max)（nextlevelbuilder）—— 很大的风格 / 调色板 / UX 规则库。
+- [vercel-composition-patterns](https://github.com/vercel-labs/agent-skills/tree/main/skills/composition-patterns)（vercel-labs/agent-skills）—— 组件组合模式。
+- [high-end-visual-design](https://github.com/Leonxlnx/taste-skill-classics/tree/main/skills/soft-skill)（Leonxlnx/taste-skill-classics）—— 较早的柔光高质感方向。
+- [apple-design](https://github.com/emilkowalski/skills/tree/main/skills/apple-design)（emilkowalski/skills）—— Apple 风格的界面行为与动效。
+- [canvas-design](https://github.com/anthropics/skills/tree/main/skills/canvas-design)（anthropics/skills）—— 视觉艺术 / 印刷方向。
+- [web-artifacts-builder](https://github.com/anthropics/skills/tree/main/skills/web-artifacts-builder)（anthropics/skills）—— artifact / 工具工作流。
+
+另：[impeccable](https://github.com/pbakaus/impeccable/tree/main/.agents/skills/impeccable) 的 craft-floor 参考成了 REF-08。完整 21 个 Skill、星标与安装量快照、逐条提炼、注意事项和链接，见 [`references/research/popular-skills.md`](./references/research/popular-skills.md) 与 [`popular-skills.json`](./references/research/popular-skills.json)。
+
+全部 78 张菜单卡的准确来源 URL、来源类型、采集备注和置信度见 [REFERENCES.md](./REFERENCES.md)，原始字段记录在 [`design-menu.manifest.json`](./design-menu.manifest.json)。
+
+## 为什么用这个 Skill
+
+- **先看名字，缩小上下文：** `SKILL.md` 是路由，细则按需加载。
+- **按名字下提示词：** 用 `ST-02`、`MO-08`、`CP-01`、`LY-01` 这类 ID 代替反复描述视觉风格。
+- **先看图再点菜：** Design Menu 把截图、色板、版式骨架和可复制的 prompt 放在一起；`WEB-03 + LAY-02 + PAL-02 + TYP-01` 就够交代方向。
+- **封闭、可审计的 token：** 间距、圆角、字号、组件尺寸、断点、颜色共用一个来源；裸值会被检测。
+- **真实渲染验收：** 静态检查加 4 个视口、2 个主题、整页截图、对比度、触控目标、对齐与溢出检查。
+
+## 安装
+
+```bash
+npx skills add bufapinglun/indexed-frontend-design
+```
+
+手动安装：
+
+```bash
+git clone https://github.com/bufapinglun/indexed-frontend-design.git
+cd indexed-frontend-design
+bash scripts/install-skill.sh
+```
+
+`install-skill.sh` 会链接到 `~/.agents/skills/`、`~/.claude/skills/`、`~/.codex/skills/`；安装后重开 agent 会话。
+
+## 快速开始
+
+1. 把 `assets/starter/` 里的文件复制到项目根目录：
+
+   ```text
+   DESIGN.tokens.json
+   design-tokens.css
+   design-system.css
+   design-motion.css
+   design.config.json
+   atlas.manifest.json
+   atlas.data.js
+   index.html
+   ```
+
+2. 在项目根目录运行：
+
+   ```bash
+   node "<skill-dir>/scripts/build-tokens.mjs" --root .
+   node "<skill-dir>/scripts/build-atlas-data.mjs" --root .
+   node "<skill-dir>/scripts/design-check.mjs" --root .
+   ```
+
+3. 查看 `.design/reports/design-check-latest.md` 和 `.design/screenshots/`。
+
+starter 是一个偏 **Apple HIG × Material Design 3** 的 profile（paper / ink 主题，封闭的间距、圆角、字号刻度）。可以换成自己的 `DESIGN.tokens.json` 和 atlas，只要遵守脚本的约定。
+
+## Design Menu 怎么用
+
+1. 浏览六个板块：**官网风格** 20 · **App 界面** 20 · **页面版式** 12 · **配色色板** 8 · **字体气质** 8 · **参考书架** 10。
+2. 选择：1 个主风格（Web 与 App 共用一个名额）、≤2 个版式、≤1 个配色、≤1 个字体、≤3 个参考、总计 ≤8 张。名额满时会提示，可以替换或撤销。
+3. 可选 80 字备注 → **生成 prompt** → 复制 `DM1` prompt。
+4. 把 prompt 贴给 agent。安装 Skill 后，agent 会用 `menu-lookup.mjs` 只读取被选中的 ID：
+
+   ```bash
+   node "<skill-dir>/scripts/menu-lookup.mjs" "WEB-03,LAY-02,PAL-02,TYP-01" --root <项目根>
+   node "<skill-dir>/scripts/menu-lookup.mjs" --list --section web
+   node "<skill-dir>/scripts/menu-lookup.mjs" "WEB-03,LAY-02" --json
+   ```
+
+页面完全静态：无 analytics、无远程字体、无 API 请求；只在点击来源链接时打开外部页面。选择和主题存在浏览器 `localStorage`。
+
+内容备注：78 条，schema `design-menu/1`；全部有封面。置信度 64 高 / 14 中 / 0 低。`APP-03`（Overcast）和 `APP-06`（Calm）来自官方 iPhone / iPad App Store 截图，仍是中等置信（商店宣传截图，动效未验证）；每条中等置信卡都在 `notes` 中写明原因。截图是设计研究参考，版权见 [REFERENCES.md](./REFERENCES.md) 与 [references/design-menu.md](./references/design-menu.md)。
+
+ID 前缀：`WEB` 官网风格 · `APP` App 界面 · `LAY` 页面版式 · `PAL` 配色 · `TYP` 字体 · `REF` 参考书架。完整的 `DM1` 协议、优先级与置信度说明见 [`references/design-menu.md`](./references/design-menu.md)。
+
+## 检查与验证
+
+- `build-tokens.mjs --check`、`build-atlas-data.mjs --check`、`build-menu-data.mjs --check`：通过
+- `design-check.mjs --selftest`：13/13 违规类别都能检出
+- `design-check.mjs` on `design-menu.html`：PASS，0 errors / 0 warnings，8 renders（2 themes × 4 viewports：320/375/768/1440）
+- 交互测试：选择、替换、撤销、版块上限、复制 prompt、搜索、主题、localStorage 持久化
+- DM1 prompt 最长 8 张卡 1018 字；加 80 字备注 1097 字，低于 1100 上限
+- 隐私扫描：无本地路径、私有项目名、邮箱、token 或凭据
+
+## 目录概览
+
+```text
+SKILL.md                       精简路由（何时用 → 解析名称 → 编辑 → 验证）
+README.zh-CN.md                中文简介
+REFERENCES.md                  78 张 Design Menu 卡的完整来源总表
+agents/openai.yaml             Codex UI 元数据
+scripts/                       lookups、token/atlas/menu 生成与 design-check
+references/
+  official-sources.md          六套官方设计体系的提取笔记与选型树
+  token-contract.md            封闭刻度、命名与组件映射
+  visual-qa.md                 截图验收清单
+  design-menu.md               Design Menu 路由、DM1、限制、版权
+  research/popular-skills.md   21 个设计类 Skill 调研
+assets/
+  starter/                     starter profile
+  menu/                        Design Menu 封面、手机截图、色板与样张
+  selftest/                    design-check 自测用 fixtures
+design-menu.html / .css / .js  Design Menu 页面与交互
+design-menu.data.js            生成的页面数据
+design-menu.manifest.json      Design Menu 数据真源（schema design-menu/1）
+```
+
+完整的命令表、渲染检查项和自定义说明见 [English README](./README.md)。
+
+## 隐私、版权与许可
+
+- 项目代码采用 MIT 许可，见 [LICENSE](./LICENSE)。
+- `references/official-sources.md` 的规则摘要来自 Apple HIG、Google Material Design 3、Microsoft Fluent 2、IBM Carbon、Atlassian Design System、Ant Design 的公开文档。产品名与商标归各自所有者，本项目与它们没有关联，也未获其背书。
+- `assets/menu/` 里的截图、页面设计、logo、文案与品牌字体归各自所有者，仅作为设计研究评论使用，**不适用** MIT 许可再作为产品素材使用。参考卡只描述方法；每张卡的来源 URL、采集说明、可信度与版权说明都记录在 manifest 与 [REFERENCES.md](./REFERENCES.md)。
+- 页面为静态本地优先：无远程字体、analytics 或 API 调用；选择与主题仅保存在 `localStorage`。`design-check.mjs` 只在本机 Chrome 运行并把截图/报告写到 `<project>/.design/`。

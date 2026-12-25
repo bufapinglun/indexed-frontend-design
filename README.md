@@ -1,10 +1,78 @@
 # Indexed Frontend Design
 
+**English** · [简体中文](./README.zh-CN.md)
+
 A lean, index-driven Agent Skill for building and reviewing frontend UI with a named design atlas, closed design tokens and real rendered visual checks.
 
 **Core idea:** do not dump a huge design spec or prewritten component code into `SKILL.md`. Instead, give every style, motion, component and layout a stable name/ID. A prompt can say `ST-02 Ink + MO-08 Toast Slide + CP-01 UiToast`, and the agent looks up only those entries, opens only their source files, then verifies the rendered page with Playwright screenshots.
 
 **New in v1.1.0 — Design Menu:** a visual "点菜" page with 78 curated cards (20 websites, 20 apps, 12 layouts, 8 palettes, 8 type pairings, 10 references). Pick a few dishes, copy one prompt, and the agent resolves only those IDs. Open <https://bufapinglun.github.io/indexed-frontend-design/design-menu.html>.
+
+**中文简介：** 一个索引驱动的 Agent Skill——用命名图鉴、封闭设计 tokens 和真实 Playwright 渲染检查来构建/审阅前端 UI。v1.1.0 内置 78 张带图、可点菜的 Design Menu。完整中文说明见 [README.zh-CN.md](./README.zh-CN.md)。
+
+## References we studied
+
+The Design Menu is a synthesis of public work, not a moodboard from thin air. These are the best-known starting points and the move we distilled from each. The complete source ledger for all 78 cards is **[REFERENCES.md](./REFERENCES.md)** — 66 cards have a primary source link (53 unique URLs); the 12 layout cards are original syntheses.
+
+### Design foundations
+
+- **Official systems behind the starter:** [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/), [Material Design 3](https://m3.material.io/), [Fluent 2](https://fluent2.microsoft.design/), [IBM Carbon](https://carbondesignsystem.com/), [Atlassian Design System](https://atlassian.design/), [Ant Design](https://ant.design/). The extracted rules and selection tree are in [`references/official-sources.md`](./references/official-sources.md).
+- **Standards and craft references (REF-01…10):** [WCAG 2.2](https://www.w3.org/TR/WCAG22/), [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/), [Refactoring UI](https://www.refactoringui.com/), [The Elements of Typographic Style](https://en.wikipedia.org/wiki/The_Elements_of_Typographic_Style), [Vercel Web Interface Guidelines](https://github.com/vercel-labs/web-interface-guidelines), [Impeccable craft floor](https://github.com/pbakaus/impeccable), [Designing Fluid Interfaces (WWDC 2018)](https://developer.apple.com/videos/play/wwdc2018/803/), [W3C Design Tokens](https://tr.designtokens.org/format/).
+
+### Website references — 12 featured
+
+| ID | Source | Signature we distilled |
+|---|---|---|
+| WEB-01 | [Apple](https://www.apple.com/) | Fog-gray stillness; one product as the entire stage. |
+| WEB-02 | [Stripe](https://stripe.com/cn) | White editorial grid crossed by an aurora gradient. |
+| WEB-03 | [Linear](https://linear.app/) | Dark field, hairline borders, stacked product windows. |
+| WEB-04 | [Vercel](https://vercel.com/) | A near-white monolith: one triangle, one statement. |
+| WEB-05 | [Figma](https://www.figma.com/) | Gray-violet poster with a white prompt card as the canvas. |
+| WEB-06 | [Airbnb](https://www.airbnb.com/) | Blush sky, 3D dollhouse, coral invitation. |
+| WEB-07 | [Notion](https://www.notion.com/) | Paper white, giant black type, a watercolor-green accent. |
+| WEB-09 | [Spotify](https://open.spotify.com/) | Near-black library shell; the player almost disappears. |
+| WEB-11 | [GitHub](https://github.com/) | 1px editorial grid, rainbow cut, mint PR screenshot. |
+| WEB-15 | [OpenAI](https://openai.com/) | 70% whitespace; an oversized rounded prompt field. |
+| WEB-16 | [Anthropic](https://www.anthropic.com/) | Ivory paper, serif statement, black image card anchoring the column. |
+| WEB-20 | [Discord](https://discord.com/) | Deep-indigo night, uppercase headline, 3D characters on the right. |
+
+The rest of the shelf: WEB-08 [Shopify](https://www.shopify.com/) · WEB-10 [Netflix](https://www.netflix.com/jp-en/) · WEB-12 [Atlassian](https://www.atlassian.com/) · WEB-13 [Slack](https://slack.com/) · WEB-14 [Dropbox](https://www.dropbox.com/) · WEB-17 [Microsoft](https://www.microsoft.com/zh-cn) · WEB-18 [IBM](https://www.ibm.com/us-en) · WEB-19 [Google Design](https://design.google/).
+
+### App references — 10 featured
+
+| ID | Source | Signature we distilled |
+|---|---|---|
+| APP-01 | [Things 3](https://culturedcode.com/things/) | Cool blue-gray paper, three-column lists, colored group icons. |
+| APP-03 | [Overcast](https://apps.apple.com/us/app/overcast-podcast-app/id888422857) | Gray listening cards, colored playlist rings, orange only as an accent. |
+| APP-05 | [Headspace](https://www.headspace.com/) | Warm cream cards, yellow banner, orange characters. |
+| APP-06 | [Calm](https://apps.apple.com/us/app/calm/id571800810) | Sky-blue gradient, rounded white type, deep-blue content cards. |
+| APP-11 | [Raycast](https://www.raycast.com/) | Pure black with a diagonal red beam; a docked command capsule. |
+| APP-12 | [Arc](https://arc.net/) | Cream grid, royal-blue heavy type, oversized iPhone. |
+| APP-13 | [Superhuman](https://superhuman.com/) | Sky photography, frosted cards, yellow/teal labels. |
+| APP-14 | [Revolut](https://www.revolut.com/) | Large black numerals; a frosted balance card over photography. |
+| APP-16 | [Wise](https://wise.com/) | White canvas, giant all-caps type, acid-green pills. |
+| APP-17 | [Craft](https://www.craft.do/) | Torn sky-blue paper, serif title, colorful sticky-card wall. |
+
+The rest of the shelf: APP-02 [Flighty](https://flighty.com/) · APP-04 [Bear](https://bear.app/) · APP-07 [Day One](https://dayoneapp.com/) · APP-08 [Fantastical](https://flexibits.com/fantastical) · APP-09 [Endel](https://endel.io/) · APP-10 [Streaks](https://streaks.app/) · APP-15 [Cash App](https://cash.app/) · APP-18 [Mela](https://mela.recipes/) · APP-19 [Gentler Streak](https://gentlerstreak.com/) · APP-20 [Halide](https://halide.cam/).
+
+### Design-skill research
+
+We read the `SKILL.md` and cited references of 21 widely installed design Skills on 2026-12-25. The ten most-installed entries in that survey:
+
+- [frontend-design](https://github.com/anthropics/skills/tree/main/skills/frontend-design) (anthropics/skills) — prompt-first design planning and an anti-AI-template review.
+- [web-design-guidelines](https://github.com/vercel-labs/agent-skills/tree/main/skills/web-design-guidelines) (vercel-labs/agent-skills) — deterministic interface rules and `file:line` review output.
+- [design-taste-frontend](https://github.com/Leonxlnx/taste-skill/tree/main/skills/taste-skill) (Leonxlnx/taste-skill) — taste thresholds and anti-pattern lists.
+- [emil-design-eng](https://github.com/emilkowalski/skills/tree/main/skills/emil-design-eng) (emilkowalski/skills) — motion craft and frequency-based motion decisions.
+- [ui-ux-pro-max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/tree/main/.claude/skills/ui-ux-pro-max) (nextlevelbuilder) — a large style / palette / UX rule catalogue.
+- [vercel-composition-patterns](https://github.com/vercel-labs/agent-skills/tree/main/skills/composition-patterns) (vercel-labs/agent-skills) — component composition patterns.
+- [high-end-visual-design](https://github.com/Leonxlnx/taste-skill-classics/tree/main/skills/soft-skill) (Leonxlnx/taste-skill-classics) — the older high-polish direction.
+- [apple-design](https://github.com/emilkowalski/skills/tree/main/skills/apple-design) (emilkowalski/skills) — Apple-style interface behaviour and motion.
+- [canvas-design](https://github.com/anthropics/skills/tree/main/skills/canvas-design) (anthropics/skills) — visual-art and print direction.
+- [web-artifacts-builder](https://github.com/anthropics/skills/tree/main/skills/web-artifacts-builder) (anthropics/skills) — artifact/tooling workflow.
+
+Also relevant: [impeccable](https://github.com/pbakaus/impeccable/tree/main/.agents/skills/impeccable) — its craft-floor reference became REF-08. Full survey with all 21 Skills, snapshot star/install counts, extracted guidance, caveats and links: [`references/research/popular-skills.md`](./references/research/popular-skills.md) and [`popular-skills.json`](./references/research/popular-skills.json).
+
+All 78 menu cards, their exact source URLs, source types, capture notes and confidence are listed in **[REFERENCES.md](./REFERENCES.md)** and recorded in [`design-menu.manifest.json`](./design-menu.manifest.json).
 
 ## Why this exists
 
@@ -19,6 +87,8 @@ A lean, index-driven Agent Skill for building and reviewing frontend UI with a n
 
 ```text
 SKILL.md                       Lean router (when to use -> resolve names -> edit -> verify)
+README.zh-CN.md                Chinese introduction
+REFERENCES.md                  Complete source ledger for the 78 Design Menu cards
 agents/openai.yaml             Codex UI metadata
 scripts/
   atlas-lookup.mjs             Token-saving lookup by ID / name / alias
@@ -108,7 +178,7 @@ node "<skill-dir>/scripts/menu-lookup.mjs" --list --section web
 node "<skill-dir>/scripts/menu-lookup.mjs" "WEB-03,LAY-02" --json
 ```
 
-The page is fully static: no analytics, remote fonts or API calls; it only opens source links when clicked. Selection and theme live only in your browser's `localStorage`. Screenshots are design research references — see the copyright note below and `references/design-menu.md`.
+The page is fully static: no analytics, remote fonts or API calls; it only opens source links when clicked. Selection and theme live only in your browser's `localStorage`. Screenshots are design research references — see the copyright note below, [`REFERENCES.md`](./REFERENCES.md) and `references/design-menu.md`.
 
 Content notes: 78 entries, schema `design-menu/1`; every card now has a cover. Confidence is 64 high / 14 medium / 0 low. `APP-03` (Overcast) and `APP-06` (Calm) were backfilled from official iPhone/iPad App Store screenshots and remain medium because these are store promo screenshots rather than live captures and motion is unverified. Every medium card carries its reason in `notes`; open the detail dialog or filter by keyword.
 
@@ -245,4 +315,4 @@ MIT — see [LICENSE](./LICENSE).
 
 The design-system rules in `references/official-sources.md` summarize publicly available official documentation from Apple Human Interface Guidelines, Google Material Design 3, Microsoft Fluent 2, IBM Carbon, Atlassian Design System and Ant Design. All product names and trademarks belong to their respective owners; this project is not affiliated with or endorsed by those companies.
 
-The Design Menu screenshots, page designs, logos, copy and brand fonts shown in `assets/menu/` belong to their respective owners and are included as design-research commentary only. They are **not** covered by this repository's MIT licence for reuse as product assets. Reference cards describe method only. The manifest records the source URL, capture date and credit for each card.
+The Design Menu screenshots, page designs, logos, copy and brand fonts shown in `assets/menu/` belong to their respective owners and are included as design-research commentary only. They are **not** covered by this repository's MIT licence for reuse as product assets. Reference cards describe method only. The manifest records the source URL, capture date and credit for each card; [`REFERENCES.md`](./REFERENCES.md) collects them in one place.
