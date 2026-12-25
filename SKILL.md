@@ -1,0 +1,70 @@
+---
+name: indexed-frontend-design
+description: Build or review frontend UI with a named design atlas and closed design tokens. Resolves styles, motion, components and layouts by ID, audits raw values, and renders real Playwright screenshots at mobile, tablet and desktop.
+metadata:
+  version: 1.0.0
+---
+
+# Indexed Frontend Design
+
+Keep context small: **names route to exact files**. Read only what the task needs.
+
+## When to Use
+
+- Creating or modifying any page, layout, component, style, form, animation or responsive rule.
+- Visual QA: alignment, whitespace, hierarchy, contrast, touch targets, overflow or mobile adaptation.
+- Adding or changing design tokens, atlas entries or motion presets.
+
+## Quick Start
+
+- `<project-root>` = directory containing `atlas.manifest.json` / `DESIGN.tokens.json` / `design.config.json`.
+- New project: copy the contents of `assets/starter/` into the project root, then run:
+  ```bash
+  node "<skill-dir>/scripts/build-tokens.mjs" --root <project-root>
+  node "<skill-dir>/scripts/build-atlas-data.mjs" --root <project-root>
+  ```
+- Existing project: provide `DESIGN.tokens.json`, `design-tokens.css`, `design-system.css`, `atlas.manifest.json` and optionally `design.config.json`.
+
+## Workflow
+
+1. **Resolve names first**
+   - If the prompt names an entry (e.g. `ST-02 Ink`, `MO-08 Toast Slide`, `CP-01 UiToast`), run:
+     ```bash
+     node "<skill-dir>/scripts/atlas-lookup.mjs" "<id|name|alias>" --root <project-root>
+     ```
+     Open only the returned `sourceOfTruth`, `specRef`, `codeRefs` and demo anchor.
+   - List names without reading bodies: `atlas-lookup.mjs --list [--category style|motion|component|layout] --root <project-root>`.
+   - If a project has `components.manifest.json`, check it before writing a new interactive component; prefer wrapping a proven library over rebuilding it.
+2. **Edit with tokens only**
+   - Reuse `.ds-*` primitives/layout and named motion classes from `design-motion.css`. Use `.ui-*` for wrappers and page-scoped prefixes for one-off styles.
+   - **Forbidden:** raw spacing, radius, font-size, line-height, component sizes, colors, shadows, borders, unapproved breakpoints, inline `style`, editing generated `design-tokens.css`.
+   - One design system per surface. Never mix token scales from different systems.
+   - Accessibility floor: interactive targets ≥44×44px, visible `:focus-visible`, accessible names/labels/alt, `prefers-reduced-motion` respected.
+   - Atlas edits: update `atlas.manifest.json`, then run `build-atlas-data.mjs`.
+3. **Verify with a real render**
+   ```bash
+   node "<skill-dir>/scripts/build-tokens.mjs" --check --root <project-root>
+   node "<skill-dir>/scripts/design-check.mjs" --root <project-root>
+   # one page:
+   node "<skill-dir>/scripts/design-check.mjs" --root <project-root> --file <page.html> --theme paper,ink
+   ```
+   - Open `.design/reports/design-check-latest.md` and `.design/screenshots/`. Inspect overflow, alignment, whitespace, hierarchy, contrast, touch targets and mobile layout.
+   - Fix every error and visible defect, then re-run once. PASS = 0 errors.
+   - No browser available: run `--static-only` and state clearly that screenshots were not produced.
+   - Optional Codex second pass: `bash "<skill-dir>/scripts/run-with-codex.sh" --root <project-root>`. If quota/network blocks it, keep the log and never fabricate a pass.
+
+## References — open only when needed
+
+| File | Read when |
+|---|---|
+| `references/visual-qa.md` | screenshot acceptance / fixing visual defects |
+| `references/token-contract.md` | adding tokens, native/Compose mapping, cleaning raw values |
+| `references/official-sources.md` | choosing a design system or verifying upstream rules |
+| `assets/starter/` | new project starter profile |
+| `assets/selftest/` | checker self-test fixture |
+
+## Guardrails
+
+- No token source in a new project: choose a system from `references/official-sources.md`, define tokens with `references/token-contract.md`; never invent unbounded values.
+- Legacy pages: migrate only the file being touched; never bulk-rewrite unrelated files.
+- If a fix introduces a new issue, return to tokens and layout primitives instead of adding exceptions.

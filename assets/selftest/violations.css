@@ -1,0 +1,13 @@
+.from-css {
+  padding: 17px;
+  border-radius: 10px;
+  font-size: 19px;
+  color: #abcdef;
+  gap: var(--space-16);
+}
+
+@media (max-width: 500px) {
+  .from-css {
+    padding: 8px;
+  }
+}

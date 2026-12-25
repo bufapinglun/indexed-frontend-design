@@ -1,0 +1,4 @@
+interface:
+  display_name: "Indexed Frontend Design"
+  short_description: "Resolve named styles/motion/components via an atlas index, enforce design tokens, and verify rendered screenshots"
+  default_prompt: "Use $indexed-frontend-design. Resolve named entries with atlas-lookup.mjs, open only matched sources, edit with design tokens, then run design-check and fix every visual issue from the rendered screenshots."

@@ -1,0 +1,204 @@
+/* ==========================================================================
+   design-motion.css — named motion presets (MO-01 … MO-17)
+   Named, reusable motion utilities consumed by project pages and the atlas.
+   Only design tokens are used; prefers-reduced-motion turns motion off.
+   ========================================================================== */
+
+@keyframes mo-fade-up {
+  from { opacity: 0; transform: translateY(var(--space-8)); }
+  to { opacity: 1; transform: translateY(var(--space-0)); }
+}
+
+@keyframes mo-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes mo-scale-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes mo-slide-in {
+  from { opacity: 0; transform: translateX(var(--space-16)); }
+  to { opacity: 1; transform: translateX(var(--space-0)); }
+}
+
+@keyframes mo-toast-in {
+  from { opacity: 0; transform: translateY(var(--space-8)) scale(0.98); }
+  to { opacity: 1; transform: translateY(var(--space-0)) scale(1); }
+}
+
+@keyframes mo-digit-roll {
+  from { transform: translateY(var(--space-0)); }
+  to { transform: translateY(-50%); }
+}
+
+@keyframes mo-popover-pop {
+  from { opacity: 0; transform: translateY(calc(var(--space-4) * -1)) scale(0.96); }
+  to { opacity: 1; transform: translateY(var(--space-0)) scale(1); }
+}
+
+@keyframes mo-map-zoom {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+@keyframes mo-caret-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+@keyframes mo-skeleton-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+@keyframes mo-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ── Enter / emphasis presets ──────────────────────────────────────────── */
+.mo-fade-up {
+  animation: mo-fade-up var(--duration-emphasized) var(--ease-enter) both;
+}
+
+.mo-fade-in {
+  animation: mo-fade-in var(--duration-standard) var(--ease-standard) both;
+}
+
+.mo-scale-in {
+  animation: mo-scale-in var(--duration-emphasized) var(--ease-emphasized) both;
+}
+
+.mo-slide-in-right {
+  animation: mo-slide-in var(--duration-emphasized) var(--ease-enter) both;
+}
+
+.mo-stagger.is-playing > * {
+  animation: mo-fade-up var(--duration-standard) var(--ease-enter) both;
+}
+
+.mo-stagger.is-playing > :nth-child(2) { animation-delay: calc(var(--duration-instant) * 0.35); }
+.mo-stagger.is-playing > :nth-child(3) { animation-delay: calc(var(--duration-instant) * 0.7); }
+.mo-stagger.is-playing > :nth-child(4) { animation-delay: calc(var(--duration-instant) * 1.05); }
+.mo-stagger.is-playing > :nth-child(5) { animation-delay: calc(var(--duration-instant) * 1.4); }
+
+.mo-toast-in {
+  animation: mo-toast-in var(--duration-standard) var(--ease-emphasized) both;
+}
+
+.mo-digit-roll {
+  animation: mo-digit-roll var(--duration-emphasized) var(--ease-emphasized) both;
+}
+
+.mo-popover-pop {
+  transform-origin: top left;
+  animation: mo-popover-pop var(--duration-standard) var(--ease-emphasized) both;
+}
+
+.mo-map-zoom {
+  transform-origin: center;
+}
+
+.mo-map-zoom.is-demo {
+  animation: mo-map-zoom var(--duration-emphasized) var(--ease-emphasized) both;
+}
+
+/* ── Interaction presets ───────────────────────────────────────────────── */
+.mo-press {
+  transition: transform var(--duration-instant) var(--ease-standard);
+}
+
+.mo-press:active,
+.mo-press.is-demo {
+  transform: scale(0.97);
+}
+
+.mo-hover-lift {
+  transition:
+    transform var(--duration-standard) var(--ease-standard),
+    box-shadow var(--duration-standard) var(--ease-standard);
+}
+
+.mo-hover-lift:hover,
+.mo-hover-lift.is-demo {
+  transform: translateY(calc(var(--space-4) * -0.5));
+  box-shadow: var(--shadow-2);
+}
+
+.mo-drag-lift {
+  transition:
+    transform var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    opacity var(--duration-fast) var(--ease-standard);
+}
+
+.mo-drag-lift.is-demo {
+  opacity: 0.86;
+  transform: translateY(calc(var(--space-4) * -1)) scale(1.02);
+  box-shadow: var(--shadow-2);
+}
+
+.mo-snap-x {
+  display: flex;
+  gap: var(--space-8);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.mo-snap-x::-webkit-scrollbar {
+  display: none;
+}
+
+.mo-snap-x > * {
+  flex: 0 0 72%;
+  scroll-snap-align: start;
+}
+
+/* ── Loop presets ──────────────────────────────────────────────────────── */
+.mo-caret-blink {
+  animation: mo-caret-blink var(--duration-slow) steps(2) infinite;
+}
+
+.mo-skeleton-pulse {
+  animation: mo-skeleton-pulse calc(var(--duration-slow) * 2) var(--ease-standard) infinite;
+}
+
+.mo-spin {
+  animation: mo-spin calc(var(--duration-slow) * 2) linear infinite;
+}
+
+/* ── Reduced motion ────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .mo-fade-up,
+  .mo-fade-in,
+  .mo-scale-in,
+  .mo-slide-in-right,
+  .mo-stagger.is-playing > *,
+  .mo-toast-in,
+  .mo-digit-roll,
+  .mo-popover-pop,
+  .mo-map-zoom.is-demo,
+  .mo-caret-blink,
+  .mo-skeleton-pulse,
+  .mo-spin {
+    animation: none !important;
+  }
+
+  .mo-press,
+  .mo-hover-lift,
+  .mo-drag-lift {
+    transition: none !important;
+  }
+
+  .mo-press:active,
+  .mo-press.is-demo,
+  .mo-hover-lift:hover,
+  .mo-hover-lift.is-demo,
+  .mo-drag-lift.is-demo {
+    transform: none !important;
+  }
+}

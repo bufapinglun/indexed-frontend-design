@@ -1,0 +1,809 @@
+{
+  "meta": {
+    "name": "Indexed Frontend Design — starter tokens",
+    "version": "1.0.0",
+    "system": "Apple HIG × Material Design 3 (opinionated starter profile)",
+    "updated": "2026-12-25",
+    "sourceOfTruth": "DESIGN.tokens.json",
+    "cssOutput": "design-tokens.css"
+  },
+  "space": {
+    "0": {
+      "$value": "0px",
+      "$type": "dimension",
+      "$description": "Reset and optical zero"
+    },
+    "4": {
+      "$value": "4px",
+      "$type": "dimension",
+      "$description": "Micro step: icon-to-label gap, badge inset"
+    },
+    "8": {
+      "$value": "8px",
+      "$type": "dimension",
+      "$description": "Tight stack, compact cluster gap"
+    },
+    "12": {
+      "$value": "12px",
+      "$type": "dimension",
+      "$description": "Control inner spacing, dense stack (structural half step)"
+    },
+    "16": {
+      "$value": "16px",
+      "$type": "dimension",
+      "$description": "Default component padding, compact page margin"
+    },
+    "24": {
+      "$value": "24px",
+      "$type": "dimension",
+      "$description": "Card padding, group spacing, medium page margin"
+    },
+    "32": {
+      "$value": "32px",
+      "$type": "dimension",
+      "$description": "Group gap, expanded page margin"
+    },
+    "40": {
+      "$value": "40px",
+      "$type": "dimension",
+      "$description": "Large page margin, section inset"
+    },
+    "48": {
+      "$value": "48px",
+      "$type": "dimension",
+      "$description": "Compact section gap, xlarge page margin"
+    },
+    "64": {
+      "$value": "64px",
+      "$type": "dimension",
+      "$description": "Expanded section gap"
+    },
+    "80": {
+      "$value": "80px",
+      "$type": "dimension",
+      "$description": "Hero spacing, largest section gap"
+    },
+    "96": {
+      "$value": "96px",
+      "$type": "dimension",
+      "$description": "Display section spacing"
+    },
+    "128": {
+      "$value": "128px",
+      "$type": "dimension",
+      "$description": "Editorial breathing room"
+    },
+    "160": {
+      "$value": "160px",
+      "$type": "dimension",
+      "$description": "Maximum editorial spacing"
+    }
+  },
+  "radius": {
+    "none": {
+      "$value": "0px",
+      "$type": "dimension",
+      "$description": "Square surfaces"
+    },
+    "xs": {
+      "$value": "4px",
+      "$type": "dimension",
+      "$description": "Tags, swatches, tiny indicators"
+    },
+    "sm": {
+      "$value": "8px",
+      "$type": "dimension",
+      "$description": "Buttons, inputs, compact controls"
+    },
+    "md": {
+      "$value": "12px",
+      "$type": "dimension",
+      "$description": "Alerts, menus, medium surfaces"
+    },
+    "lg": {
+      "$value": "16px",
+      "$type": "dimension",
+      "$description": "Cards and panels"
+    },
+    "xl": {
+      "$value": "24px",
+      "$type": "dimension",
+      "$description": "Modals and large panels"
+    },
+    "full": {
+      "$value": "9999px",
+      "$type": "dimension",
+      "$description": "Pills, chips, circular avatars"
+    }
+  },
+  "font": {
+    "family": {
+      "sans": {
+        "$value": "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", \"SF Pro Display\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Noto Sans SC\", system-ui, sans-serif",
+        "$type": "fontFamily",
+        "$description": "Apple system stack with CJK fallbacks"
+      },
+      "serif": {
+        "$value": "\"New York\", \"Songti SC\", \"STSong\", \"Noto Serif SC\", \"Noto Serif CJK SC\", Georgia, serif",
+        "$type": "fontFamily",
+        "$description": "Editorial display serif for Eastern manuscript tone"
+      },
+      "mono": {
+        "$value": "\"SF Mono\", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", monospace",
+        "$type": "fontFamily",
+        "$description": "Code and technical labels"
+      }
+    },
+    "size": {
+      "12": {
+        "$value": "12px",
+        "$type": "dimension",
+        "$description": "Caption; minimum web text size"
+      },
+      "13": {
+        "$value": "13px",
+        "$type": "dimension",
+        "$description": "Footnote; matches Apple HIG 13 pt footnote"
+      },
+      "14": {
+        "$value": "14px",
+        "$type": "dimension",
+        "$description": "Small body, control labels"
+      },
+      "16": {
+        "$value": "16px",
+        "$type": "dimension",
+        "$description": "Default web body; Material 3 body large"
+      },
+      "18": {
+        "$value": "18px",
+        "$type": "dimension",
+        "$description": "Lead paragraph, small title"
+      },
+      "22": {
+        "$value": "22px",
+        "$type": "dimension",
+        "$description": "Title; Apple HIG title 2 / M3 title large"
+      },
+      "28": {
+        "$value": "28px",
+        "$type": "dimension",
+        "$description": "Headline; Apple HIG title 1 / M3 headline medium"
+      },
+      "36": {
+        "$value": "36px",
+        "$type": "dimension",
+        "$description": "Display compact; M3 display small"
+      },
+      "48": {
+        "$value": "48px",
+        "$type": "dimension",
+        "$description": "Display expanded; hero"
+      }
+    },
+    "lineHeight": {
+      "16": {
+        "$value": "16px",
+        "$type": "dimension"
+      },
+      "20": {
+        "$value": "20px",
+        "$type": "dimension"
+      },
+      "22": {
+        "$value": "22px",
+        "$type": "dimension"
+      },
+      "26": {
+        "$value": "26px",
+        "$type": "dimension"
+      },
+      "28": {
+        "$value": "28px",
+        "$type": "dimension"
+      },
+      "30": {
+        "$value": "30px",
+        "$type": "dimension"
+      },
+      "36": {
+        "$value": "36px",
+        "$type": "dimension"
+      },
+      "44": {
+        "$value": "44px",
+        "$type": "dimension"
+      },
+      "56": {
+        "$value": "56px",
+        "$type": "dimension"
+      }
+    },
+    "weight": {
+      "regular": {
+        "$value": 400,
+        "$type": "number"
+      },
+      "medium": {
+        "$value": 500,
+        "$type": "number"
+      },
+      "semibold": {
+        "$value": 600,
+        "$type": "number"
+      },
+      "bold": {
+        "$value": 700,
+        "$type": "number"
+      }
+    },
+    "tracking": {
+      "tight": {
+        "$value": "-0.02em",
+        "$type": "dimension"
+      },
+      "normal": {
+        "$value": "0em",
+        "$type": "dimension"
+      },
+      "wide": {
+        "$value": "0.08em",
+        "$type": "dimension"
+      }
+    }
+  },
+  "size": {
+    "control": {
+      "sm": {
+        "$value": "36px",
+        "$type": "dimension",
+        "$description": "Dense pointer-only toolbar control; never below 44px hit area on touch"
+      },
+      "md": {
+        "$value": "44px",
+        "$type": "dimension",
+        "$description": "Default web control; Apple HIG 44 pt target"
+      },
+      "lg": {
+        "$value": "48px",
+        "$type": "dimension",
+        "$description": "Primary mobile control; Material 3 48 dp target"
+      },
+      "xl": {
+        "$value": "56px",
+        "$type": "dimension",
+        "$description": "Large call to action"
+      }
+    },
+    "touch": {
+      "min": {
+        "$value": "44px",
+        "$type": "dimension",
+        "$description": "Minimum interactive hit region on web and iOS (visionOS 60 pt)"
+      }
+    },
+    "icon": {
+      "xs": {
+        "$value": "16px",
+        "$type": "dimension"
+      },
+      "sm": {
+        "$value": "20px",
+        "$type": "dimension"
+      },
+      "md": {
+        "$value": "24px",
+        "$type": "dimension"
+      },
+      "lg": {
+        "$value": "32px",
+        "$type": "dimension"
+      }
+    },
+    "avatar": {
+      "sm": {
+        "$value": "32px",
+        "$type": "dimension"
+      },
+      "md": {
+        "$value": "40px",
+        "$type": "dimension"
+      },
+      "lg": {
+        "$value": "48px",
+        "$type": "dimension"
+      }
+    },
+    "swatch": {
+      "$value": "32px",
+      "$type": "dimension",
+      "$description": "Color swatch sample in design-system specimens"
+    },
+    "layout": {
+      "containerMax": {
+        "$value": "1200px",
+        "$type": "dimension",
+        "$description": "Maximum content width; centered above large breakpoint"
+      },
+      "proseMax": {
+        "$value": "42em",
+        "$type": "dimension",
+        "$description": "Readable measure: about 42 CJK characters at 16px"
+      },
+      "sidebar": {
+        "$value": "280px",
+        "$type": "dimension"
+      },
+      "splitList": {
+        "$value": "300px",
+        "$type": "dimension",
+        "$description": "List pane width in M3 list-detail canonical layout"
+      },
+      "topbar": {
+        "$value": "64px",
+        "$type": "dimension"
+      }
+    },
+    "border": {
+      "hairline": {
+        "$value": "1px",
+        "$type": "dimension"
+      },
+      "focus": {
+        "$value": "2px",
+        "$type": "dimension"
+      },
+      "accent": {
+        "$value": "4px",
+        "$type": "dimension"
+      }
+    },
+    "utility": {
+      "visuallyHidden": {
+        "$value": "1px",
+        "$type": "dimension"
+      }
+    }
+  },
+  "breakpoint": {
+    "compact": {
+      "$value": "0px",
+      "$type": "dimension",
+      "$description": "0–599: phone portrait"
+    },
+    "medium": {
+      "$value": "600px",
+      "$type": "dimension",
+      "$description": "600–839: tablet portrait / foldable"
+    },
+    "expanded": {
+      "$value": "840px",
+      "$type": "dimension",
+      "$description": "840–1199: tablet landscape / desktop"
+    },
+    "large": {
+      "$value": "1200px",
+      "$type": "dimension",
+      "$description": "1200–1599: desktop"
+    },
+    "xlarge": {
+      "$value": "1600px",
+      "$type": "dimension",
+      "$description": "1600+: wide desktop"
+    }
+  },
+  "grid": {
+    "columns": {
+      "compact": {
+        "$value": 4,
+        "$type": "number"
+      },
+      "medium": {
+        "$value": 8,
+        "$type": "number"
+      },
+      "expanded": {
+        "$value": 12,
+        "$type": "number"
+      },
+      "large": {
+        "$value": 12,
+        "$type": "number"
+      },
+      "xlarge": {
+        "$value": 12,
+        "$type": "number"
+      }
+    },
+    "gutter": {
+      "compact": {
+        "$value": "16px",
+        "$type": "dimension"
+      },
+      "medium": {
+        "$value": "16px",
+        "$type": "dimension"
+      },
+      "expanded": {
+        "$value": "24px",
+        "$type": "dimension"
+      },
+      "large": {
+        "$value": "24px",
+        "$type": "dimension"
+      },
+      "xlarge": {
+        "$value": "24px",
+        "$type": "dimension"
+      }
+    },
+    "margin": {
+      "compact": {
+        "$value": "16px",
+        "$type": "dimension"
+      },
+      "medium": {
+        "$value": "24px",
+        "$type": "dimension"
+      },
+      "expanded": {
+        "$value": "32px",
+        "$type": "dimension"
+      },
+      "large": {
+        "$value": "40px",
+        "$type": "dimension"
+      },
+      "xlarge": {
+        "$value": "48px",
+        "$type": "dimension"
+      }
+    },
+    "sectionPaddingY": {
+      "compact": {
+        "$value": "48px",
+        "$type": "dimension"
+      },
+      "medium": {
+        "$value": "48px",
+        "$type": "dimension"
+      },
+      "expanded": {
+        "$value": "64px",
+        "$type": "dimension"
+      },
+      "large": {
+        "$value": "64px",
+        "$type": "dimension"
+      },
+      "xlarge": {
+        "$value": "80px",
+        "$type": "dimension"
+      }
+    },
+    "cardPadding": {
+      "compact": {
+        "$value": "16px",
+        "$type": "dimension"
+      },
+      "medium": {
+        "$value": "16px",
+        "$type": "dimension"
+      },
+      "expanded": {
+        "$value": "24px",
+        "$type": "dimension"
+      },
+      "large": {
+        "$value": "24px",
+        "$type": "dimension"
+      },
+      "xlarge": {
+        "$value": "24px",
+        "$type": "dimension"
+      }
+    }
+  },
+  "motion": {
+    "duration": {
+      "instant": {
+        "$value": "100ms",
+        "$type": "duration"
+      },
+      "fast": {
+        "$value": "150ms",
+        "$type": "duration"
+      },
+      "standard": {
+        "$value": "200ms",
+        "$type": "duration"
+      },
+      "emphasized": {
+        "$value": "300ms",
+        "$type": "duration"
+      },
+      "slow": {
+        "$value": "500ms",
+        "$type": "duration"
+      }
+    },
+    "ease": {
+      "standard": {
+        "$value": "cubic-bezier(0.2, 0, 0, 1)",
+        "$type": "cubicBezier"
+      },
+      "enter": {
+        "$value": "cubic-bezier(0, 0, 0, 1)",
+        "$type": "cubicBezier"
+      },
+      "exit": {
+        "$value": "cubic-bezier(0.3, 0, 1, 1)",
+        "$type": "cubicBezier"
+      },
+      "emphasized": {
+        "$value": "cubic-bezier(0.05, 0.7, 0.1, 1)",
+        "$type": "cubicBezier"
+      }
+    }
+  },
+  "shadow": {
+    "paper": {
+      "1": {
+        "$value": "0 1px 2px rgba(28, 26, 22, 0.06), 0 2px 8px rgba(28, 26, 22, 0.06)",
+        "$type": "shadow"
+      },
+      "2": {
+        "$value": "0 8px 24px rgba(28, 26, 22, 0.10)",
+        "$type": "shadow"
+      },
+      "3": {
+        "$value": "0 24px 64px rgba(28, 26, 22, 0.14)",
+        "$type": "shadow"
+      }
+    },
+    "ink": {
+      "1": {
+        "$value": "0 1px 2px rgba(0, 0, 0, 0.40), 0 4px 16px rgba(0, 0, 0, 0.28)",
+        "$type": "shadow"
+      },
+      "2": {
+        "$value": "0 12px 32px rgba(0, 0, 0, 0.45)",
+        "$type": "shadow"
+      },
+      "3": {
+        "$value": "0 24px 64px rgba(0, 0, 0, 0.60)",
+        "$type": "shadow"
+      }
+    }
+  },
+  "color": {
+    "paper": {
+      "bg": {
+        "$value": "#F6F3EC",
+        "$type": "color",
+        "$description": "Warm paper page background"
+      },
+      "surface": {
+        "$value": "#FFFDF8",
+        "$type": "color",
+        "$description": "Card surface"
+      },
+      "surfaceRaised": {
+        "$value": "#FFFFFF",
+        "$type": "color",
+        "$description": "Inputs, raised controls"
+      },
+      "surfaceMuted": {
+        "$value": "#EFEAE0",
+        "$type": "color",
+        "$description": "Muted section band"
+      },
+      "border": {
+        "$value": "#D8D1C2",
+        "$type": "color"
+      },
+      "borderStrong": {
+        "$value": "#8B8374",
+        "$type": "color",
+        "$description": "Control boundary; ≥3:1 on bg and surface"
+      },
+      "text": {
+        "$value": "#1C1A16",
+        "$type": "color"
+      },
+      "textSecondary": {
+        "$value": "#5E584D",
+        "$type": "color"
+      },
+      "textMuted": {
+        "$value": "#6E675A",
+        "$type": "color"
+      },
+      "textInverse": {
+        "$value": "#FFFDF8",
+        "$type": "color"
+      },
+      "accent": {
+        "$value": "#7A4216",
+        "$type": "color",
+        "$description": "Burnt sienna accent; 7.24:1 on bg"
+      },
+      "accentHover": {
+        "$value": "#633511",
+        "$type": "color"
+      },
+      "onAccent": {
+        "$value": "#FFFFFF",
+        "$type": "color",
+        "$description": "8.02:1 on accent"
+      },
+      "accentSoft": {
+        "$value": "#F0E4D4",
+        "$type": "color"
+      },
+      "onAccentSoft": {
+        "$value": "#5A2F10",
+        "$type": "color",
+        "$description": "9.06:1 on accentSoft"
+      },
+      "danger": {
+        "$value": "#B3261E",
+        "$type": "color"
+      },
+      "dangerText": {
+        "$value": "#B3261E",
+        "$type": "color",
+        "$description": "6.43:1 on surface"
+      },
+      "success": {
+        "$value": "#1E6B45",
+        "$type": "color",
+        "$description": "6.37:1 on surface"
+      },
+      "warning": {
+        "$value": "#7A5100",
+        "$type": "color",
+        "$description": "6.88:1 on surface"
+      },
+      "info": {
+        "$value": "#1B5E9E",
+        "$type": "color",
+        "$description": "6.58:1 on surface"
+      },
+      "focus": {
+        "$value": "#1D4ED8",
+        "$type": "color",
+        "$description": "6.05:1 on bg"
+      },
+      "disabledBg": {
+        "$value": "#E7E1D5",
+        "$type": "color"
+      },
+      "disabledText": {
+        "$value": "#8F887B",
+        "$type": "color",
+        "$description": "Disabled only; exempt from contrast minimum"
+      },
+      "overlay": {
+        "$value": "rgba(28, 26, 22, 0.48)",
+        "$type": "color"
+      }
+    },
+    "ink": {
+      "bg": {
+        "$value": "#0F0E14",
+        "$type": "color",
+        "$description": "Deep ink page background"
+      },
+      "surface": {
+        "$value": "#1A1820",
+        "$type": "color",
+        "$description": "Card surface"
+      },
+      "surfaceRaised": {
+        "$value": "#26232E",
+        "$type": "color",
+        "$description": "Inputs, raised controls"
+      },
+      "surfaceMuted": {
+        "$value": "#131118",
+        "$type": "color",
+        "$description": "Quiet band between bg and panel"
+      },
+      "border": {
+        "$value": "#3A3644",
+        "$type": "color",
+        "$description": "Subtle border"
+      },
+      "borderStrong": {
+        "$value": "#8A8399",
+        "$type": "color"
+      },
+      "text": {
+        "$value": "#EDE6D8",
+        "$type": "color",
+        "$description": "Primary text"
+      },
+      "textSecondary": {
+        "$value": "#A8A2B4",
+        "$type": "color",
+        "$description": "Passes 5.66:1 on raised controls"
+      },
+      "textMuted": {
+        "$value": "#9A94A6",
+        "$type": "color",
+        "$description": "Passes 5.26:1 on raised controls"
+      },
+      "textInverse": {
+        "$value": "#0F0E14",
+        "$type": "color"
+      },
+      "accent": {
+        "$value": "#C9A961",
+        "$type": "color",
+        "$description": "Gold accent; 7.81:1 on surface"
+      },
+      "accentHover": {
+        "$value": "#D9BB7A",
+        "$type": "color"
+      },
+      "onAccent": {
+        "$value": "#0F0E14",
+        "$type": "color",
+        "$description": "8.54:1 on accent"
+      },
+      "accentSoft": {
+        "$value": "#2B2433",
+        "$type": "color"
+      },
+      "onAccentSoft": {
+        "$value": "#EAD7A7",
+        "$type": "color",
+        "$description": "10.53:1 on accentSoft"
+      },
+      "danger": {
+        "$value": "#C1272D",
+        "$type": "color",
+        "$description": "Danger fill; use dangerText for text"
+      },
+      "dangerText": {
+        "$value": "#E2565C",
+        "$type": "color",
+        "$description": "4.78:1 on surface"
+      },
+      "success": {
+        "$value": "#7CC7A0",
+        "$type": "color",
+        "$description": "8.81:1 on surface"
+      },
+      "warning": {
+        "$value": "#E3B55F",
+        "$type": "color",
+        "$description": "9.24:1 on surface"
+      },
+      "info": {
+        "$value": "#8FB8E8",
+        "$type": "color",
+        "$description": "8.52:1 on surface"
+      },
+      "focus": {
+        "$value": "#E8C97A",
+        "$type": "color",
+        "$description": "10.93:1 on surface"
+      },
+      "disabledBg": {
+        "$value": "#26232E",
+        "$type": "color"
+      },
+      "disabledText": {
+        "$value": "#6E687A",
+        "$type": "color",
+        "$description": "Disabled only"
+      },
+      "overlay": {
+        "$value": "rgba(0, 0, 0, 0.62)",
+        "$type": "color"
+      }
+    }
+  }
+}

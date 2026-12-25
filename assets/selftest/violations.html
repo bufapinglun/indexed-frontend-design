@@ -1,0 +1,35 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>design-check selftest fixture</title>
+  <link rel="stylesheet" href="violations.css">
+  <style>
+    .bad {
+      padding: 13px;
+      margin-top: 1.25rem;
+      border: 1px solid #ff0000;
+      border-radius: 6px;
+      font-size: 15px;
+      line-height: 20px;
+      width: 220px;
+      color: #123456;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+      --local-gap: 10px;
+      gap: var(--space-999);
+    }
+    .other {
+      gap: var(--space-16);
+    }
+    @media (min-width: 777px) {
+      .bad { padding: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <p class="bad">Fixture with deliberate design-token violations.</p>
+  <img src="missing.png">
+  <button type="button">Test</button>
+  <a href="#x">Inline link</a>
+</body>
+</html>
