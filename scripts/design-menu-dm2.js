@@ -187,7 +187,7 @@
       ids.add(slot.id);
       const family = ctx.familyById.get(slot.family);
       if (!family) { const e = error('recipe:' + entry.id + '.slots.' + slot.id + '.family', 'DEFAULT_CONFLICT: slot references an unknown component family ' + slot.family); e.code = 'DEFAULT_CONFLICT'; errors.push(e); continue; }
-      if (!slot.default || !family.variants.some((v) => v.id === slot.default)) {
+      if (!slot.default || !isKnownVariant(family, slot.default)) {
         const e = error('recipe:' + entry.id + '.slots.' + slot.id + '.default', 'DEFAULT_CONFLICT: slot default ' + short(slot.default) + ' is not a variant of ' + family.atlas_id + '; refusing a silent family fallback', { dataPaths: ['recipe:' + entry.id + '.slots.' + slot.id + '.default'], expected: family.variants.map((v) => v.id) });
         e.code = 'DEFAULT_CONFLICT'; errors.push(e);
         conflicts.push({ code: 'DEFAULT_CONFLICT', field: e.field, dataPaths: e.dataPaths, message: e.message });
@@ -252,7 +252,7 @@
         const familyById = ctx.familyById.get(slot.family);
         if (!familyByAtlas) { errors.push(error(`set[${i}].component`, `unknown component atlas code ${short(dish.code)}; expected ${familyById ? familyById.atlas_id : 'the slot family atlas code'}`)); continue; }
         if (!familyById || familyByAtlas.id !== slot.family) { errors.push(error(`set[${i}].component`, `${dish.code} (${familyByAtlas.name_zh}) does not match slot ${dish.slot} family ${slot.family}${familyById ? ` (${familyById.atlas_id})` : ''}`)); continue; }
-        if (!familyById.variants.some((v) => v.id === dish.variant)) { errors.push(error(`set[${i}].variant`, `unknown variant ${short(dish.variant)} for ${familyById.atlas_id} ${familyById.name_zh}`, { expected: familyById.variants.map((v) => v.id) })); continue; }
+        if (!isKnownVariant(familyById, dish.variant)) { errors.push(error(`set[${i}].variant`, `unknown variant ${short(dish.variant)} for ${familyById.atlas_id} ${familyById.name_zh}`, { expected: familyById.variants.map((v) => v.id), hint: 'legacy ids or CP-12 axis combination e.g. outline+pill+block' })); continue; }
         if (usedSlots.has(dish.slot) && usedSlots.get(dish.slot).variant !== dish.variant) {
           conflicts.push({ field: `set[${i}].slot`, slot: dish.slot, first: usedSlots.get(dish.slot), second: dish, message: 'two set commands disagree; first value is not silently replaced' });
           errors.push(error(`set[${i}].slot`, `conflicting duplicate slot ${dish.slot}; use one explicit value`));
@@ -263,15 +263,113 @@
     return errors.length ? { ok: false, errors, conflicts, warnings, parsed } : { ok: true, errors: [], conflicts, warnings, parsed };
   }
 
+  // CP-12 axis combinations are canonical variant ids: e.g. outline+pill+block.
+  // Legacy ids (solid/outline/pill/ghost/soft/block/loading) map to the same axis tuple.
+  function axisGroups(family) { return family && family.axes && Array.isArray(family.axes.groups) ? family.axes.groups : null; }
+  function axisDefaults(family) { const out = {}; for (const g of axisGroups(family) || []) out[g.key] = g.default; return out; }
+  function axisOption(family, groupKey, value) {
+    const g = (axisGroups(family) || []).find((x) => x.key === groupKey);
+    return g ? g.options.find((o) => (Array.isArray(o) ? o[0] : o.id) === value) : null;
+  }
+  function axisValuesFromLegacy(family, id) {
+    const legacy = family && family.axes && family.axes.legacy;
+    if (!legacy || !Array.isArray(legacy[id])) return null;
+    const groups = axisGroups(family); if (!groups) return null;
+    const out = {};
+    for (let i = 0; i < groups.length; i++) {
+      const group = groups[i];
+      const val = legacy[id][i];
+      if (!group.options.some((o) => (Array.isArray(o) ? o[0] : o.id) === val)) return null;
+      out[group.key] = val;
+    }
+    return out;
+  }
+  function axisValuesFromId(family, id) {
+    const groups = axisGroups(family);
+    if (!groups || typeof id !== 'string' || !id) return null;
+    if (!id.includes('+')) return axisValuesFromLegacy(family, id);
+    const out = axisDefaults(family); const seen = new Set();
+    for (const token of id.split('+')) {
+      let hit = null;
+      for (const group of groups) {
+        if (group.options.some((o) => (Array.isArray(o) ? o[0] : o.id) === token)) { hit = group; break; }
+      }
+      if (!hit || seen.has(hit.key)) return null;
+      seen.add(hit.key); out[hit.key] = token;
+    }
+    return out;
+  }
+  function composeAxisId(family, axes) {
+    const groups = axisGroups(family); if (!groups || !axes) return null;
+    for (const group of groups) {
+      if (!group.options.some((o) => (Array.isArray(o) ? o[0] : o.id) === axes[group.key])) return null;
+    }
+    const legacy = (family.axes && family.axes.legacy) || {};
+    for (const [id, tuple] of Object.entries(legacy)) {
+      if (groups.every((group, i) => tuple[i] === axes[group.key])) return id;
+    }
+    const tokens = [];
+    for (const group of groups) if (axes[group.key] !== group.default) tokens.push(axes[group.key]);
+    return tokens.length ? tokens.join('+') : (family.default_variant || 'solid');
+  }
+  function variantMeta(family, id) {
+    if (!family || !id) return null;
+    const literal = (family.variants || []).find((v) => v.id === id);
+    if (literal) {
+      const axes = axisValuesFromLegacy(family, id);
+      return { id: literal.id, label: literal.label, hint: literal.hint, legacy: true, axes: axes || null };
+    }
+    const axes = axisValuesFromId(family, id);
+    if (!axes) return null;
+    const canonical = composeAxisId(family, axes); if (!canonical) return null;
+    const groups = axisGroups(family) || [];
+    const labels = [];
+    for (const group of groups) {
+      if (axes[group.key] === group.default) continue;
+      const opt = group.options.find((o) => (Array.isArray(o) ? o[0] : o.id) === axes[group.key]);
+      if (opt) labels.push(Array.isArray(opt) ? opt[1] : opt.label);
+    }
+    if (!labels.length) {
+      const opt = groups[0] && groups[0].options.find((o) => (Array.isArray(o) ? o[0] : o.id) === axes[groups[0].key]);
+      if (opt) labels.push(Array.isArray(opt) ? opt[1] : opt.label);
+    }
+    const classMap = (family.axes && family.axes.class_map) || {};
+    const classes = groups.filter((g) => axes[g.key] !== g.default).map((g) => classMap[g.key + '.' + axes[g.key]]).filter(Boolean);
+    const hint = classes.length
+      ? '组合只改当前槽位：' + classes.join(' ') + '。沿用同一套 tokens / class，不新增大组件。'
+      : (literal ? literal.hint : '沿用旧款式的默认轴组合。');
+    return { id: canonical, label: labels.join(' · '), hint, legacy: false, axes };
+  }
+  function isKnownVariant(family, id) { return !!variantMeta(family, id); }
+  function axisOptions(family) {
+    const groups = axisGroups(family); if (!groups) return null;
+    return groups.map((g) => ({ key: g.key, label: g.label, default: g.default, options: g.options.map((o) => ({ id: Array.isArray(o) ? o[0] : o.id, label: Array.isArray(o) ? o[1] : o.label })) }));
+  }
+  function variantClassList(family, id) {
+    const meta = variantMeta(family, id); if (!meta) return [];
+    if (!family.axes) return [];
+    const groups = axisGroups(family) || []; const classMap = family.axes.class_map || {};
+    const out = [];
+    for (const g of groups) {
+      const val = meta.axes && meta.axes[g.key];
+      if (val && val !== g.default) {
+        const cls = classMap[g.key + '.' + val];
+        if (cls) out.push(cls.replace(/^\./, ''));
+      }
+    }
+    return out;
+  }
+  function variantChangedState(family, id) { const m = variantMeta(family, id); return !!(m && m.axes && m.axes.state === 'loading'); }
+
   // ONE precedence function, called by the DM2 resolver and by design-menu.js getSlotVariant().
   // Explicit slot pick > family/global component pick > card/scene slot default > family default.
   function pickVariant(input) {
     const family = input && input.family;
     if (!family) return { variant: null, changed: false, source: 'unknown family' };
-    const def = input.slotDefault && family.variants.some((v) => v.id === input.slotDefault) ? input.slotDefault : family.default_variant;
-    if (input.slotPick && family.variants.some((v) => v.id === input.slotPick)) return { variant: input.slotPick, source: 'slot override', changed: input.slotPick !== def };
-    if (input.familyPick && family.variants.some((v) => v.id === input.familyPick)) return { variant: input.familyPick, source: 'family component pick', changed: input.familyPick !== def };
-    if (input.slotDefault && family.variants.some((v) => v.id === input.slotDefault)) return { variant: input.slotDefault, source: 'scene slot default', changed: false };
+    const def = input.slotDefault && isKnownVariant(family, input.slotDefault) ? input.slotDefault : family.default_variant;
+    if (input.slotPick && isKnownVariant(family, input.slotPick)) return { variant: input.slotPick, source: 'slot override', changed: input.slotPick !== def };
+    if (input.familyPick && isKnownVariant(family, input.familyPick)) return { variant: input.familyPick, source: 'family component pick', changed: input.familyPick !== def };
+    if (input.slotDefault && isKnownVariant(family, input.slotDefault)) return { variant: input.slotDefault, source: 'scene slot default', changed: false };
     return { variant: family.default_variant, source: 'family default', changed: false };
   }
 
@@ -331,7 +429,7 @@
       if (!slot) { validationErrors.push(error(`set[${i}].slot`, `slot ${short(set.slot)} does not exist on ${base.id}`)); continue; }
       const fam = ctx.familyById.get(slot.family);
       if (!fam) { validationErrors.push(error(`set[${i}].slot`, `slot ${set.slot} points at unknown family ${slot.family}`)); continue; }
-      if (!fam.variants.some((v) => v.id === set.variant)) { validationErrors.push(error(`set[${i}].variant`, `unknown variant ${short(set.variant)} for ${fam.atlas_id} ${fam.name_zh}`, { expected: fam.variants.map((v) => v.id) })); continue; }
+      if (!isKnownVariant(fam, set.variant)) { validationErrors.push(error(`set[${i}].variant`, `unknown variant ${short(set.variant)} for ${fam.atlas_id} ${fam.name_zh}`, { expected: fam.variants.map((v) => v.id), hint: 'legacy ids or CP-12 axis combination e.g. outline+pill+block' })); continue; }
       if (set.code && set.code !== fam.atlas_id) { validationErrors.push(error(`set[${i}].component`, `${set.code} does not match slot ${set.slot} (${fam.atlas_id})`)); continue; }
       enriched.sets.push({ slot: set.slot, variant: set.variant, code: fam.atlas_id, raw: `${set.slot}@${fam.atlas_id}:${set.variant}` });
     }
@@ -615,7 +713,7 @@
     return result.ok ? 0 : 2;
   }
 
-  const api = { PROTOCOL_VERSION, DEFAULT_DENSITY, DEFAULT_SCALE, pickVariant, parseDM2, listSlots, resolveDM2, resolveState, serializeState: serializeState, serializeDM2: serializeState, diffCodes, measure, loadDataFromDisk, buildFallback, formatSummary };
+  const api = { PROTOCOL_VERSION, DEFAULT_DENSITY, DEFAULT_SCALE, pickVariant, variantMeta, isKnownVariant, axisOptions, variantClassList, axisValuesFromId, composeAxisId, parseDM2, listSlots, resolveDM2, resolveState, serializeState: serializeState, serializeDM2: serializeState, diffCodes, measure, loadDataFromDisk, buildFallback, formatSummary };
   if (typeof require === 'function' && require.main === module) {
     try { process.exitCode = cli(process.argv.slice(2)); } catch (e) { console.error(e && e.stack || e); process.exitCode = 1; }
   }

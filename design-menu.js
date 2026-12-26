@@ -199,7 +199,15 @@
     const entry = byId.get(entryId);
     if (!family || !entry || !(entry.components || []).includes(familyId)) return null;
     const picked = state.componentPicks[entryId] && state.componentPicks[entryId][familyId];
-    return family.variants.some((v) => v.id === picked) ? picked : family.default_variant;
+    return isKnownVariant(family, picked) ? picked : family.default_variant;
+  }
+  function dm2VariantMeta(family, variantId) {
+    return window.DesignMenuDM2 && window.DesignMenuDM2.variantMeta ? window.DesignMenuDM2.variantMeta(family, variantId) : null;
+  }
+  function isKnownVariant(family, variantId) {
+    if (!family || !variantId) return false;
+    if ((family.variants || []).some((variant) => variant.id === variantId)) return true;
+    return !!dm2VariantMeta(family, variantId);
   }
   function getSlotVariant(entryId, familyId, slotId) {
     const family = familyOf(familyId);
@@ -210,9 +218,9 @@
     if (window.DesignMenuDM2 && typeof window.DesignMenuDM2.pickVariant === 'function') {
       return window.DesignMenuDM2.pickVariant({ family, slotDefault: slot && slot.default, slotPick, familyPick }).variant;
     }
-    if (family.variants.some((v) => v.id === slotPick)) return slotPick;
-    if (family.variants.some((v) => v.id === familyPick)) return familyPick;
-    if (slot && family.variants.some((v) => v.id === slot.default)) return slot.default;
+    if (isKnownVariant(family, slotPick)) return slotPick;
+    if (isKnownVariant(family, familyPick)) return familyPick;
+    if (slot && isKnownVariant(family, slot.default)) return slot.default;
     return getChosenVariant(entryId, familyId);
   }
   function slotMetaOf(entryId, slotId) {
@@ -232,7 +240,9 @@
   }
   function getVariantObject(family, variantId) {
     if (!family) return null;
-    return family.variants.find((v) => v.id === variantId) || family.variants.find((v) => v.id === family.default_variant) || family.variants[0] || null;
+    const meta = dm2VariantMeta(family, variantId);
+    if (meta) return meta;
+    return family.variants.find((v) => v.id === family.default_variant) || family.variants[0] || null;
   }
   function pickedComponents() {
     return state.componentCart.map((key) => {
@@ -381,9 +391,10 @@
       for (const [slotId, variantId] of Object.entries(incoming)) {
         const slot = slotMetaOf(entryId, slotId);
         const family = slot ? familyOf(slot.family) : null;
-        if (!family || !family.variants.some((variant) => variant.id === variantId)) continue;
+        const meta = family ? dm2VariantMeta(family, variantId) : null;
+        if (!meta) continue;
         if (!clean[entryId]) clean[entryId] = {};
-        clean[entryId][slotId] = variantId;
+        clean[entryId][slotId] = meta.id;
       }
     }
     state.slotPicks = clean;
@@ -392,18 +403,18 @@
     const family = familyOf(familyId);
     const entry = byId.get(entryId);
     if (!family || !entry || !(entry.components || []).includes(familyId)) return;
-    const variant = family.variants.find((v) => v.id === variantId);
+    const variant = dm2VariantMeta(family, variantId);
     if (!variant) return;
     const focusedVariant = document.activeElement instanceof Element && document.activeElement.matches('[data-dm-variant]')
       ? document.activeElement.dataset.dmVariant
       : null;
     if (slotId) {
       state.slotPicks[entryId] = state.slotPicks[entryId] || {};
-      state.slotPicks[entryId][slotId] = variantId;
+      state.slotPicks[entryId][slotId] = variant.id;
       saveSlotPicks();
     } else {
       state.componentPicks[entryId] = state.componentPicks[entryId] || {};
-      state.componentPicks[entryId][familyId] = variantId;
+      state.componentPicks[entryId][familyId] = variant.id;
       saveComponentState();
     }
     if (activeStudioEntry === entryId) {
@@ -1525,6 +1536,57 @@
     });
   }
 
+  let variantMoreOpen = false;
+
+  function variantChip(family, variantId, currentId, className) {
+    const meta = dm2VariantMeta(family, variantId);
+    if (!meta) return '';
+    return `<button class="${className || 'dm-variant'}" type="button" data-dm-variant="${escHtml(meta.id)}" aria-pressed="${meta.id === currentId}" aria-label="${escHtml(family.name_zh)}款式：${escHtml(meta.label)}">${escHtml(meta.label)}</button>`;
+  }
+
+  function renderVariantChooser(family, variantId, slotId) {
+    const all = (family.variants || []).map((v) => v.id);
+    const axisMeta = family.axes && window.DesignMenuDM2 && window.DesignMenuDM2.axisOptions ? window.DesignMenuDM2.axisOptions(family) : null;
+    let reps;
+    if (axisMeta) {
+      reps = ['solid', 'outline', 'outline+pill+block'].filter((id) => isKnownVariant(family, id));
+      if (!reps.length) reps = all.slice(0, 3);
+    } else reps = all.slice(0, 3);
+    if (!reps.includes(variantId) && isKnownVariant(family, variantId)) {
+      if (reps.length < 3) reps.push(variantId); else reps[reps.length - 1] = variantId;
+    }
+    reps = [...new Set(reps)].slice(0, 3);
+    const rest = all.filter((id) => !reps.includes(id));
+    const current = dm2VariantMeta(family, variantId);
+    const currentAxes = current && current.axes;
+    const hasMore = rest.length > 0 || (axisMeta && axisMeta.length);
+    const more = hasMore ? `<details class="dm-variant-more" data-dm-variant-more${variantMoreOpen ? ' open' : ''}>
+      <summary>更多${axisMeta ? ' · 组合轴' : ''} <span aria-hidden="true">＋</span></summary>
+      <div class="dm-variant-more__body">
+        ${axisMeta ? `<p class="dm-variant-more__caption">组合轴 · 点任意一轴即应用到当前槽位；旧 ID 仍是同一轴的别名。</p>
+        <div class="dm-axis">${axisMeta.map((group) => `<div class="dm-axis__group" role="group" aria-label="${escHtml(group.label)}">
+          <span class="dm-axis__label">${escHtml(group.label)}</span>
+          ${group.options.map((option) => `<button class="dm-axis__btn" type="button" data-dm-axis="${escHtml(group.key)}" data-dm-axis-value="${escHtml(option.id)}" aria-pressed="${!!(currentAxes && currentAxes[group.key] === option.id)}">${escHtml(option.label)}</button>`).join('')}
+        </div>`).join('')}</div>
+        <p class="dm-variant-more__caption dm-axis__mapping">${escHtml(current && current.hint ? current.hint : '')}</p>` : ''}
+        ${rest.length ? `<p class="dm-variant-more__caption">其余同族小样</p><div class="dm-variant-more__rest">${rest.map((id) => variantChip(family, id, variantId)).join('')}</div>` : ''}
+      </div>
+    </details>` : '';
+    return `<div class="dm-comp__variants dm-inspector__variants" role="group" aria-label="${escHtml(family.name_zh)}的款式">
+      <span class="dm-inspector__variants-label">${slotId ? `先看三种小样 · 点选即应用到 ${escHtml(slotId)}` : `先看三种小样 · ${escHtml(family.variants.length)} 种旧款 ID 仍可用`}</span>
+      ${reps.map((id) => variantChip(family, id, variantId)).join('')}
+      ${more}
+    </div>`;
+  }
+
+  function renderProvenance(family, entryId, familyId, slotId) {
+    if (!slotId) return '<p class="dm-insp__provenance" data-dm-provenance>来源：项目 / 主风格默认（款式选择未写进提示词）</p>';
+    const slotPick = state.slotPicks[entryId] && state.slotPicks[entryId][slotId];
+    const familyPick = state.componentPicks[entryId] && state.componentPicks[entryId][familyId];
+    const source = slotPick ? '局部覆盖' : (familyPick ? '主风格 · 同族组件点选' : '主风格 · 槽位默认');
+    return `<p class="dm-insp__provenance" data-dm-provenance>当前来源：${escHtml(source)} · 项目 tokens / 可访问性始终优先</p>`;
+  }
+
   function renderInspector(entry, familyId) {
     if (!studioInspector) return;
     const family = familyOf(familyId);
@@ -1552,7 +1614,8 @@
       return `<li class="dm-insp__token"><span class="dm-insp__swatch" data-role="${escHtml(key)}" aria-hidden="true"></span><code>--dmp-${escHtml(key)}</code><span class="dm-insp__tokenval">${escHtml(value)}</span></li>`;
     }).join('');
     const originalPaletteRows = (entry.palette || []).map((p) => `<li class="dm-insp__token dm-insp__paletteitem"><span class="dm-insp__swatch" style="background:${escHtml(p.hex || 'transparent')}" aria-hidden="true"></span><code>${escHtml(p.role || '')}</code><span class="dm-insp__tokenval">${escHtml(p.label || '')} · ${escHtml(p.hex || '')}</span></li>`).join('');
-    const variantButtons = (family.variants || []).map((item) => `<button class="dm-variant" type="button" data-dm-variant="${escHtml(item.id)}" aria-pressed="${item.id === variantId}" aria-label="${escHtml(family.name_zh)}款式：${escHtml(item.label)}">${escHtml(item.label)}</button>`).join('');
+    const variantChooser = renderVariantChooser(family, variantId, slotId);
+    const provenanceLine = renderProvenance(family, entry.id, familyId, slotId);
     const slotPick = slotId && state.slotPicks[entry.id] ? state.slotPicks[entry.id][slotId] : null;
     const slotReset = slotId ? `<button class="dm-insp__reset" type="button" data-dm-slot-reset="${escHtml(slotId)}"${slotPick ? '' : ' hidden'}>↶ 恢复继承</button>` : '';
     const refs = (family.refs || []).map((ref) => `<a class="dm-comp__ref-link" href="${escHtml(ref.url)}" target="_blank" rel="noopener noreferrer" aria-label="${escHtml(ref.name)} 参考实现：${escHtml(ref.note || '')}" title="${escHtml(ref.note || '')}">${escHtml(ref.name)} ↗</a>`).join('');
@@ -1591,11 +1654,9 @@
         <p class="ds-type-caption dm-inspector__kicker"><span class="dm-inspector__path">${escHtml(entry.id)} › ${escHtml(slotId || familyId)}</span> · ${String(index + 1).padStart(2, '0')} · ${escHtml(family.atlas_id)} · ${escHtml(family.name)} · <span data-dm-insp-variant-label>${escHtml(variant ? variant.label : '')}</span></p>
         <h3 class="ds-type-title-sm" id="dm-inspector-title">${escHtml(family.name_zh)}</h3>
         <p class="ds-type-body-sm ds-muted">${escHtml(family.summary || '')}</p>
-        <div class="dm-comp__variants dm-inspector__variants" role="group" aria-label="${escHtml(family.name_zh)}的款式">
-          <span class="dm-inspector__variants-label">${slotId ? `款式 · 点选即应用到 ${escHtml(slotId)}` : `款式 · ${escHtml(family.variants.length)} 种`}</span>
-          ${variantButtons}
-        </div>
+        ${variantChooser}
         <p class="dm-comp__hint" data-dm-comp-hint>${escHtml(variant ? variant.hint : '')}</p>
+        ${provenanceLine}
         ${slotReset}
         <div class="dm-comp__actions">
           <button class="ds-btn ds-btn--secondary dm-comp__add" type="button" data-dm-comp-add="${escHtml(familyId)}" aria-pressed="${String(isComponentPicked(entry.id, familyId, slotId || undefined))}">＋ 点菜组件</button>
@@ -1859,6 +1920,7 @@
   }
 
   function buildStudio(entry) {
+    variantMoreOpen = false;
     if (activeStudioEntry !== entry.id) {
       state.sceneBag = 0;
       state.sceneBought = false;
@@ -2175,7 +2237,9 @@
       </section>`;
     }
     const compItems = comps.map((item) => {
-      const options = item.family.variants.map((v) => `<option value="${escHtml(v.id)}"${v.id === item.variantId ? ' selected' : ''}>${escHtml(v.label)}</option>`).join('');
+      const legacyOptions = item.family.variants.map((v) => `<option value="${escHtml(v.id)}"${v.id === item.variantId ? ' selected' : ''}>${escHtml(v.label)}</option>`).join('');
+      const compositeOption = item.family.variants.some((v) => v.id === item.variantId) ? '' : `<option value="${escHtml(item.variantId)}" selected>${escHtml(item.variant ? item.variant.label : item.variantId)}</option>`;
+      const options = compositeOption + legacyOptions;
       const firstMotion = (item.family.motions || [])[0];
       const motionMeta = firstMotion ? motionPresetOf(firstMotion.preset) : null;
       return `<li class="dm-menu-pick dm-menu-pick--comp" data-dm-pick="${escHtml(item.key)}">
@@ -2280,7 +2344,7 @@
       const family = familyOf(meta.family);
       if (!family) continue;
       const variant = getSlotVariant(base, meta.family, meta.id);
-      const def = meta.default && family.variants.some((v) => v.id === meta.default) ? meta.default : family.default_variant;
+      const def = meta.default && isKnownVariant(family, meta.default) ? meta.default : family.default_variant;
       if (!variant || variant === def) continue;
       sets.push({ slot: meta.id, variant });
     }
@@ -2551,10 +2615,36 @@
       }
       const compToggle = target.closest('[data-dm-comp-toggle]');
       if (compToggle) { activateStudioFamily(compToggle.dataset.dmCompToggle); return; }
+      const compAxis = target.closest('[data-dm-axis]');
+      if (compAxis && activeStudioEntry && activeStudioSlot && studioInspector) {
+        const family = familyOf(studioInspector.dataset.dmComp);
+        if (!family) return;
+        const currentId = getSlotVariant(activeStudioEntry, family.id, activeStudioSlot);
+        const currentMeta = dm2VariantMeta(family, currentId);
+        const axisOptions = window.DesignMenuDM2.axisOptions(family) || [];
+        const axes = {};
+        for (const group of axisOptions) axes[group.key] = currentMeta && currentMeta.axes ? currentMeta.axes[group.key] : group.default;
+        axes[compAxis.dataset.dmAxis] = compAxis.dataset.dmAxisValue;
+        const nextVariant = window.DesignMenuDM2.composeAxisId(family, axes);
+        if (!nextVariant || nextVariant === currentId) return;
+        variantMoreOpen = true;
+        const axisKey = compAxis.dataset.dmAxis;
+        const axisValue = compAxis.dataset.dmAxisValue;
+        setComponentVariant(activeStudioEntry, family.id, nextVariant, activeStudioSlot);
+        requestAnimationFrame(() => {
+          const again = studioInspector && studioInspector.querySelector(`[data-dm-axis="${axisKey}"][data-dm-axis-value="${axisValue}"]`);
+          if (again) again.focus({ preventScroll: true });
+        });
+        return;
+      }
       const compVariant = target.closest('[data-dm-variant]');
       if (compVariant) {
         const article = compVariant.closest('[data-dm-comp]');
-        if (article && activeStudioEntry) setComponentVariant(activeStudioEntry, article.dataset.dmComp, compVariant.dataset.dmVariant, studioInspector && studioInspector.dataset.dmSlot);
+        if (article && activeStudioEntry) {
+          const more = studioInspector && studioInspector.querySelector('[data-dm-variant-more]');
+          if (more) variantMoreOpen = more.open;
+          setComponentVariant(activeStudioEntry, article.dataset.dmComp, compVariant.dataset.dmVariant, studioInspector && studioInspector.dataset.dmSlot);
+        }
         return;
       }
       const compAdd = target.closest('[data-dm-comp-add]');

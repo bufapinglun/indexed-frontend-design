@@ -60,6 +60,18 @@ check('canonical ids accept lookup-style uppercase while still rejecting unknown
   assert.equal(r.changedSlots[0].value, 'outline');
   assert.equal(ok('DM2 v=2.0.0 base=web-99').ok, false);
 });
+check('CP-12 axis combo accepted and legacy ids map to the same axis tuples', () => {
+  const combo = ok('DM2 v=2.0.0 base=WEB-01 set=hero.buy@CP-12:outline+pill+block');
+  assert.equal(combo.ok, true);
+  assert.equal(combo.changedSlots[0].value, 'outline+pill+block');
+  const f = menu.component_system.families.find((x) => x.id === 'button');
+  assert.deepEqual(D.axisValuesFromId(f, 'pill'), { appearance: 'solid', shape: 'pill', width: 'auto', state: 'idle' });
+  assert.equal(D.composeAxisId(f, { appearance: 'outline', shape: 'pill', width: 'block', state: 'idle' }), 'outline+pill+block');
+  assert.equal(D.variantMeta(f, 'outline+pill+block').label, '描边 · 胶囊 · 通栏');
+  assert.ok(D.variantClassList(f, 'outline+pill+block').includes('dmp-actions--pill'));
+  assert.equal(D.variantMeta(f, 'bogus+pill'), null);
+  assert.equal(ok('DM2 v=2.0.0 base=WEB-01 set=hero.buy@CP-12:outline+pill+bogus').ok, false);
+});
 check('family-level component pick is honored only under a slot-specific override', () => {
   const r = D.resolveState({ base: 'WEB-01', slotPicks: { 'WEB-01': { 'hero.buy': 'soft' } }, componentPicks: { 'WEB-01': { button: 'outline' } } }, opts);
   assert.equal(r.ok, true);

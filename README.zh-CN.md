@@ -8,6 +8,8 @@
 
 **v3.0 全新 Design Menu Studio：** 首页变成先看图：78 张卡片、诚实计数、搜「数字滚动」先给可直达的组件。三张样板把组件放回真实场景：**WEB-01 × LAY-03 产品舞台**、**APP-01 任务清单**（可新增 / 完成 / 移位）、**LAY-02 左文右物**（复用同一份商品数据）。默认是干净的**试玩**，进入**检查**才出现选区、当前对象路径、款式和恢复继承；手机端是「收起看全貌 / 半屏换款 / 全屏精调」底板。我的菜单先给实际效果，并新增 **已安装 Skill · 短码**：走 `scripts/design-menu-dm2.js` 同一个解析器导出 `DM2 v=2.0.0 base=WEB-01 layout=LAY-03 set=hero.buy@CP-12:outline density=compact`，没装 Skill 时继续用 DM1。
 
+**v3.1 追加：** CP-12 按钮的 外观 × 形状 × 宽度 × 状态 四轴可组合，同一槽位可以用 `outline+pill+block`；旧款式 ID 全部保留为轴别名。检查器先露三种小样，「更多 · 组合轴」里可逐轴组合。
+
 在线查看：<https://bufapinglun.github.io/indexed-frontend-design/design-menu.html>
 
 ## 参考来源（精选）

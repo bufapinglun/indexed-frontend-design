@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.1.0 — 2026-12-26
+
+- **CP-12 button becomes genuinely composable.** Four independent axes: appearance (实心 / 描边 / 幽灵 / 柔色), shape (圆角 / 胶囊), width (自适应 / 通栏), state (默认 / 加载). `outline+pill+block` is valid on one slot; all seven old variant ids are aliases for their default axis tuple.
+- The inspector shows only **three representative samples** first; `更多 · 组合轴` reveals the axis buttons and the rest of the family. Current provenance is labelled (局部覆盖 / 主风格槽位默认), and `恢复继承` still clears only the local slot pick.
+- Axis combos persist in the same slot-pick state and export as `DM2 … set=hero.buy@CP-12:outline+pill+block`; `design-menu-dm2.js` shares `variantMeta` / `pickVariant` / `variantClassList` so browser axis controls, Studio preview, My Menu and the CLI validate and compose the same value. CP-04 meaning-first views and other P1 axes are still pending.
+- Tests: `studio-v3-verify.cjs` 56 checks, `design-menu-dm2.test.cjs` 26 checks; design-check PASS.
+
 ## v3.0.0 — 2026-12-26
 
 - **首页先看图**：标题收为「挑一种设计」并把三步说明放回首次使用才展开的「怎么用」；搜索与分类合为一组，默认诚实显示「共 78 张」；搜「数字滚动」先给 CP-04 直达组件，再列使用它的 31 张卡。卡片只留同名构图差异一句和加入动作；恢复筛选与滚动。

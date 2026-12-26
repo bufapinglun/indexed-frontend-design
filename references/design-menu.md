@@ -3,7 +3,7 @@
 A "点菜" layer for frontend design. The human sees pictures, picks a few cards and copies one prompt. The agent resolves only the picked IDs with `menu-lookup.mjs`, then applies the project's own tokens and rules.
 
 - Live page: <https://bufapinglun.github.io/indexed-frontend-design/design-menu.html>
-- Source of truth: `design-menu.manifest.json` (schema `design-menu/1`, v3.0.0, 78 entries)
+- Source of truth: `design-menu.manifest.json` (schema `design-menu/1`, v3.1.0, 78 entries)
 - Human menu: `design-menu.html` + `design-menu.css` + `design-menu.js` + generated `design-menu.data.js`
 - Studio: `design-studio.css` + `design-studio.js` (split live preview, component picker, enlarged details)
 - Component dishes: `design-menu.components.json` (schema `design-menu-components/1`, 20 families, 100 variant styles, 78 recipes)
@@ -173,3 +173,9 @@ The default CLI summary returns only final composition, selected slots, token ma
 Precedence is one shared helper (`pickVariant`): explicit slot pick > family/global component pick > the slot's scene default > family default. The Studio preview calls it, the UI export calls the same serializer and resolver, and `/scripts/design-menu-dm2.js` is also the Node CLI. Effective uniqueness and default-vs-slot conflicts are reported rather than silently dropped.
 
 Measured by the real UI in `.design/verification/dm2-compare.json` (only-component / one-card+button / full config): copied text 525→50, 583→50, 1128→354 characters; including the respective lookup/resolver tool output, total characters 948→462, 2285→462, 7325→1668 (51.3%, 79.8%, 77.2% lower). These are Unicode terminal characters, not model tokens — no tokenizer was bundled or invoked; cache is not measured.
+
+### CP-12 composable axes (v3.1)
+
+The button family exposes four independent axes: appearance (`solid`, `outline`, `ghost`, `soft`), shape (`round`, `pill`), width (`auto`, `block`) and state (`idle`, `loading`). A canonical combination is the plus-joined non-default values, e.g. `outline+pill+block`; all seven legacy ids (`solid`, `outline`, `pill`, `ghost`, `soft`, `block`, `loading`) remain exact aliases. With `outline+pill+block+loading` the primary action is disabled with a spinner (`aria-busy`), so previewing loading does not submit.
+
+The shared UMD helper exports `axisOptions`, `variantMeta`, `axisValuesFromId`, `composeAxisId`, `isKnownVariant` and `variantClassList`; `pickVariant` and the DM2 parser accept canonical combos. `DM2 v=2.0.0 base=WEB-01 set=hero.buy@CP-12:outline+pill+block` round-trips. In Inspect, only three representative samples are shown first and `更多 · 组合轴` reveals the axis buttons and remaining legacy samples; changing one axis re-renders only that slot, provenance reads 局部覆盖 / 主风格槽位默认, and `恢复继承` clears the local pick. CP-04 meaning-first views and the remaining P1 axes are not yet implemented.

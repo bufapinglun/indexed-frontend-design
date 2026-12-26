@@ -2,8 +2,8 @@
 window.DESIGN_MENU = {
   "schema": "design-menu/1",
   "name": "Design Menu / 设计菜单",
-  "version": "3.0.0",
-  "skill_version": "3.0.0",
+  "version": "3.1.0",
+  "skill_version": "3.1.0",
   "generated_at": "2026-12-25",
   "prompt_format": "DM1",
   "page": "design-menu.html",
@@ -6289,7 +6289,7 @@ window.DESIGN_MENU = {
   ],
   "component_system": {
     "schema": "design-menu-components/1",
-    "version": "3.0.0",
+    "version": "3.1.0",
     "updated": "2026-12-26",
     "source": "Workspace atlas CP-01…CP-20 + design-system.css; recipes classified by subagents.",
     "note": "Component families add a live component sandbox on top of each Design Menu card. Recipes are recommended component sets, not a literal inventory of the source website.",
@@ -6375,7 +6375,131 @@ window.DESIGN_MENU = {
             "preset": "MO-07",
             "trigger": "悬停"
           }
-        ]
+        ],
+        "axes": {
+          "legacy": {
+            "solid": [
+              "solid",
+              "round",
+              "auto",
+              "idle"
+            ],
+            "outline": [
+              "outline",
+              "round",
+              "auto",
+              "idle"
+            ],
+            "pill": [
+              "solid",
+              "pill",
+              "auto",
+              "idle"
+            ],
+            "ghost": [
+              "ghost",
+              "round",
+              "auto",
+              "idle"
+            ],
+            "soft": [
+              "soft",
+              "round",
+              "auto",
+              "idle"
+            ],
+            "block": [
+              "solid",
+              "round",
+              "block",
+              "idle"
+            ],
+            "loading": [
+              "solid",
+              "round",
+              "auto",
+              "loading"
+            ]
+          },
+          "groups": [
+            {
+              "key": "appearance",
+              "label": "外观",
+              "default": "solid",
+              "options": [
+                [
+                  "solid",
+                  "实心"
+                ],
+                [
+                  "outline",
+                  "描边"
+                ],
+                [
+                  "ghost",
+                  "幽灵"
+                ],
+                [
+                  "soft",
+                  "柔色"
+                ]
+              ]
+            },
+            {
+              "key": "shape",
+              "label": "形状",
+              "default": "round",
+              "options": [
+                [
+                  "round",
+                  "圆角"
+                ],
+                [
+                  "pill",
+                  "胶囊"
+                ]
+              ]
+            },
+            {
+              "key": "width",
+              "label": "宽度",
+              "default": "auto",
+              "options": [
+                [
+                  "auto",
+                  "自适应"
+                ],
+                [
+                  "block",
+                  "通栏"
+                ]
+              ]
+            },
+            {
+              "key": "state",
+              "label": "状态",
+              "default": "idle",
+              "options": [
+                [
+                  "idle",
+                  "默认"
+                ],
+                [
+                  "loading",
+                  "加载"
+                ]
+              ]
+            }
+          ],
+          "class_map": {
+            "appearance.outline": ".dmp-actions--outline",
+            "appearance.ghost": ".dmp-actions--ghost",
+            "appearance.soft": ".dmp-actions--soft",
+            "shape.pill": ".dmp-actions--pill",
+            "width.block": ".dmp-actions--block",
+            "state.loading": ".dmp-btn--loading"
+          }
+        }
       },
       {
         "id": "field",

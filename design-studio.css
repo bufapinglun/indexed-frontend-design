@@ -2662,3 +2662,18 @@ html[data-theme-swapping] #dm-theme-toggle::before { transition: none !important
   .dm-studio__toolbar #dm-studio-add { padding-inline: var(--space-16); }
   .dm-studio__toolbar #dm-studio-add-status { display: inline; }
 }
+
+/* CP-12 composable axes + three-sample chooser */
+.dm-variant-more { flex-basis: 100%; }
+.dm-variant-more > summary { display: inline-flex; align-items: center; gap: var(--space-4); min-height: var(--control-md); padding: 0 var(--space-8); color: var(--color-accent); font-size: var(--font-size-13); line-height: var(--line-height-20); font-weight: var(--font-weight-semibold); cursor: pointer; }
+.dm-variant-more[open] > summary { color: var(--color-text); }
+.dm-variant-more__body { display: flex; flex-direction: column; gap: var(--space-8); margin-top: var(--space-4); padding: var(--space-12); border: var(--border-hairline) solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-muted); }
+.dm-variant-more__caption { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-12); line-height: var(--line-height-16); }
+.dm-variant-more__rest { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.dm-axis { display: flex; flex-direction: column; gap: var(--space-4); }
+.dm-axis__group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.dm-axis__label { flex-basis: var(--space-40); color: var(--color-text-muted); font-size: var(--font-size-12); line-height: var(--line-height-16); font-weight: var(--font-weight-semibold); }
+.dm-axis__btn { min-height: var(--control-md); padding: 0 var(--space-8); border: var(--border-hairline) solid var(--color-border-strong); border-radius: var(--radius-full); background: var(--color-surface); color: var(--color-text); font-size: var(--font-size-12); line-height: var(--line-height-16); font-weight: var(--font-weight-semibold); cursor: pointer; }
+.dm-axis__btn[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
+.dm-axis__mapping { overflow-wrap: anywhere; }
+.dm-insp__provenance { margin-top: var(--space-8); color: var(--color-text-muted); font-size: var(--font-size-12); line-height: var(--line-height-16); }

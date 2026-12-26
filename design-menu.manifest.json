@@ -1,8 +1,8 @@
 {
   "schema": "design-menu/1",
   "name": "Design Menu / 设计菜单",
-  "version": "3.0.0",
-  "skill_version": "3.0.0",
+  "version": "3.1.0",
+  "skill_version": "3.1.0",
   "generated_at": "2026-12-25",
   "prompt_format": "DM1",
   "page": "design-menu.html",

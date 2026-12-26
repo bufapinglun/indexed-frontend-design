@@ -178,13 +178,23 @@
   // ── One renderer per component family ────────────────────────────────
   const RENDER = {};
 
-  RENDER.button = (v) => `<div class="dmp-actions dmp-actions--${v}">
-    ${btn('开始体验', 'primary', true)}
-    ${btn('看看示例', 'secondary')}
-    ${btn('稍后再说', 'ghost')}
-    <span class="dmp-btn dmp-btn--icon" aria-hidden="true">↗</span>
-  </div>
-  <p class="dmp-caption">主操作只留一个；触控目标保持 ≥ 44px。</p>`;
+  RENDER.button = (v) => {
+    const family = FAMILIES.get('button');
+    const meta = sceneVariantMeta(family, v);
+    const classes = window.DesignMenuDM2 && window.DesignMenuDM2.variantClassList ? window.DesignMenuDM2.variantClassList(family, v) : ['dmp-actions--' + v];
+    const actionClasses = classes.filter((name) => name.indexOf('dmp-actions--') === 0).map((name) => ' ' + name).join('');
+    const loading = meta && meta.axes && meta.axes.state === 'loading';
+    const primary = loading
+      ? `<button class="dmp-btn dmp-btn--primary dmp-btn--loading" type="button" disabled aria-busy="true"><span class="dmp-spinner" aria-hidden="true"></span>处理中…</button>`
+      : btn('开始体验', 'primary', true);
+    return `<div class="dmp-actions${actionClasses}">
+      ${primary}
+      ${btn('看看示例', 'secondary')}
+      ${btn('稍后再说', 'ghost')}
+      <span class="dmp-btn dmp-btn--icon" aria-hidden="true">↗</span>
+    </div>
+    <p class="dmp-caption">主操作只留一个；触控目标保持 ≥ 44px。</p>`;
+  };
 
   RENDER.field = (v) => {
     if (v === 'search') return `<div class="dmp-field dmp-field--search">
@@ -799,10 +809,14 @@
     return (DATA.entries || []).find((item) => item.id === wanted) || (DATA.entries || []).find((item) => item.id === 'WEB-01') || entry;
   }
 
+  function sceneVariantMeta(family, variant) {
+    return window.DesignMenuDM2 && window.DesignMenuDM2.variantMeta ? window.DesignMenuDM2.variantMeta(family, variant) : null;
+  }
   function sceneVariant(family, getVariant, slotId) {
     if (!family) return null;
     const chosen = typeof getVariant === 'function' ? getVariant(family.id, slotId) : null;
-    return family.variants.some((item) => item.id === chosen) ? chosen : family.default_variant;
+    const meta = sceneVariantMeta(family, chosen);
+    return meta ? meta.id : family.default_variant;
   }
 
   function sceneArt() {
@@ -819,9 +833,16 @@
   }
 
   function sceneBuyButton(variant) {
-    const loading = variant === 'loading';
-    return `<div class="dmp-actions dmp-actions--${esc(variant)} dmp-scene-cta">
-      <button class="dmp-btn dmp-btn--primary${loading ? ' dmp-btn--loading' : ''}" type="button" data-dmp-action="buy"${loading ? ' disabled' : ''}>${loading ? '<span class="dmp-spinner" aria-hidden="true"></span>处理中…' : esc(PRODUCT.cta)}</button>
+    const family = FAMILIES.get('button');
+    const meta = sceneVariantMeta(family, variant);
+    const axes = meta && meta.axes;
+    const loading = axes ? axes.state === 'loading' : variant === 'loading';
+    const classes = window.DesignMenuDM2 && window.DesignMenuDM2.variantClassList
+      ? window.DesignMenuDM2.variantClassList(family, variant)
+      : ['dmp-actions--' + variant];
+    const actionClasses = classes.filter((name) => name.indexOf('dmp-actions--') === 0).map((name) => ' ' + name).join('');
+    return `<div class="dmp-actions${actionClasses} dmp-scene-cta">
+      <button class="dmp-btn dmp-btn--primary${loading ? ' dmp-btn--loading' : ''}" type="button" data-dmp-action="buy"${loading ? ' disabled aria-busy="true"' : ''}>${loading ? '<span class="dmp-spinner" aria-hidden="true"></span>处理中…' : esc(PRODUCT.cta)}</button>
     </div>`;
   }
 
@@ -1064,7 +1085,8 @@
     const slot = options.slot || '';
     const slotClass = options.className ? ` ${options.className}` : '';
     const interactive = !!options.interactive;
-    const variantLabel = (family.variants.find((item) => item.id === variant) || {}).label || variant;
+    const variantMeta = sceneVariantMeta(family, variant);
+    const variantLabel = (variantMeta && variantMeta.label) || variant;
     const bodyId = `dmp-block-${entry.id}-${slot ? slot.replace(/[^a-z0-9-]+/gi, '-') : family.id}`;
     const safeIndex = index >= 0 ? index : 0;
     return `<section class="dmp-block dmp-block--${family.id}${slotClass}" id="${esc(bodyId)}" data-dmp-family="${esc(family.id)}"${slot ? ` data-dmp-slot="${esc(slot)}"` : ''} data-dmp-variant="${esc(variant)}" data-dmp-index="${safeIndex}" data-dmp-select="${esc(family.id)}">
