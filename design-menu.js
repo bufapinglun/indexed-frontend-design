@@ -1547,9 +1547,19 @@
   function renderVariantChooser(family, variantId, slotId) {
     const all = (family.variants || []).map((v) => v.id);
     const axisMeta = family.axes && window.DesignMenuDM2 && window.DesignMenuDM2.axisOptions ? window.DesignMenuDM2.axisOptions(family) : null;
+    const current = dm2VariantMeta(family, variantId);
+    const currentAxes = current && current.axes;
+    const compat = family.axes && family.axes.compatible ? family.axes.compatible : null;
+    const meaningKey = (family.axes && family.axes.meaning_key) || 'meaning';
+    const currentMeaning = currentAxes ? currentAxes[meaningKey] : null;
+    const allowedViews = compat && currentMeaning ? compat[currentMeaning] : null;
     let reps;
     if (axisMeta) {
-      reps = ['solid', 'outline', 'outline+pill+block'].filter((id) => isKnownVariant(family, id));
+      if (compat && allowedViews && currentAxes && window.DesignMenuDM2 && window.DesignMenuDM2.composeAxisId) {
+        reps = allowedViews.slice(0, 3).map((view) => window.DesignMenuDM2.composeAxisId(family, { ...currentAxes, view })).filter((id) => id && isKnownVariant(family, id));
+      } else {
+        reps = ['solid', 'outline', 'outline+pill+block'].filter((id) => isKnownVariant(family, id));
+      }
       if (!reps.length) reps = all.slice(0, 3);
     } else reps = all.slice(0, 3);
     if (!reps.includes(variantId) && isKnownVariant(family, variantId)) {
@@ -1557,17 +1567,26 @@
     }
     reps = [...new Set(reps)].slice(0, 3);
     const rest = all.filter((id) => !reps.includes(id));
-    const current = dm2VariantMeta(family, variantId);
-    const currentAxes = current && current.axes;
     const hasMore = rest.length > 0 || (axisMeta && axisMeta.length);
+    let compatNote = '';
+    if (compat && axisMeta) {
+      const meaningGroup = axisMeta.find((group) => group.key === meaningKey);
+      const meaningOption = meaningGroup && meaningGroup.options.find((option) => option.id === currentMeaning);
+      const viewGroup = axisMeta.find((group) => group.key === 'view');
+      const allowedLabels = viewGroup ? viewGroup.options.filter((option) => (allowedViews || []).includes(option.id)).map((option) => option.label).join('、') : '';
+      const blockedTotals = (family.axes.requires_total || []).filter((view) => !(allowedViews || []).includes(view));
+      compatNote = `当前数据含义：${meaningOption ? meaningOption.label : currentMeaning}。先选含义，再给兼容视图；可用：${allowedLabels}。${blockedTotals.length ? (family.axes.missing_total_reason || '') : ''}`;
+    }
+    const axisCaption = family.id === 'number' ? '数据含义 × 视图 · 先选含义，再选兼容视图。' : '组合轴 · 点任意一轴即应用到当前槽位；旧 ID 仍是同一轴的别名。';
     const more = hasMore ? `<details class="dm-variant-more" data-dm-variant-more${variantMoreOpen ? ' open' : ''}>
-      <summary>更多${axisMeta ? ' · 组合轴' : ''} <span aria-hidden="true">＋</span></summary>
+      <summary>更多${axisMeta ? (family.id === 'number' ? ' · 含义与视图' : ' · 组合轴') : ''} <span aria-hidden="true">＋</span></summary>
       <div class="dm-variant-more__body">
-        ${axisMeta ? `<p class="dm-variant-more__caption">组合轴 · 点任意一轴即应用到当前槽位；旧 ID 仍是同一轴的别名。</p>
+        ${axisMeta ? `<p class="dm-variant-more__caption">${escHtml(axisCaption)}</p>
         <div class="dm-axis">${axisMeta.map((group) => `<div class="dm-axis__group" role="group" aria-label="${escHtml(group.label)}">
           <span class="dm-axis__label">${escHtml(group.label)}</span>
-          ${group.options.map((option) => `<button class="dm-axis__btn" type="button" data-dm-axis="${escHtml(group.key)}" data-dm-axis-value="${escHtml(option.id)}" aria-pressed="${!!(currentAxes && currentAxes[group.key] === option.id)}">${escHtml(option.label)}</button>`).join('')}
+          ${group.options.map((option) => { const incompatible = compat && group.key === 'view' && allowedViews && !allowedViews.includes(option.id); return `<button class="dm-axis__btn" type="button" data-dm-axis="${escHtml(group.key)}" data-dm-axis-value="${escHtml(option.id)}" aria-pressed="${!!(currentAxes && currentAxes[group.key] === option.id)}"${incompatible ? ' disabled title="当前数据含义下缺总量或视图不兼容" aria-describedby="dm-axis-note"' : ''}>${escHtml(option.label)}</button>`; }).join('')}
         </div>`).join('')}</div>
+        ${compatNote ? `<p class="dm-variant-more__caption dm-axis__note" id="dm-axis-note" data-dm-axis-note>${escHtml(compatNote)}</p>` : ''}
         <p class="dm-variant-more__caption dm-axis__mapping">${escHtml(current && current.hint ? current.hint : '')}</p>` : ''}
         ${rest.length ? `<p class="dm-variant-more__caption">其余同族小样</p><div class="dm-variant-more__rest">${rest.map((id) => variantChip(family, id, variantId)).join('')}</div>` : ''}
       </div>
@@ -2625,7 +2644,12 @@
         const axes = {};
         for (const group of axisOptions) axes[group.key] = currentMeta && currentMeta.axes ? currentMeta.axes[group.key] : group.default;
         axes[compAxis.dataset.dmAxis] = compAxis.dataset.dmAxisValue;
-        const nextVariant = window.DesignMenuDM2.composeAxisId(family, axes);
+        let nextVariant = window.DesignMenuDM2.composeAxisId(family, axes);
+        if (!nextVariant && compAxis.dataset.dmAxis === 'meaning' && family.axes && family.axes.compatible) {
+          const allowed = family.axes.compatible[compAxis.dataset.dmAxisValue] || [];
+          axes.view = allowed.includes(axes.view) ? axes.view : (allowed.includes('single') ? 'single' : allowed[0]);
+          nextVariant = window.DesignMenuDM2.composeAxisId(family, axes);
+        }
         if (!nextVariant || nextVariant === currentId) return;
         variantMoreOpen = true;
         const axisKey = compAxis.dataset.dmAxis;

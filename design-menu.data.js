@@ -2,8 +2,8 @@
 window.DESIGN_MENU = {
   "schema": "design-menu/1",
   "name": "Design Menu / 设计菜单",
-  "version": "3.1.0",
-  "skill_version": "3.1.0",
+  "version": "3.2.0",
+  "skill_version": "3.2.0",
   "generated_at": "2026-12-25",
   "prompt_format": "DM1",
   "page": "design-menu.html",
@@ -6289,7 +6289,7 @@ window.DESIGN_MENU = {
   ],
   "component_system": {
     "schema": "design-menu-components/1",
-    "version": "3.1.0",
+    "version": "3.2.0",
     "updated": "2026-12-26",
     "source": "Workspace atlas CP-01…CP-20 + design-system.css; recipes classified by subagents.",
     "note": "Component families add a live component sandbox on top of each Design Menu card. Recipes are recommended component sets, not a literal inventory of the source website.",
@@ -7025,7 +7025,114 @@ window.DESIGN_MENU = {
             "preset": "MO-09",
             "trigger": "数值变化"
           }
-        ]
+        ],
+        "axes": {
+          "legacy": {
+            "single": [
+              "amount",
+              "single"
+            ],
+            "trio": [
+              "count",
+              "trio"
+            ],
+            "trend": [
+              "amount",
+              "trend"
+            ],
+            "ring": [
+              "ratio",
+              "ring"
+            ],
+            "bars": [
+              "count",
+              "bars"
+            ],
+            "progress": [
+              "ratio",
+              "progress"
+            ]
+          },
+          "groups": [
+            {
+              "key": "meaning",
+              "label": "数据含义",
+              "default": "amount",
+              "options": [
+                [
+                  "amount",
+                  "金额"
+                ],
+                [
+                  "count",
+                  "计数"
+                ],
+                [
+                  "ratio",
+                  "比例"
+                ]
+              ]
+            },
+            {
+              "key": "view",
+              "label": "视图",
+              "default": "single",
+              "options": [
+                [
+                  "single",
+                  "单值"
+                ],
+                [
+                  "trio",
+                  "三栏"
+                ],
+                [
+                  "trend",
+                  "趋势"
+                ],
+                [
+                  "ring",
+                  "环形"
+                ],
+                [
+                  "bars",
+                  "柱列"
+                ],
+                [
+                  "progress",
+                  "进度"
+                ]
+              ]
+            }
+          ],
+          "compatible": {
+            "amount": [
+              "single",
+              "trend"
+            ],
+            "count": [
+              "single",
+              "trio",
+              "bars"
+            ],
+            "ratio": [
+              "single",
+              "ring",
+              "progress"
+            ]
+          },
+          "requires_total": [
+            "ring",
+            "progress"
+          ],
+          "missing_total_reason": "缺总量（分母/目标）时不能画环形或进度：弧长没有可验证的分母，会变成假数据。",
+          "notes": {
+            "amount": "金额先定币种与单位；没有总量时不能用环形/进度。",
+            "count": "计数先定单位；缺总量时不能用环形/进度。",
+            "ratio": "比例自带总量 100%，环形的弧长与进度才有可验证的分母。"
+          },
+          "label_all": true
+        }
       },
       {
         "id": "carousel",

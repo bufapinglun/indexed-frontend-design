@@ -252,7 +252,9 @@
         const familyById = ctx.familyById.get(slot.family);
         if (!familyByAtlas) { errors.push(error(`set[${i}].component`, `unknown component atlas code ${short(dish.code)}; expected ${familyById ? familyById.atlas_id : 'the slot family atlas code'}`)); continue; }
         if (!familyById || familyByAtlas.id !== slot.family) { errors.push(error(`set[${i}].component`, `${dish.code} (${familyByAtlas.name_zh}) does not match slot ${dish.slot} family ${slot.family}${familyById ? ` (${familyById.atlas_id})` : ''}`)); continue; }
-        if (!isKnownVariant(familyById, dish.variant)) { errors.push(error(`set[${i}].variant`, `unknown variant ${short(dish.variant)} for ${familyById.atlas_id} ${familyById.name_zh}`, { expected: familyById.variants.map((v) => v.id), hint: 'legacy ids or CP-12 axis combination e.g. outline+pill+block' })); continue; }
+        const dishMeta = variantMeta(familyById, dish.variant);
+        if (!dishMeta) { errors.push(error(`set[${i}].variant`, `unknown variant ${short(dish.variant)} for ${familyById.atlas_id} ${familyById.name_zh}`, { expected: familyById.variants.map((v) => v.id), hint: 'legacy ids or a valid axis combination (CP-12 outline+pill+block; CP-04 meaning/view)' })); continue; }
+        dish.variant = dishMeta.id;
         if (usedSlots.has(dish.slot) && usedSlots.get(dish.slot).variant !== dish.variant) {
           conflicts.push({ field: `set[${i}].slot`, slot: dish.slot, first: usedSlots.get(dish.slot), second: dish, message: 'two set commands disagree; first value is not silently replaced' });
           errors.push(error(`set[${i}].slot`, `conflicting duplicate slot ${dish.slot}; use one explicit value`));
@@ -287,7 +289,11 @@
   function axisValuesFromId(family, id) {
     const groups = axisGroups(family);
     if (!groups || typeof id !== 'string' || !id) return null;
-    if (!id.includes('+')) return axisValuesFromLegacy(family, id);
+    if (!id.includes('+')) {
+      const legacy = axisValuesFromLegacy(family, id);
+      if (legacy) return legacy;
+      // A canonical single non-default axis token (e.g. CP-04 meaning=count with view=single) is valid without a plus.
+    }
     const out = axisDefaults(family); const seen = new Set();
     for (const token of id.split('+')) {
       let hit = null;
@@ -299,11 +305,21 @@
     }
     return out;
   }
+  function axisMeaningKey(family) { return (family.axes && family.axes.meaning_key) || 'meaning'; }
+  function axisViewKey(family) { return (family.axes && family.axes.view_key) || 'view'; }
+  function axesCompatible(family, axes) {
+    const compat = family && family.axes && family.axes.compatible;
+    if (!compat || !axes) return true;
+    const mk = axisMeaningKey(family); const vk = axisViewKey(family);
+    if (!axes[mk] || !axes[vk]) return true;
+    return Array.isArray(compat[axes[mk]]) && compat[axes[mk]].includes(axes[vk]);
+  }
   function composeAxisId(family, axes) {
     const groups = axisGroups(family); if (!groups || !axes) return null;
     for (const group of groups) {
       if (!group.options.some((o) => (Array.isArray(o) ? o[0] : o.id) === axes[group.key])) return null;
     }
+    if (!axesCompatible(family, axes)) return null;
     const legacy = (family.axes && family.axes.legacy) || {};
     for (const [id, tuple] of Object.entries(legacy)) {
       if (groups.every((group, i) => tuple[i] === axes[group.key])) return id;
@@ -320,12 +336,12 @@
       return { id: literal.id, label: literal.label, hint: literal.hint, legacy: true, axes: axes || null };
     }
     const axes = axisValuesFromId(family, id);
-    if (!axes) return null;
+    if (!axes || !axesCompatible(family, axes)) return null;
     const canonical = composeAxisId(family, axes); if (!canonical) return null;
     const groups = axisGroups(family) || [];
     const labels = [];
     for (const group of groups) {
-      if (axes[group.key] === group.default) continue;
+      if (axes[group.key] === group.default && !(family.axes && family.axes.label_all)) continue;
       const opt = group.options.find((o) => (Array.isArray(o) ? o[0] : o.id) === axes[group.key]);
       if (opt) labels.push(Array.isArray(opt) ? opt[1] : opt.label);
     }
@@ -335,9 +351,18 @@
     }
     const classMap = (family.axes && family.axes.class_map) || {};
     const classes = groups.filter((g) => axes[g.key] !== g.default).map((g) => classMap[g.key + '.' + axes[g.key]]).filter(Boolean);
-    const hint = classes.length
+    let hint = classes.length
       ? '组合只改当前槽位：' + classes.join(' ') + '。沿用同一套 tokens / class，不新增大组件。'
       : (literal ? literal.hint : '沿用旧款式的默认轴组合。');
+    const meaningNote = family.axes && family.axes.notes && family.axes.notes[axes[axisMeaningKey(family)]];
+    if (meaningNote) hint = meaningNote + ' ' + hint;
+    if (family.axes && family.axes.compatible) {
+      const vk = axisViewKey(family); const mk = axisMeaningKey(family);
+      const compat = family.axes.compatible[axes[mk]] || [];
+      hint += ' 可用视图：' + compat.join(' / ') + '。';
+      const needs = (family.axes.requires_total || []).filter((v) => !compat.includes(v));
+      if (needs.length) hint += ' ' + (family.axes.missing_total_reason || '缺少总量时不能用这些视图。');
+    }
     return { id: canonical, label: labels.join(' · '), hint, legacy: false, axes };
   }
   function isKnownVariant(family, id) { return !!variantMeta(family, id); }
@@ -429,9 +454,10 @@
       if (!slot) { validationErrors.push(error(`set[${i}].slot`, `slot ${short(set.slot)} does not exist on ${base.id}`)); continue; }
       const fam = ctx.familyById.get(slot.family);
       if (!fam) { validationErrors.push(error(`set[${i}].slot`, `slot ${set.slot} points at unknown family ${slot.family}`)); continue; }
-      if (!isKnownVariant(fam, set.variant)) { validationErrors.push(error(`set[${i}].variant`, `unknown variant ${short(set.variant)} for ${fam.atlas_id} ${fam.name_zh}`, { expected: fam.variants.map((v) => v.id), hint: 'legacy ids or CP-12 axis combination e.g. outline+pill+block' })); continue; }
+      const setMeta = variantMeta(fam, set.variant);
+      if (!setMeta) { validationErrors.push(error(`set[${i}].variant`, `unknown variant ${short(set.variant)} for ${fam.atlas_id} ${fam.name_zh}`, { expected: fam.variants.map((v) => v.id), hint: 'legacy ids or a valid axis combination (CP-12 outline+pill+block; CP-04 meaning/view)' })); continue; }
       if (set.code && set.code !== fam.atlas_id) { validationErrors.push(error(`set[${i}].component`, `${set.code} does not match slot ${set.slot} (${fam.atlas_id})`)); continue; }
-      enriched.sets.push({ slot: set.slot, variant: set.variant, code: fam.atlas_id, raw: `${set.slot}@${fam.atlas_id}:${set.variant}` });
+      enriched.sets.push({ slot: set.slot, variant: setMeta.id, code: fam.atlas_id, raw: `${set.slot}@${fam.atlas_id}:${setMeta.id}` });
     }
     if (validationErrors.length) return { ok: false, errors: validationErrors, parsed, ctx };
     const parsedValid = validateAgainstMenu({ ...enriched, sets: enriched.sets.map((s) => ({ ...s })) }, options);
@@ -713,7 +739,7 @@
     return result.ok ? 0 : 2;
   }
 
-  const api = { PROTOCOL_VERSION, DEFAULT_DENSITY, DEFAULT_SCALE, pickVariant, variantMeta, isKnownVariant, axisOptions, variantClassList, axisValuesFromId, composeAxisId, parseDM2, listSlots, resolveDM2, resolveState, serializeState: serializeState, serializeDM2: serializeState, diffCodes, measure, loadDataFromDisk, buildFallback, formatSummary };
+  const api = { PROTOCOL_VERSION, DEFAULT_DENSITY, DEFAULT_SCALE, pickVariant, variantMeta, isKnownVariant, axisOptions, axesCompatible, variantClassList, axisValuesFromId, composeAxisId, parseDM2, listSlots, resolveDM2, resolveState, serializeState: serializeState, serializeDM2: serializeState, diffCodes, measure, loadDataFromDisk, buildFallback, formatSummary };
   if (typeof require === 'function' && require.main === module) {
     try { process.exitCode = cli(process.argv.slice(2)); } catch (e) { console.error(e && e.stack || e); process.exitCode = 1; }
   }

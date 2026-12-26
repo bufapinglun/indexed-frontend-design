@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.2.0 — 2026-12-26
+
+- **CP-04 numbers are meaning-first.** Pick 数据含义 (金额 / 计数 / 比例) before views. Compatibility is explicit: 金额 → 单值 / 趋势; 计数 → 单值 / 三栏 / 柱列; 比例 → 单值 / 环形 / 进度. Legacy ids map to the default meaning tuple; invalid pairs such as `amount+ring` fail with a field error.
+- Incompatible 环形 and 进度 are visible but disabled when the meaning has no total, with the reason “缺总量（分母/目标）时不能画环形或进度：弧长没有可验证的分母，会变成假数据。” Choosing a new meaning keeps a valid view or falls back to a compatible one.
+- Count views use real count values (2,480; 三栏 128 / 2,480 / 18,204; bars), ratio views use 72% ring/progress. Numeric values use tabular numerals and a reserved inline width; the ring/progress rendering is no longer a silent single-value fallback.
+- DM2 canonicalises `CP-04:count+single` → `count`, etc. Tests: UI 62 checks, DM2 27 checks; design-check PASS 0 errors / 0 warnings.
+
 ## v3.1.0 — 2026-12-26
 
 - **CP-12 button becomes genuinely composable.** Four independent axes: appearance (实心 / 描边 / 幽灵 / 柔色), shape (圆角 / 胶囊), width (自适应 / 通栏), state (默认 / 加载). `outline+pill+block` is valid on one slot; all seven old variant ids are aliases for their default axis tuple.

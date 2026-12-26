@@ -847,24 +847,51 @@
   }
 
   function scenePriceBody(variant) {
-    if (variant === 'trio') {
-      return `<div class="dmp-metrics dmp-metrics--trio dmp-stage__price">
-        <div class="dmp-metric"><span class="dmp-metric__value">${esc(PRODUCT.price)}</span><span class="dmp-metric__label">到手价 · 免运费</span></div>
+    const nf = FAMILIES.get('number');
+    const meta = sceneVariantMeta(nf, variant);
+    const axes = meta && meta.axes;
+    const view = (axes && axes.view) || variant;
+    const meaning = (axes && axes.meaning) || 'amount';
+    const isCount = meaning === 'count';
+    if (view === 'trio' && isCount) {
+      return `<div class="dmp-metrics dmp-metrics--trio dmp-stage__price" data-dmp-number-view="trio" data-dmp-meaning="count">
+        <div class="dmp-metric"><span class="dmp-metric__value">128</span><span class="dmp-metric__label">今日已售</span></div>
+        <div class="dmp-metric"><span class="dmp-metric__value">2,480</span><span class="dmp-metric__label">本周已售</span></div>
+        <div class="dmp-metric"><span class="dmp-metric__value">18,204</span><span class="dmp-metric__label">累计已售</span></div>
+      </div>`;
+    }
+    if (view === 'trio') {
+      return `<div class="dmp-metrics dmp-metrics--trio dmp-stage__price" data-dmp-number-view="trio" data-dmp-meaning="amount">
+        <div class="dmp-metric"><span class="dmp-metric__value">¥1,299</span><span class="dmp-metric__label">到手价 · 免运费</span></div>
         <div class="dmp-metric"><span class="dmp-metric__value">40<small>h</small></span><span class="dmp-metric__label">安静续航</span></div>
         <div class="dmp-metric"><span class="dmp-metric__value">168<small>g</small></span><span class="dmp-metric__label">轻量机身</span></div>
       </div>`;
     }
-    if (variant === 'trend') {
-      return `<div class="dmp-metric dmp-metric--trend dmp-stage__price">
-        <span class="dmp-metric__label">本周选择</span>
-        <span class="dmp-metric__value">${esc(PRODUCT.price)}</span>
-        <span class="dmp-metric__delta">↓ 15.4%</span>
-        <span class="dmp-metric__period">较首发价 · 含税</span>
+    if (view === 'trend') {
+      const label = isCount ? '本周已售' : meaning === 'ratio' ? '本周目标' : '本周选择';
+      const value = isCount ? '2,480' : meaning === 'ratio' ? '72%' : esc(PRODUCT.price);
+      const delta = isCount ? '↑ 8.2%' : meaning === 'ratio' ? '↑ 6.0%' : '↓ 15.4%';
+      const period = isCount ? '较上周 · 实时计数' : meaning === 'ratio' ? '较上周 · 已完成' : '较首发价 · 含税';
+      return `<div class="dmp-metric dmp-metric--trend dmp-stage__price" data-dmp-number-view="trend" data-dmp-meaning="${meaning}">
+        <span class="dmp-metric__label">${esc(label)}</span>
+        <span class="dmp-metric__value">${value}</span>
+        <span class="dmp-metric__delta">${esc(delta)}</span>
+        <span class="dmp-metric__period">${esc(period)}</span>
       </div>`;
     }
-    return `<div class="dmp-metric dmp-metric--single dmp-stage__price">
-      <span class="dmp-metric__value">${esc(PRODUCT.price)}</span>
-      <span class="dmp-metric__label">含税 · 免费配送</span>
+    if (view === 'ring' && meaning === 'ratio') return RENDER_EXTRA.number.ring();
+    if (view === 'bars' && isCount) return `<div class="dmp-bars" data-dmp-number-view="bars" data-dmp-meaning="count">
+      <span class="dmp-metric__label">近 7 日已售</span>
+      <span class="dmp-metric__value">2,480</span>
+      <div class="dmp-bars__chart" aria-hidden="true"><span class="dmp-bars__bar dmp-bars__bar--1"></span><span class="dmp-bars__bar dmp-bars__bar--2"></span><span class="dmp-bars__bar dmp-bars__bar--3"></span><span class="dmp-bars__bar dmp-bars__bar--4"></span><span class="dmp-bars__bar dmp-bars__bar--5"></span><span class="dmp-bars__bar dmp-bars__bar--6"></span><span class="dmp-bars__bar dmp-bars__bar--7"></span></div>
+      <span class="dmp-metric__period">周一至周日 · 实时计数</span>
+    </div>`;
+    if (view === 'progress' && meaning === 'ratio') return RENDER_EXTRA.number.progress();
+    const value = isCount ? '2,480' : meaning === 'ratio' ? '72%' : esc(PRODUCT.price);
+    const label = isCount ? '本周已售 · 实时计数' : meaning === 'ratio' ? '本周目标完成度' : '含税 · 免费配送';
+    return `<div class="dmp-metric dmp-metric--single dmp-stage__price" data-dmp-number-view="single" data-dmp-meaning="${meaning}">
+      <span class="dmp-metric__value">${value}</span>
+      <span class="dmp-metric__label">${esc(label)}</span>
     </div>`;
   }
 

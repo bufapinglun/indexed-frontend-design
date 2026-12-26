@@ -2672,8 +2672,17 @@ html[data-theme-swapping] #dm-theme-toggle::before { transition: none !important
 .dm-variant-more__rest { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .dm-axis { display: flex; flex-direction: column; gap: var(--space-4); }
 .dm-axis__group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
-.dm-axis__label { flex-basis: var(--space-40); color: var(--color-text-muted); font-size: var(--font-size-12); line-height: var(--line-height-16); font-weight: var(--font-weight-semibold); }
+.dm-axis__label { flex-basis: var(--space-64); color: var(--color-text-muted); font-size: var(--font-size-12); line-height: var(--line-height-16); font-weight: var(--font-weight-semibold); }
 .dm-axis__btn { min-height: var(--control-md); padding: 0 var(--space-8); border: var(--border-hairline) solid var(--color-border-strong); border-radius: var(--radius-full); background: var(--color-surface); color: var(--color-text); font-size: var(--font-size-12); line-height: var(--line-height-16); font-weight: var(--font-weight-semibold); cursor: pointer; }
 .dm-axis__btn[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
 .dm-axis__mapping { overflow-wrap: anywhere; }
 .dm-insp__provenance { margin-top: var(--space-8); color: var(--color-text-muted); font-size: var(--font-size-12); line-height: var(--line-height-16); }
+
+/* CP-04 meaning-first number views */
+.dm-axis__btn:disabled { border-color: var(--color-border); background: var(--color-disabled-bg); color: var(--color-disabled-text); cursor: not-allowed; }
+.dm-axis__note { padding: var(--space-8); border-inline-start: var(--border-focus) solid var(--color-accent); background: var(--color-surface); border-radius: var(--radius-sm); }
+.dmp-stage__price .dmp-metric__value,
+.dmp-ring__value,
+.dmp-bars .dmp-metric__value,
+.dmp-progress .dmp-metric__value { font-variant-numeric: tabular-nums lining-nums; font-feature-settings: "tnum" 1; }
+.dmp-stage__price .dmp-metric__value { display: inline-block; min-inline-size: var(--space-96); }

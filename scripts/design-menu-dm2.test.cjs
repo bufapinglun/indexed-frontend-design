@@ -72,6 +72,18 @@ check('CP-12 axis combo accepted and legacy ids map to the same axis tuples', ()
   assert.equal(D.variantMeta(f, 'bogus+pill'), null);
   assert.equal(ok('DM2 v=2.0.0 base=WEB-01 set=hero.buy@CP-12:outline+pill+bogus').ok, false);
 });
+check('CP-04 meaning-first compatibility accepts valid combos, hot-aliases and rejects amount+ring', () => {
+  const count = ok('DM2 v=2.0.0 base=WEB-01 set=hero.price@CP-04:count+single');
+  assert.equal(count.ok, true); assert.equal(count.changedSlots[0].value, 'count');
+  assert.equal(ok('DM2 v=2.0.0 base=WEB-01 set=hero.price@CP-04:count+trio').changedSlots[0].value, 'trio');
+  assert.equal(ok('DM2 v=2.0.0 base=WEB-01 set=hero.price@CP-04:ratio+ring').changedSlots[0].value, 'ring');
+  const bad = badCode('DM2 v=2.0.0 base=WEB-01 set=hero.price@CP-04:amount+ring');
+  assert.equal(bad.errors[0].field, 'set[0].variant');
+  const n = menu.component_system.families.find((x) => x.id === 'number');
+  assert.equal(D.variantMeta(n, 'count').label, '计数 · 单值');
+  assert.equal(D.variantMeta(n, 'amount+ring'), null);
+  assert.equal(D.variantMeta(n, 'ratio').hint.includes('总量 100%'), true);
+});
 check('family-level component pick is honored only under a slot-specific override', () => {
   const r = D.resolveState({ base: 'WEB-01', slotPicks: { 'WEB-01': { 'hero.buy': 'soft' } }, componentPicks: { 'WEB-01': { button: 'outline' } } }, opts);
   assert.equal(r.ok, true);
