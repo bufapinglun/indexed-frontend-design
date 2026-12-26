@@ -766,20 +766,321 @@
     </footer>`;
   }
 
-  function block(entry, family, index, variant, body) {
+  // ── Scene templates ──────────────────────────────────────────────────
+  // The three flagship scenes restore real page hierarchy: a product stage,
+  // a working task list, and the same product content as a split screen.
+  const PRODUCT = Object.freeze({
+    name: 'Morrow One',
+    kicker: 'MORROW ONE · 轻量降噪耳机',
+    title: ['让专注，', '轻一点。'],
+    lead: '把喧闹留在外面。40 小时续航，轻至 168 克。',
+    price: '¥1,299',
+    cta: '购买 Morrow One',
+  });
+  const DEFAULT_TASKS = [
+    { id: 'task-1', text: '给植物浇水', group: '今天', done: true },
+    { id: 'task-2', text: '写周报的开头', group: '今天', done: false },
+    { id: 'task-3', text: '给妈妈打个电话', group: '今天', done: false },
+    { id: 'task-4', text: '读完《慢一点》', group: '稍后', done: false },
+    { id: 'task-5', text: '预约周末的展览', group: '稍后', done: false },
+  ];
+
+  function sceneKind(entry, options) {
+    if (!entry) return null;
+    if (entry.id === 'LAY-02') return 'split-stage';
+    if (entry.id === 'WEB-01') return ((options && options.layouts) || []).includes('LAY-02') ? 'split-stage' : 'product-stage';
+    if (entry.id === 'APP-01') return 'task-list';
+    return null;
+  }
+
+  function sceneThemeEntry(entry, options) {
+    if (entry.section !== 'layout') return entry;
+    const wanted = (options && options.themeEntryId) || 'WEB-01';
+    return (DATA.entries || []).find((item) => item.id === wanted) || (DATA.entries || []).find((item) => item.id === 'WEB-01') || entry;
+  }
+
+  function sceneVariant(family, getVariant, slotId) {
+    if (!family) return null;
+    const chosen = typeof getVariant === 'function' ? getVariant(family.id, slotId) : null;
+    return family.variants.some((item) => item.id === chosen) ? chosen : family.default_variant;
+  }
+
+  function sceneArt() {
+    return `<div class="dmp-product-art" aria-hidden="true">
+      <span class="dmp-product-art__glow"></span>
+      <span class="dmp-product-art__disc"></span>
+      <svg class="dmp-product-art__phones" viewBox="0 0 240 240" focusable="false">
+        <path class="dmp-product-art__band" d="M54 143V113a66 66 0 0 1 132 0v30"/>
+        <rect class="dmp-product-art__cup" x="28" y="117" width="52" height="90" rx="26"/>
+        <rect class="dmp-product-art__cup" x="160" y="117" width="52" height="90" rx="26"/>
+        <path class="dmp-product-art__glint" d="M52 139c7-37 30-62 61-67"/>
+      </svg>
+    </div>`;
+  }
+
+  function sceneBuyButton(variant) {
+    const loading = variant === 'loading';
+    return `<div class="dmp-actions dmp-actions--${esc(variant)} dmp-scene-cta">
+      <button class="dmp-btn dmp-btn--primary${loading ? ' dmp-btn--loading' : ''}" type="button" data-dmp-action="buy"${loading ? ' disabled' : ''}>${loading ? '<span class="dmp-spinner" aria-hidden="true"></span>处理中…' : esc(PRODUCT.cta)}</button>
+    </div>`;
+  }
+
+  function scenePriceBody(variant) {
+    if (variant === 'trio') {
+      return `<div class="dmp-metrics dmp-metrics--trio dmp-stage__price">
+        <div class="dmp-metric"><span class="dmp-metric__value">${esc(PRODUCT.price)}</span><span class="dmp-metric__label">到手价 · 免运费</span></div>
+        <div class="dmp-metric"><span class="dmp-metric__value">40<small>h</small></span><span class="dmp-metric__label">安静续航</span></div>
+        <div class="dmp-metric"><span class="dmp-metric__value">168<small>g</small></span><span class="dmp-metric__label">轻量机身</span></div>
+      </div>`;
+    }
+    if (variant === 'trend') {
+      return `<div class="dmp-metric dmp-metric--trend dmp-stage__price">
+        <span class="dmp-metric__label">本周选择</span>
+        <span class="dmp-metric__value">${esc(PRODUCT.price)}</span>
+        <span class="dmp-metric__delta">↓ 15.4%</span>
+        <span class="dmp-metric__period">较首发价 · 含税</span>
+      </div>`;
+    }
+    return `<div class="dmp-metric dmp-metric--single dmp-stage__price">
+      <span class="dmp-metric__value">${esc(PRODUCT.price)}</span>
+      <span class="dmp-metric__label">含税 · 免费配送</span>
+    </div>`;
+  }
+
+  function sceneCarouselBody(variant) {
+    const items = [
+      ['01', '安静模式', '一键隔开世界的噪音。'],
+      ['02', '四十小时', '从周一听到周五。'],
+      ['03', '轻到忘记', '168 克，挂在耳边。'],
+    ];
+    return `<div class="dmp-carousel dmp-carousel--${esc(variant)} dmp-stage__carousel">
+      <div class="dmp-carousel__track">
+        ${items.map(([n, t, d]) => `<article class="dmp-tile"><span class="dmp-tile__num">${n}</span><div class="dmp-tile__art"></div><h3>${esc(t)}</h3><p>${esc(d)}</p></article>`).join('')}
+      </div>
+      <div class="dmp-cdots" aria-hidden="true"><span class="is-on"></span><span></span><span></span></div>
+    </div>`;
+  }
+
+  function sceneToastBody(text, variant) {
+    const icon = variant === 'error' ? '!' : variant === 'action' ? '↺' : '✓';
+    const tone = variant === 'error' ? 'error' : variant === 'action' ? 'action' : 'success';
+    return `<div class="dmp-toastrow"><div class="dmp-toast dmp-toast--${tone}">
+      <span class="dmp-toast__icon" aria-hidden="true">${icon}</span>
+      <div class="dmp-toast__copy"><span class="dmp-toast__title">${esc(text)}</span><span class="dmp-toast__meta">本地演示 · 刚刚</span></div>
+      <span class="dmp-toast__close" aria-hidden="true">×</span>
+    </div></div>`;
+  }
+
+  function sceneBlock(entry, family, variant, body, options) {
+    return block(entry, family, (entry.components || []).indexOf(family.id), variant, body, options);
+  }
+
+  function renderProductStage(entry, getVariant, options) {
+    const root = document.createElement('section');
+    root.className = 'dmp dmp--scene dmp--scene-product';
+    root.dataset.dmpEntry = entry.id;
+    root.dataset.dmpScene = 'product-stage';
+    const themeEntry = sceneThemeEntry(entry, options);
+    root.dataset.dmpTheme = themeEntry.id;
+    applyTheme(root, themeEntry);
+    const state = (options && options.sceneState) || {};
+    const bag = Number(state.bag) || 0;
+    if (state.bought) root.dataset.dmpBought = 'true';
+    const buttonFamily = FAMILIES.get('button');
+    const numberFamily = FAMILIES.get('number');
+    const carouselFamily = FAMILIES.get('carousel');
+    const toastFamily = FAMILIES.get('toast');
+    const buyVariant = sceneVariant(buttonFamily, getVariant, 'hero.buy');
+    const footerBuyVariant = sceneVariant(buttonFamily, getVariant, 'footer.buy');
+    const priceVariant = sceneVariant(numberFamily, getVariant, 'hero.price');
+    const carouselVariant = sceneVariant(carouselFamily, getVariant, 'below.carousel');
+    const toastVariant = sceneVariant(toastFamily, getVariant, 'buy.toast');
+    const priceBlock = numberFamily
+      ? sceneBlock(entry, numberFamily, priceVariant, scenePriceBody(priceVariant), { slot: 'hero.price', className: 'dmp-scene-block--price', interactive: true })
+      : '';
+    const buyBlock = buttonFamily
+      ? sceneBlock(entry, buttonFamily, buyVariant, sceneBuyButton(buyVariant), { slot: 'hero.buy', className: 'dmp-scene-block--buy', interactive: true })
+      : '';
+    const carouselBlock = carouselFamily
+      ? sceneBlock(entry, carouselFamily, carouselVariant, sceneCarouselBody(carouselVariant), { slot: 'below.carousel', className: 'dmp-scene-block--carousel', interactive: true })
+      : '';
+    const footerBuyBlock = buttonFamily
+      ? sceneBlock(entry, buttonFamily, footerBuyVariant, sceneBuyButton(footerBuyVariant), { slot: 'footer.buy', className: 'dmp-scene-block--footer-buy', interactive: true })
+      : '';
+    const toastBlock = toastFamily && state.toast
+      ? sceneBlock(entry, toastFamily, toastVariant, sceneToastBody(state.toast, toastVariant), { slot: 'buy.toast', className: 'dmp-scene-block--toast', interactive: true })
+      : '';
+    root.innerHTML = `
+      <header class="dmp-stage__top">
+        <span class="dmp-stage__wordmark">Morrow</span>
+        <span class="dmp-stage__nav" aria-hidden="true"><span>声音</span><span>设计</span><span>支持</span></span>
+        <span class="dmp-stage__bag">购物袋 <span data-dmp-bag>${bag}</span></span>
+      </header>
+      <div class="dmp-stage__hero">
+        ${sceneArt()}
+        <p class="dmp-stage__kicker">${esc(PRODUCT.kicker)}</p>
+        <p class="dmp-stage__title"><span>${esc(PRODUCT.title[0])}</span><span>${esc(PRODUCT.title[1])}</span></p>
+        <p class="dmp-stage__lead">${esc(PRODUCT.lead)}</p>
+        <div class="dmp-stage__buybar">${priceBlock}${buyBlock}</div>
+        <p class="dmp-stage__trust">免费配送 · 30 天试听 · 两年保修</p>
+      </div>
+      <div class="dmp-stage__below">
+        <div class="dmp-stage__belowhead"><p class="dmp-stage__kicker">MORROW ONE · 细节</p><h2 class="dmp-stage__heading">安静之间，还有这些细节。</h2></div>
+        ${carouselBlock}
+        <div class="dmp-stage__footercta"><p class="dmp-stage__heading">把安静，带回去。</p>${footerBuyBlock}</div>
+      </div>
+      ${toastBlock}`;
+    root.setAttribute('aria-label', `WEB-01 × LAY-03 产品舞台：${PRODUCT.name} 的商品页场景。购买按钮与价格相邻；轮播位于下屏。`);
+    return root;
+  }
+
+  function taskGroupDom(tasks, group, state) {
+    const groupTasks = tasks.filter((task) => task.group === group);
+    if (!groupTasks.length) return '';
+    return `<div class="dmp-app-group">
+      <div class="dmp-app-group__head"><h3>${esc(group)}</h3><span>${groupTasks.length}</span></div>
+      <ul class="dmp-app-tasks" data-dmp-task-group="${esc(group)}">
+        ${groupTasks.map((task) => {
+          const id = esc(task.id);
+          return `<li class="dmp-app-task${task.done ? ' is-done' : ''}" data-dmp-task-id="${id}">
+            <button class="dmp-app-task__check" type="button" data-dmp-task-toggle="${id}" aria-pressed="${task.done}" aria-label="${task.done ? '标记为未完成' : '标记为完成'}：${esc(task.text)}"><span aria-hidden="true">${task.done ? '✓' : ''}</span></button>
+            <span class="dmp-app-task__text">${esc(task.text)}</span>
+            <span class="dmp-app-task__moves">
+              <button type="button" data-dmp-task-move="up" data-dmp-task-target="${id}" aria-label="上移：${esc(task.text)}">↑</button>
+              <button type="button" data-dmp-task-move="down" data-dmp-task-target="${id}" aria-label="下移：${esc(task.text)}">↓</button>
+            </span>
+            <button class="dmp-app-task__menu" type="button" data-dmp-task-menu="${id}" aria-label="打开任务菜单：${esc(task.text)}">⋯</button>
+          </li>`;
+        }).join('')}
+      </ul>
+    </div>`;
+  }
+
+  function renderTaskList(entry, getVariant, options) {
+    const root = document.createElement('section');
+    root.className = 'dmp dmp--scene dmp--scene-app';
+    root.dataset.dmpEntry = entry.id;
+    root.dataset.dmpScene = 'task-list';
+    applyTheme(root, entry);
+    const state = (options && options.sceneState) || {};
+    const tasks = Array.isArray(state.tasks) ? state.tasks : DEFAULT_TASKS;
+    const undone = tasks.filter((task) => !task.done).length;
+    const fieldFamily = FAMILIES.get('field');
+    const sortFamily = FAMILIES.get('sortable');
+    const popoverFamily = FAMILIES.get('popover');
+    const toastFamily = FAMILIES.get('toast');
+    const fieldVariant = sceneVariant(fieldFamily, getVariant, 'today.add');
+    const sortVariant = sceneVariant(sortFamily, getVariant, 'today.list');
+    const popoverVariant = sceneVariant(popoverFamily, getVariant, 'task.menu');
+    const toastVariant = sceneVariant(toastFamily, getVariant, 'add.toast');
+    const fieldBody = `<form class="dmp-app-add" data-dmp-task-form>
+      <label class="dmp-app-add__label" for="dmp-app-task-input">添加一件小事</label>
+      <div class="dmp-app-add__row">
+        <input class="dmp-app-add__input" id="dmp-app-task-input" data-dmp-task-input name="task" type="text" autocomplete="off" placeholder="写下一件小事…" value="${esc(state.draft || '')}">
+        <button class="dmp-app-add__submit" type="submit" data-dmp-action="add-task">添加</button>
+      </div>
+    </form>`;
+    const sortableBody = `<div class="dmp-app-board">
+      <div class="dmp-app-board__summary"><span class="dmp-app-board__date">12 月 26 日 · 周六</span><span class="dmp-app-board__left"><strong data-dmp-app-count>${undone}</strong> 件未完成</span></div>
+      ${taskGroupDom(tasks, '今天', state)}
+      ${taskGroupDom(tasks, '稍后', state)}
+      <p class="dmp-app-board__empty" data-dmp-app-empty${tasks.length ? ' hidden' : ''}>今天空了。去喝杯水，也很好。</p>
+      <p class="dmp-app-live" role="status" aria-live="polite" data-dmp-task-live></p>
+    </div>`;
+    const popoverBody = `<div class="dmp-app-pop">
+      <span class="dmp-app-pop__title">安排这件小事</span>
+      <button type="button" data-dmp-task-action="today">放到今天 <span>1</span></button>
+      <button type="button" data-dmp-task-action="later">移到稍后 <span>2</span></button>
+      <button type="button" data-dmp-task-action="delete">删除任务 <span>⌫</span></button>
+      <button type="button" data-dmp-task-action="close" class="dmp-app-pop__close">收起菜单</button>
+    </div>`;
+    const toastBody = sceneToastBody(state.toast || '已添加一件小事', toastVariant);
+    const sortableBlock = sortFamily
+      ? sceneBlock(entry, sortFamily, sortVariant, sortableBody, { slot: 'today.list', className: 'dmp-app-block dmp-app-block--list', interactive: true })
+      : '';
+    const fieldBlock = fieldFamily
+      ? sceneBlock(entry, fieldFamily, fieldVariant, fieldBody, { slot: 'today.add', className: 'dmp-app-block dmp-app-block--field', interactive: true })
+      : '';
+    const popoverBlock = state.openMenu && popoverFamily
+      ? sceneBlock(entry, popoverFamily, popoverVariant, popoverBody, { slot: 'task.menu', className: 'dmp-app-block dmp-app-block--menu', interactive: true })
+      : '';
+    const toastBlock = state.toast && toastFamily
+      ? sceneBlock(entry, toastFamily, toastVariant, toastBody, { slot: 'add.toast', className: 'dmp-app-block dmp-app-block--toast', interactive: true })
+      : '';
+    root.innerHTML = `
+      <header class="dmp-app-top">
+        <div><p class="dmp-app-top__date">12 月 26 日 · 周六</p><h2 class="dmp-app-top__title">今天</h2></div>
+        <span class="dmp-app-top__star" aria-hidden="true">★</span>
+      </header>
+      <p class="dmp-app-sub">把今天过成想要的样子。</p>
+      ${sortableBlock}
+      ${fieldBlock}
+      ${popoverBlock}
+      ${toastBlock}
+      <nav class="dmp-app-nav" aria-hidden="true"><span class="is-on">今天</span><span>计划</span><span>全部</span><span>我的</span></nav>`;
+    root.setAttribute('aria-label', `APP-01 任务清单：今天有 ${undone} 件未完成。可勾选、移动、添加任务并打开行菜单。`);
+    return root;
+  }
+
+  function renderSplitStage(entry, getVariant, options) {
+    const root = document.createElement('section');
+    root.className = 'dmp dmp--scene dmp--scene-split';
+    root.dataset.dmpEntry = entry.id;
+    root.dataset.dmpScene = 'split-stage';
+    const themeEntry = sceneThemeEntry(entry, options);
+    root.dataset.dmpTheme = themeEntry.id;
+    applyTheme(root, themeEntry);
+    const state = (options && options.sceneState) || {};
+    const buttonFamily = FAMILIES.get('button');
+    const buyVariant = sceneVariant(buttonFamily, getVariant, 'split.buy');
+    const buttonBlock = buttonFamily
+      ? sceneBlock(entry, buttonFamily, buyVariant, sceneBuyButton(buyVariant), { slot: 'split.buy', className: 'dmp-scene-block--split-buy', interactive: true })
+      : '';
+    root.innerHTML = `
+      <div class="dmp-split">
+        <div class="dmp-split__copy">
+          <p class="dmp-stage__kicker">${esc(PRODUCT.kicker)}</p>
+          <p class="dmp-split__title"><span>${esc(PRODUCT.title[0])}</span><span>${esc(PRODUCT.title[1])}</span></p>
+          <p class="dmp-split__lead">${esc(PRODUCT.lead)}</p>
+          <p class="dmp-split__price">${esc(PRODUCT.price)} <span>含税 · 免费配送</span></p>
+          ${buttonBlock}
+          <p class="dmp-split__trust">免费配送 · 30 天试听 · 两年保修</p>
+        </div>
+        <div class="dmp-split__art">${sceneArt()}</div>
+      </div>
+      <p class="dmp-split__note">同一份产品数据，平移到左右分栏。锁定配色与字体，只换骨架。</p>`;
+    root.setAttribute('aria-label', `LAY-02 左文右物：复用 ${PRODUCT.name} 的同一份商品数据与购买按钮。`);
+    return root;
+  }
+
+  function renderScene(entry, getVariant, options, kind) {
+    if (kind === 'task-list') return renderTaskList(entry, getVariant, options);
+    if (kind === 'split-stage') return renderSplitStage(entry, getVariant, options);
+    return renderProductStage(entry, getVariant, options);
+  }
+
+  function block(entry, family, index, variant, body, options) {
+    options = options || {};
+    const slot = options.slot || '';
+    const slotClass = options.className ? ` ${options.className}` : '';
+    const interactive = !!options.interactive;
     const variantLabel = (family.variants.find((item) => item.id === variant) || {}).label || variant;
-    const bodyId = `dmp-block-${entry.id}-${family.id}`;
-    return `<section class="dmp-block dmp-block--${family.id}" id="${esc(bodyId)}" data-dmp-family="${esc(family.id)}" data-dmp-variant="${esc(variant)}" data-dmp-index="${index}" data-dmp-select="${esc(family.id)}">
+    const bodyId = `dmp-block-${entry.id}-${slot ? slot.replace(/[^a-z0-9-]+/gi, '-') : family.id}`;
+    const safeIndex = index >= 0 ? index : 0;
+    return `<section class="dmp-block dmp-block--${family.id}${slotClass}" id="${esc(bodyId)}" data-dmp-family="${esc(family.id)}"${slot ? ` data-dmp-slot="${esc(slot)}"` : ''} data-dmp-variant="${esc(variant)}" data-dmp-index="${safeIndex}" data-dmp-select="${esc(family.id)}">
       <div class="dmp-block__meta">
-        <span class="dmp-block__num">${String(index + 1).padStart(2, '0')}</span>
+        <span class="dmp-block__num">${String(safeIndex + 1).padStart(2, '0')}</span>
         <span class="dmp-block__heading">${esc(family.name_zh)}</span>
         <span class="dmp-block__atlas">${esc(family.atlas_id)} · ${esc(family.name)}</span>
         <button class="dmp-block__inspect" type="button" aria-controls="dm-studio-inspector" aria-pressed="false" aria-label="检查 ${esc(family.name_zh)} 组件：${esc(family.atlas_id)} · ${esc(family.name)} · ${esc(variantLabel)}"><span aria-hidden="true">⌕</span><span class="dmp-block__inspect-text">检查</span></button>
       </div>
-      <div class="dmp-block__canvas" aria-hidden="true">${body}</div>
+      <div class="dmp-block__canvas"${interactive ? '' : ' aria-hidden="true"'}>${body}</div>
     </section>`;
   }
-  function renderPreview(entry, getVariant) {
+  function renderPreview(entry, getVariant, options) {
+    options = options || {};
+    const kind = sceneKind(entry, options);
+    if (kind) return renderScene(entry, getVariant, options, kind);
     const root = document.createElement('section');
     root.className = `dmp dmp--${entry.section || 'web'}`;
     root.dataset.dmpEntry = entry.id;
@@ -813,5 +1114,7 @@
     renderPreview,
     renderFamilyMarkup,
     blockMarkup: block,
+    sceneKind,
+    sceneVariants: { DEFAULT_TASKS, PRODUCT },
   };
 })();

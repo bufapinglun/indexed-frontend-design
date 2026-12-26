@@ -2,8 +2,8 @@
 window.DESIGN_MENU = {
   "schema": "design-menu/1",
   "name": "Design Menu / 设计菜单",
-  "version": "2.0.0",
-  "skill_version": "2.0.0",
+  "version": "3.0.0",
+  "skill_version": "3.0.0",
   "generated_at": "2026-12-25",
   "prompt_format": "DM1",
   "page": "design-menu.html",
@@ -240,6 +240,46 @@ window.DESIGN_MENU = {
         "toast"
       ],
       "component_note": "居中单品舞台：蓝胶囊按钮、价格数字、轮播与新品徽标",
+      "scene": "product-stage",
+      "slots": [
+        {
+          "id": "hero.price",
+          "family": "number",
+          "label": "首屏价格",
+          "default": "single"
+        },
+        {
+          "id": "hero.buy",
+          "family": "button",
+          "label": "首屏购买按钮",
+          "default": "pill"
+        },
+        {
+          "id": "below.carousel",
+          "family": "carousel",
+          "label": "下屏轮播",
+          "default": "peek"
+        },
+        {
+          "id": "footer.buy",
+          "family": "button",
+          "label": "下方购买按钮",
+          "default": "outline"
+        },
+        {
+          "id": "buy.toast",
+          "family": "toast",
+          "label": "购买后消息",
+          "default": "success"
+        }
+      ],
+      "defaults": {
+        "hero.price": "single",
+        "hero.buy": "pill",
+        "below.carousel": "peek",
+        "footer.buy": "outline",
+        "buy.toast": "success"
+      },
       "images": {
         "cover": "assets/menu/covers/WEB-01.jpg",
         "mobile": "assets/menu/mobile/WEB-01.jpg",
@@ -2151,6 +2191,39 @@ window.DESIGN_MENU = {
         "button"
       ],
       "component_note": "三栏待办靠可排序清单、分组徽标与快捷新增演示",
+      "scene": "task-list",
+      "slots": [
+        {
+          "id": "today.list",
+          "family": "sortable",
+          "label": "今日任务清单",
+          "default": "handle"
+        },
+        {
+          "id": "today.add",
+          "family": "field",
+          "label": "快速新增输入",
+          "default": "boxed"
+        },
+        {
+          "id": "task.menu",
+          "family": "popover",
+          "label": "任务行菜单",
+          "default": "menu"
+        },
+        {
+          "id": "add.toast",
+          "family": "toast",
+          "label": "添加后消息",
+          "default": "success"
+        }
+      ],
+      "defaults": {
+        "today.list": "handle",
+        "today.add": "boxed",
+        "task.menu": "menu",
+        "add.toast": "success"
+      },
       "images": {
         "cover": "assets/menu/covers/APP-01.jpg",
         "mobile": "assets/menu/mobile/APP-01.jpg",
@@ -4085,6 +4158,18 @@ window.DESIGN_MENU = {
         "toast"
       ],
       "component_note": "左文右界面，用登录卡演示验证码、输入框与验证按钮",
+      "scene": "split-stage",
+      "slots": [
+        {
+          "id": "split.buy",
+          "family": "button",
+          "label": "左右分栏购买按钮",
+          "default": "pill"
+        }
+      ],
+      "defaults": {
+        "split.buy": "pill"
+      },
       "images": {
         "cover": "assets/menu/layouts/LAY-02.png"
       }
@@ -6204,7 +6289,7 @@ window.DESIGN_MENU = {
   ],
   "component_system": {
     "schema": "design-menu-components/1",
-    "version": "2.0.0",
+    "version": "3.0.0",
     "updated": "2026-12-26",
     "source": "Workspace atlas CP-01…CP-20 + design-system.css; recipes classified by subagents.",
     "note": "Component families add a live component sandbox on top of each Design Menu card. Recipes are recommended component sets, not a literal inventory of the source website.",
@@ -7673,7 +7758,47 @@ window.DESIGN_MENU = {
           "badge",
           "toast"
         ],
-        "note": "居中单品舞台：蓝胶囊按钮、价格数字、轮播与新品徽标"
+        "note": "居中单品舞台：蓝胶囊按钮、价格数字、轮播与新品徽标",
+        "scene": "product-stage",
+        "slots": [
+          {
+            "id": "hero.price",
+            "family": "number",
+            "label": "首屏价格",
+            "default": "single"
+          },
+          {
+            "id": "hero.buy",
+            "family": "button",
+            "label": "首屏购买按钮",
+            "default": "pill"
+          },
+          {
+            "id": "below.carousel",
+            "family": "carousel",
+            "label": "下屏轮播",
+            "default": "peek"
+          },
+          {
+            "id": "footer.buy",
+            "family": "button",
+            "label": "下方购买按钮",
+            "default": "outline"
+          },
+          {
+            "id": "buy.toast",
+            "family": "toast",
+            "label": "购买后消息",
+            "default": "success"
+          }
+        ],
+        "defaults": {
+          "hero.price": "single",
+          "hero.buy": "pill",
+          "below.carousel": "peek",
+          "footer.buy": "outline",
+          "buy.toast": "success"
+        }
       },
       "WEB-02": {
         "components": [
@@ -7889,7 +8014,40 @@ window.DESIGN_MENU = {
           "toast",
           "button"
         ],
-        "note": "三栏待办靠可排序清单、分组徽标与快捷新增演示"
+        "note": "三栏待办靠可排序清单、分组徽标与快捷新增演示",
+        "scene": "task-list",
+        "slots": [
+          {
+            "id": "today.list",
+            "family": "sortable",
+            "label": "今日任务清单",
+            "default": "handle"
+          },
+          {
+            "id": "today.add",
+            "family": "field",
+            "label": "快速新增输入",
+            "default": "boxed"
+          },
+          {
+            "id": "task.menu",
+            "family": "popover",
+            "label": "任务行菜单",
+            "default": "menu"
+          },
+          {
+            "id": "add.toast",
+            "family": "toast",
+            "label": "添加后消息",
+            "default": "success"
+          }
+        ],
+        "defaults": {
+          "today.list": "handle",
+          "today.add": "boxed",
+          "task.menu": "menu",
+          "add.toast": "success"
+        }
       },
       "APP-02": {
         "components": [
@@ -8116,7 +8274,19 @@ window.DESIGN_MENU = {
           "badge",
           "toast"
         ],
-        "note": "左文右界面，用登录卡演示验证码、输入框与验证按钮"
+        "note": "左文右界面，用登录卡演示验证码、输入框与验证按钮",
+        "scene": "split-stage",
+        "slots": [
+          {
+            "id": "split.buy",
+            "family": "button",
+            "label": "左右分栏购买按钮",
+            "default": "pill"
+          }
+        ],
+        "defaults": {
+          "split.buy": "pill"
+        }
       },
       "LAY-03": {
         "components": [

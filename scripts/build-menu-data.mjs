@@ -225,6 +225,9 @@ for (const entry of data.entries) {
   if (recipe) {
     entry.components = recipe.components;
     entry.component_note = recipe.note;
+    for (const key of ['scene', 'slots', 'defaults']) {
+      if (recipe[key] !== undefined) entry[key] = recipe[key];
+    }
   }
   const map = imageMap[entry.section] || {};
   const images = {};

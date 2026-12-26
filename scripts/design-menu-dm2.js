@@ -1,0 +1,623 @@
+#!/usr/bin/env node
+/*
+ * Design Menu DM2 — one compact, order-preserving protocol for a full local reconstitution.
+ *
+ *   DM2 v=2.0.0 base=WEB-01 layout=LAY-03 set=hero.buy@CP-12:outline density=compact
+ *
+ * The module is a dependency-free UMD classic script: the browser loads the same
+ * resolver via <script src="scripts/design-menu-dm2.js"> and the CLI requires it.
+ * It reads the same manifest / component tables as menu-lookup.mjs and
+ * component-lookup.mjs; it never fuzzy matches names and never treats the note as markup.
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (root) root.DesignMenuDM2 = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  const PROTOCOL_VERSION = '2.0.0';
+  const DEFAULT_DENSITY = 'comfortable';
+  const DEFAULT_SCALE = 'standard';
+  const DENSITIES = new Set(['comfortable', 'compact']);
+  const SCALES = new Set(['compact', 'standard', 'display']);
+  const MAX_NOTE = 500;
+  const FALLBACK_DM1 = 'DM1 · v2.0.0 · 通用说明（DM2 不可用时使用）';
+
+  function escaper() {} // marker kept out of the public API
+  function own(obj, key) { return !!obj && Object.prototype.hasOwnProperty.call(obj, key); }
+  function short(v) { return JSON.stringify(v); }
+  function error(field, message, extra) {
+    return Object.assign({ field, message }, extra || {});
+  }
+  function uniqPush(list, v) { if (!list.includes(v)) list.push(v); }
+
+  function contextOf(options) {
+    options = options || {};
+    const menu = options.menu || options.DESIGN_MENU || options.DATA || null;
+    const components = options.components || (menu && menu.component_system) || null;
+    if (!menu || !Array.isArray(menu.entries) || !components || !Array.isArray(components.families)) {
+      throw new Error('Design Menu data context is required (menu.entries + component_system.families).');
+    }
+    const entryById = options.entryById || new Map(menu.entries.map((e) => [e.id, e]));
+    const familyById = new Map(components.families.map((f) => [f.id, f]));
+    const familyByAtlas = new Map(components.families.map((f) => [f.atlas_id, f]));
+    return { menu, components, entries: menu.entries, entryById, familyById, familyByAtlas };
+  }
+
+  function tokenize(text) {
+    const out = []; let i = 0; let quote = false; let token = '';
+    const push = () => { if (token) out.push(token); token = ''; };
+    while (i < text.length) {
+      const ch = text[i];
+      if (!quote && /\s/.test(ch)) { push(); i++; continue; }
+      if (ch === '"') {
+        quote = !quote; token += ch; i++; continue;
+      }
+      if (ch === '\\' && quote) {
+        if (i + 1 >= text.length) return { tokens: out, error: 'unterminated escape in quoted token' };
+        token += ch + text[i + 1]; i += 2; continue;
+      }
+      token += ch; i++;
+    }
+    push();
+    if (quote) return { tokens: out, error: 'unterminated quoted token' };
+    return { tokens: out, error: null };
+  }
+
+  function parseScalarList(value) {
+    return String(value || '').split(',').map((s) => s.trim()).filter(Boolean);
+  }
+
+  function parseSet(value, index) {
+    const at = value.indexOf('@');
+    if (at < 1) return { error: error(`set[${index}]`, `expected slot@CP-xx:variant, got ${short(value)}`) };
+    const slot = value.slice(0, at);
+    const dish = value.slice(at + 1);
+    const colon = dish.indexOf(':');
+    if (colon < 1) return { error: error(`set[${index}].component`, `expected CP-xx:variant after @, got ${short(dish)}`) };
+    const code = dish.slice(0, colon);
+    const variant = dish.slice(colon + 1);
+    if (!variant) return { error: error(`set[${index}].variant`, `variant is required in ${short(value)}; slots may not silently fall back`) };
+    return { item: { slot, code, variant, raw: value }, error: null };
+  }
+
+  /**
+   * Parse and validate a DM2 string. No fuzzy repair: invalid tokens stay invalid.
+   * Returns {ok, errors, parsed} — never throws for malformed short codes.
+   */
+  function parseDM2(code, options) {
+    const opts = options || {};
+    const errors = [];
+    if (typeof code !== 'string' || !code.trim()) return { ok: false, errors: [error('code', 'DM2 short code is empty')], parsed: null };
+    if (code.length > 6000) return { ok: false, errors: [error('code', 'DM2 short code is too long (maximum 6000 characters)')], parsed: null };
+    const tk = tokenize(code.trim());
+    if (tk.error) return { ok: false, errors: [error('code', tk.error)], parsed: null };
+    const tokens = tk.tokens;
+    if (!tokens.length || tokens[0] !== 'DM2') return { ok: false, errors: [error('code', 'DM2 short code must start with “DM2”')], parsed: null };
+    const parsed = { base: null, layouts: [], palette: null, type: null, references: [], sets: [], density: DEFAULT_DENSITY, scale: DEFAULT_SCALE, note: '' };
+    const seen = new Set();
+    for (let i = 1; i < tokens.length; i++) {
+      const token = tokens[i];
+      const eq = token.indexOf('=');
+      if (eq < 1) { errors.push(error(`token[${i}]`, `expected key=value, got ${short(token)}`)); continue; }
+      const key = token.slice(0, eq); const value = token.slice(eq + 1);
+      if (['set', 'layout', 'refs', 'reference'].includes(key)) {
+        // repeated keys are meaningful for ordered lists; all other keys are single-use.
+      } else if (seen.has(key)) { errors.push(error(key, `duplicate ${key} field`)); continue; }
+      seen.add(key);
+      if (key === 'v') {
+        if (value !== PROTOCOL_VERSION) errors.push(error('v', `unsupported protocol version ${short(value)}; this resolver speaks DM2 v=${PROTOCOL_VERSION}`, { expected: PROTOCOL_VERSION }));
+      } else if (key === 'base') {
+        parsed.base = value;
+      } else if (key === 'layout') {
+        parsed.layouts.push(...parseScalarList(value));
+      } else if (key === 'palette') {
+        parsed.palette = value;
+      } else if (key === 'type') {
+        parsed.type = value;
+      } else if (key === 'refs' || key === 'reference') {
+        parsed.references.push(...parseScalarList(value));
+      } else if (key === 'set') {
+        for (const one of parseScalarList(value)) {
+          const p = parseSet(one, parsed.sets.length);
+          if (p.error) errors.push(p.error); else parsed.sets.push(p.item);
+        }
+      } else if (key === 'density') {
+        if (!DENSITIES.has(value)) errors.push(error('density', `unknown density ${short(value)}; expected ${[...DENSITIES].join(' | ')}`, { expected: [...DENSITIES] }));
+        else parsed.density = value;
+      } else if (key === 'scale') {
+        if (!SCALES.has(value)) errors.push(error('scale', `unknown scale ${short(value)}; expected ${[...SCALES].join(' | ')}`, { expected: [...SCALES] }));
+        else parsed.scale = value;
+      } else if (key === 'note') {
+        let n;
+        try { n = JSON.parse(value); } catch { errors.push(error('note', 'note must be a JSON string, e.g. note="只保留首屏"', { expected: 'JSON string' })); continue; }
+        if (typeof n !== 'string') { errors.push(error('note', 'note must decode to a string; objects/arrays are not accepted')); continue; }
+        if (n.length > MAX_NOTE) { errors.push(error('note', `note exceeds ${MAX_NOTE} characters`)); continue; }
+        parsed.note = n;
+      } else {
+        errors.push(error(key, `unknown DM2 field ${short(key)}. Known fields: v, base, layout, palette, type, refs, set, density, scale, note`));
+      }
+    }
+    if (!seen.has('v')) errors.push(error('v', 'missing protocol version; add v=2.0.0'));
+    if (!parsed.base) errors.push(error('base', 'missing base=<design id>; component-only short codes must still name their source card'));
+    // Match the two lookup CLIs: Design Menu ids are case-insensitive and canonicalised uppercase.
+    // This is exact canonicalisation, not fuzzy matching: unknown ids still fail.
+    if (parsed.base) parsed.base = String(parsed.base).trim().toUpperCase();
+    parsed.layouts = parsed.layouts.map((x) => String(x).trim().toUpperCase());
+    if (parsed.palette) parsed.palette = String(parsed.palette).trim().toUpperCase();
+    if (parsed.type) parsed.type = String(parsed.type).trim().toUpperCase();
+    parsed.references = parsed.references.map((x) => String(x).trim().toUpperCase());
+    parsed.sets = parsed.sets.map((one) => ({ ...one, slot: String(one.slot).trim().toLowerCase(), code: String(one.code).trim().toUpperCase(), variant: String(one.variant).trim().toLowerCase() }));
+    if (errors.length) return { ok: false, errors, parsed };
+    return validateAgainstMenu(parsed, opts);
+  }
+
+  // Which recipe actually owns the final rendered scene? Keep this in lockstep with
+  // DesignStudio.sceneKind: WEB-01 + LAY-02 switches from product stage to split stage.
+  function activeSceneOwner(entry, layouts, ctx) {
+    if (entry.id === 'WEB-01' && (layouts || []).includes('LAY-02')) return ctx.entryById.get('LAY-02') || entry;
+    if (entry.id === 'LAY-02' || entry.id === 'APP-01' || entry.id === 'WEB-01') return entry;
+    return entry.scene ? entry : null;
+  }
+  function slotCandidates(entry, layouts, ctx) {
+    const owner = activeSceneOwner(entry, layouts, ctx);
+    if (!owner || !Array.isArray(owner.slots)) return [];
+    return owner.slots.map((s) => ({ ...s, owner: owner.id }));
+  }
+  function listSlots(baseId, layouts, options) {
+    const ctx = contextOf(options);
+    const key = String(baseId || '').toUpperCase();
+    const base = ctx.entryById.get(key);
+    if (!base) return [];
+    return slotCandidates(base, (layouts || []).map((x) => String(x).toUpperCase()), ctx);
+  }
+
+  function validateRecipeDefaults(entry, ctx, errors, conflicts) {
+    if (!entry || !Array.isArray(entry.slots) || !entry.slots.length) {
+      if (entry && entry.defaults && Object.keys(entry.defaults).length) {
+        const e = error('recipe:' + entry.id + '.defaults', 'DEFAULT_CONFLICT: defaults exist but this recipe has no slots');
+        e.code = 'DEFAULT_CONFLICT'; errors.push(e);
+      }
+      return;
+    }
+    const ids = new Set();
+    for (const slot of entry.slots) {
+      if (ids.has(slot.id)) { const e = error('recipe:' + entry.id + '.slots.' + slot.id, 'DEFAULT_CONFLICT: duplicate slot id in recipe'); e.code = 'DEFAULT_CONFLICT'; errors.push(e); }
+      ids.add(slot.id);
+      const family = ctx.familyById.get(slot.family);
+      if (!family) { const e = error('recipe:' + entry.id + '.slots.' + slot.id + '.family', 'DEFAULT_CONFLICT: slot references an unknown component family ' + slot.family); e.code = 'DEFAULT_CONFLICT'; errors.push(e); continue; }
+      if (!slot.default || !family.variants.some((v) => v.id === slot.default)) {
+        const e = error('recipe:' + entry.id + '.slots.' + slot.id + '.default', 'DEFAULT_CONFLICT: slot default ' + short(slot.default) + ' is not a variant of ' + family.atlas_id + '; refusing a silent family fallback', { dataPaths: ['recipe:' + entry.id + '.slots.' + slot.id + '.default'], expected: family.variants.map((v) => v.id) });
+        e.code = 'DEFAULT_CONFLICT'; errors.push(e);
+        conflicts.push({ code: 'DEFAULT_CONFLICT', field: e.field, dataPaths: e.dataPaths, message: e.message });
+      }
+      if (entry.defaults && own(entry.defaults, slot.id) && entry.defaults[slot.id] !== slot.default) {
+        const e = error('recipe:' + entry.id + '.defaults.' + slot.id, 'DEFAULT_CONFLICT: defaults says ' + short(entry.defaults[slot.id]) + ' but slot.default says ' + short(slot.default) + '; refusing to choose silently', { dataPaths: ['recipe:' + entry.id + '.defaults.' + slot.id, 'recipe:' + entry.id + '.slots.' + slot.id + '.default'], values: [entry.defaults[slot.id], slot.default] });
+        e.code = 'DEFAULT_CONFLICT'; errors.push(e);
+        conflicts.push({ code: 'DEFAULT_CONFLICT', field: e.field, dataPaths: e.dataPaths, values: e.values, message: e.message });
+      }
+    }
+    if (entry.defaults) {
+      for (const key of Object.keys(entry.defaults)) {
+        if (ids.has(key)) continue;
+        const e = error('recipe:' + entry.id + '.defaults.' + key, 'DEFAULT_CONFLICT: orphan default for a slot that does not exist');
+        e.code = 'DEFAULT_CONFLICT'; errors.push(e);
+        conflicts.push({ code: 'DEFAULT_CONFLICT', field: e.field, message: e.message });
+      }
+    }
+  }
+
+  function validateAgainstMenu(parsed, options) {
+    let ctx;
+    try { ctx = contextOf(options); } catch (e) { return { ok: false, errors: [error('context', e.message)], parsed }; }
+    const errors = [];
+    const warnings = [];
+    const conflicts = [];
+    const seenLayouts = new Set();
+    const base = ctx.entryById.get(parsed.base);
+    if (!base) errors.push(error('base', `unknown Design Menu id ${short(parsed.base)}; no fuzzy matching was attempted`));
+    else if (base.section !== 'web' && base.section !== 'app') errors.push(error('base', `base must be a website or app id (WEB-xx / APP-xx), got ${parsed.base} in section ${base.section}`));
+    for (const [i, id] of parsed.layouts.entries()) {
+      const e = ctx.entryById.get(id);
+      if (!e) errors.push(error(`layout[${i}]`, `unknown Design Menu id ${short(id)}; no fuzzy matching was attempted`));
+      else if (e.section !== 'layout') errors.push(error(`layout[${i}]`, `${id} is not a page-layout entry (LAY-xx)`));
+      if (seenLayouts.has(id)) errors.push(error(`layout[${i}]`, `duplicate layout ${id}; order must be explicit and unambiguous`));
+      seenLayouts.add(id);
+    }
+    if (parsed.layouts.length > ((ctx.menu.selection_rules && ctx.menu.selection_rules.layout && ctx.menu.selection_rules.layout.max) ?? 2)) errors.push(error('layout', 'too many layouts for the Design Menu selection contract'));
+    if (base) validateRecipeDefaults(base, ctx, errors, conflicts);
+    for (const id of parsed.layouts) { const le = ctx.entryById.get(id); if (le && le.section === 'layout') validateRecipeDefaults(le, ctx, errors, conflicts); }
+    const paletteEntry = parsed.palette ? ctx.entryById.get(parsed.palette) : null;
+    if (parsed.palette && (!paletteEntry || paletteEntry.section !== 'palette')) errors.push(error('palette', `unknown colour palette ${short(parsed.palette)}`));
+    const typeEntry = parsed.type ? ctx.entryById.get(parsed.type) : null;
+    if (parsed.type && (!typeEntry || typeEntry.section !== 'type')) errors.push(error('type', `unknown typography id ${short(parsed.type)}`));
+    for (const [i, id] of parsed.references.entries()) {
+      const e = ctx.entryById.get(id);
+      if (!e) errors.push(error(`refs[${i}]`, `unknown reference ${short(id)}`));
+      else if (e.section !== 'reference') errors.push(error(`refs[${i}]`, `${id} is not a reference-shelf entry (REF-xx)`));
+    }
+    if (parsed.references.length > ((ctx.menu.selection_rules && ctx.menu.selection_rules.reference && ctx.menu.selection_rules.reference.max) ?? 3)) errors.push(error('refs', 'too many references for the Design Menu selection contract'));
+    if (base && !errors.some((e) => e.field === 'base')) {
+      const candidates = slotCandidates(base, errors.length ? [] : parsed.layouts, ctx);
+      const bySlot = new Map(candidates.map((s) => [s.id, s]));
+      const usedSlots = new Map();
+      for (const [i, dish] of parsed.sets.entries()) {
+        const slot = bySlot.get(dish.slot);
+        if (!slot) {
+          errors.push(error(`set[${i}].slot`, `slot ${short(dish.slot)} does not exist on ${base.id}${parsed.layouts.length ? ` + ${parsed.layouts.join(' + ')}` : ''}`, { expected: [...bySlot.keys()] }));
+          continue;
+        }
+        const familyByAtlas = ctx.familyByAtlas.get(dish.code);
+        const familyById = ctx.familyById.get(slot.family);
+        if (!familyByAtlas) { errors.push(error(`set[${i}].component`, `unknown component atlas code ${short(dish.code)}; expected ${familyById ? familyById.atlas_id : 'the slot family atlas code'}`)); continue; }
+        if (!familyById || familyByAtlas.id !== slot.family) { errors.push(error(`set[${i}].component`, `${dish.code} (${familyByAtlas.name_zh}) does not match slot ${dish.slot} family ${slot.family}${familyById ? ` (${familyById.atlas_id})` : ''}`)); continue; }
+        if (!familyById.variants.some((v) => v.id === dish.variant)) { errors.push(error(`set[${i}].variant`, `unknown variant ${short(dish.variant)} for ${familyById.atlas_id} ${familyById.name_zh}`, { expected: familyById.variants.map((v) => v.id) })); continue; }
+        if (usedSlots.has(dish.slot) && usedSlots.get(dish.slot).variant !== dish.variant) {
+          conflicts.push({ field: `set[${i}].slot`, slot: dish.slot, first: usedSlots.get(dish.slot), second: dish, message: 'two set commands disagree; first value is not silently replaced' });
+          errors.push(error(`set[${i}].slot`, `conflicting duplicate slot ${dish.slot}; use one explicit value`));
+        }
+        usedSlots.set(dish.slot, dish);
+      }
+    }
+    return errors.length ? { ok: false, errors, conflicts, warnings, parsed } : { ok: true, errors: [], conflicts, warnings, parsed };
+  }
+
+  // ONE precedence function, called by the DM2 resolver and by design-menu.js getSlotVariant().
+  // Explicit slot pick > family/global component pick > card/scene slot default > family default.
+  function pickVariant(input) {
+    const family = input && input.family;
+    if (!family) return { variant: null, changed: false, source: 'unknown family' };
+    const def = input.slotDefault && family.variants.some((v) => v.id === input.slotDefault) ? input.slotDefault : family.default_variant;
+    if (input.slotPick && family.variants.some((v) => v.id === input.slotPick)) return { variant: input.slotPick, source: 'slot override', changed: input.slotPick !== def };
+    if (input.familyPick && family.variants.some((v) => v.id === input.familyPick)) return { variant: input.familyPick, source: 'family component pick', changed: input.familyPick !== def };
+    if (input.slotDefault && family.variants.some((v) => v.id === input.slotDefault)) return { variant: input.slotDefault, source: 'scene slot default', changed: false };
+    return { variant: family.default_variant, source: 'family default', changed: false };
+  }
+
+  function chosenVariantForSlot(slot, setBySlot, family, familyPick) {
+    const explicit = setBySlot.get(slot.id);
+    const picked = pickVariant({ family, slotDefault: slot.default, slotPick: explicit && explicit.variant, familyPick });
+    if (picked.source === 'slot override') picked.source = 'local override · set=' + slot.id + '@' + family.atlas_id + ':' + picked.variant;
+    if (picked.source === 'family component pick') picked.source = 'family component pick · only when no slot override';
+    return picked;
+  }
+
+  function normalizeState(state) {
+    if (!state || typeof state !== 'object') return null;
+    const selection = state.selection && typeof state.selection === 'object' ? state.selection : null;
+    const base = state.base || state.primary || (selection && selection.primary) || null;
+    const layouts = state.layouts || (Array.isArray(state.layout) ? state.layout : (selection && Array.isArray(selection.layout) ? selection.layout : []));
+    const palette = state.palette || (selection && selection.palette) || null;
+    const type = state.type || (selection && selection.type) || null;
+    const references = state.references || state.reference || (selection && selection.reference) || [];
+    let sets = [];
+    if (Array.isArray(state.sets)) sets = state.sets.map((s) => ({ ...s }));
+    else {
+      const picks = state.slotPicks || {};
+      const entryPicks = picks[base] || {};
+      sets = Object.keys(entryPicks).map((slot) => ({ slot, variant: entryPicks[slot] }));
+    }
+    const tuning = state.tuning || {};
+    return {
+      base,
+      layouts: Array.isArray(layouts) ? [...layouts] : [],
+      palette, type,
+      references: Array.isArray(references) ? [...references] : [],
+      sets,
+      density: state.density || tuning.density || DEFAULT_DENSITY,
+      scale: state.scale || tuning.scale || DEFAULT_SCALE,
+      note: typeof state.note === 'string' ? state.note : '',
+      componentPicks: state.componentPicks && typeof state.componentPicks === 'object' ? state.componentPicks : {},
+    };
+  }
+
+  function materializeState(state, options) {
+    const ctx = contextOf(options);
+    let parsed = normalizeState(state);
+    if (!parsed) return { ok: false, errors: [error('state', 'no menu state supplied')], parsed: null, ctx };
+    // Attach atlas codes from slot metadata. This is the same validation path the parser uses.
+    const enriched = { ...parsed, sets: [] };
+    const validationErrors = [];
+    if (!parsed.base) {
+      return { ok: false, errors: [error('base', 'component-only short codes must still name their source card (base=WEB-xx / APP-xx)')], parsed, ctx };
+    }
+    const base = ctx.entryById.get(parsed.base);
+    if (!base) return { ok: false, errors: [error('base', `unknown Design Menu id ${short(parsed.base)}`)], parsed, ctx };
+    const candidates = slotCandidates(base, parsed.layouts, ctx);
+    const slotMap = new Map(candidates.map((s) => [s.id, s]));
+    for (const [i, set] of parsed.sets.entries()) {
+      const slot = slotMap.get(set.slot);
+      if (!slot) { validationErrors.push(error(`set[${i}].slot`, `slot ${short(set.slot)} does not exist on ${base.id}`)); continue; }
+      const fam = ctx.familyById.get(slot.family);
+      if (!fam) { validationErrors.push(error(`set[${i}].slot`, `slot ${set.slot} points at unknown family ${slot.family}`)); continue; }
+      if (!fam.variants.some((v) => v.id === set.variant)) { validationErrors.push(error(`set[${i}].variant`, `unknown variant ${short(set.variant)} for ${fam.atlas_id} ${fam.name_zh}`, { expected: fam.variants.map((v) => v.id) })); continue; }
+      if (set.code && set.code !== fam.atlas_id) { validationErrors.push(error(`set[${i}].component`, `${set.code} does not match slot ${set.slot} (${fam.atlas_id})`)); continue; }
+      enriched.sets.push({ slot: set.slot, variant: set.variant, code: fam.atlas_id, raw: `${set.slot}@${fam.atlas_id}:${set.variant}` });
+    }
+    if (validationErrors.length) return { ok: false, errors: validationErrors, parsed, ctx };
+    const parsedValid = validateAgainstMenu({ ...enriched, sets: enriched.sets.map((s) => ({ ...s })) }, options);
+    return Object.assign({}, parsedValid, { normalized: parsed, ctx });
+  }
+
+  function buildFallback(parsed, errors) {
+    const lines = [FALLBACK_DM1];
+    const known = [];
+    if (parsed && parsed.base) known.push(parsed.base);
+    if (parsed && parsed.layouts) known.push(...parsed.layouts);
+    if (parsed && parsed.palette) known.push(parsed.palette);
+    if (parsed && parsed.type) known.push(parsed.type);
+    if (parsed && parsed.references) known.push(...parsed.references);
+    if (known.length) lines.push('已能读出的有序菜单 ID：' + known.join(' + '));
+    lines.push('DM2 未通过校验：' + (errors || []).map((e) => `${e.field}: ${e.message}`).join('；'));
+    lines.push('回退：请按 DM1 通用说明重述完整选择，再用 menu-lookup.mjs / component-lookup.mjs 读取；不要猜 ID 或款式。');
+    return lines.join('\n');
+  }
+
+  function resolveParsed(validated, options) {
+    const opts = options || {};
+    if (!validated.ok) return { ok: false, protocol: 'DM2', protocolVersion: PROTOCOL_VERSION, errors: validated.errors, conflicts: validated.conflicts || [], fallbackDM1: buildFallback(validated.parsed, validated.errors), parsed: validated.parsed };
+    const ctx = contextOf(opts);
+    const p = validated.parsed;
+    const base = ctx.entryById.get(p.base);
+    const layouts = p.layouts.map((id) => ctx.entryById.get(id));
+    const paletteEntry = p.palette ? ctx.entryById.get(p.palette) : null;
+    const typeEntry = p.type ? ctx.entryById.get(p.type) : null;
+    const references = p.references.map((id) => ctx.entryById.get(id));
+    const slotsAll = slotCandidates(base, p.layouts, ctx);
+    const setBySlot = new Map();
+    for (const s of p.sets) setBySlot.set(s.slot, s);
+    const familyPicks = (p.componentPicks && p.componentPicks[p.base]) || {};
+    const slotResults = slotsAll.map((slot) => {
+      const family = ctx.familyById.get(slot.family);
+      const chosen = chosenVariantForSlot(slot, setBySlot, family, familyPicks[slot.family]);
+      return {
+        slot: slot.id,
+        owner: slot.owner,
+        family: family.id,
+        atlas: family.atlas_id,
+        label: slot.label || slot.id,
+        default: slot.default || family.default_variant,
+        value: chosen.variant,
+        source: chosen.source,
+        changed: chosen.changed,
+        component: `${family.atlas_id}:${chosen.variant}`,
+      };
+    });
+    const changedSlots = slotResults.filter((s) => s.changed);
+    const conflicts = validated.conflicts || [];
+    const composition = [
+      { kind: 'primary', id: base.id, name_zh: base.name_zh, section: base.section },
+      ...layouts.map((e) => ({ kind: 'layout', id: e.id, name_zh: e.name_zh, section: e.section })),
+      ...(paletteEntry ? [{ kind: 'palette', id: paletteEntry.id, name_zh: paletteEntry.name_zh, section: paletteEntry.section }] : []),
+      ...(typeEntry ? [{ kind: 'type', id: typeEntry.id, name_zh: typeEntry.name_zh, section: typeEntry.section }] : []),
+      ...references.map((e) => ({ kind: 'reference', id: e.id, name_zh: e.name_zh, section: e.section })),
+    ];
+    const themePalette = (paletteEntry && paletteEntry.palette) || base.palette || [];
+    const colors = {};
+    const rawRoles = {};
+    const roleAlias = { text: 'muted', secondary: 'accent2', highlight: 'accent', 'accent-2': 'accent2', 'accent-3': 'accent2', contrast: 'ink', border: 'line' };
+    for (const item of themePalette) {
+      if (!item || !item.role) continue;
+      const tokenRole = roleAlias[item.role] || item.role;
+      rawRoles[`--dmp-${item.role}`] = item.hex;
+      colors[`--dmp-${tokenRole}`] = item.hex;
+    }
+    if (paletteEntry && paletteEntry.bg) colors['--dmp-bg'] = paletteEntry.bg;
+    const themeSource = paletteEntry ? paletteEntry.id : base.id;
+    const displayType = (typeEntry && (typeEntry.display || typeEntry.body)) || (base.type && base.type.display) || '';
+    const bodyType = (typeEntry && (typeEntry.body || typeEntry.display)) || (base.type && base.type.body) || '';
+    if (displayType) colors['--dmp-font-display'] = displayType;
+    if (bodyType) colors['--dmp-font-body'] = bodyType;
+    const constraints = [];
+    for (const slot of slotResults) {
+      const family = ctx.familyById.get(slot.family);
+      if (family && family.notes && family.notes.a11y) constraints.push(...family.notes.a11y.map((t) => (`${slot.slot}: ${t}`)));
+      if (slot.family === 'button' && slot.value === 'loading') constraints.push(`${slot.slot}: loading is a state; disable to prevent duplicate submit, then restore focus after the result.`);
+      if (slot.family === 'number' && /ring|progress|bars/.test(slot.value)) constraints.push(`${slot.slot}: ${slot.value} needs a known total or unit for an honest fill; otherwise explain and use a plain value.`);
+    }
+    const globalConstraints = [
+      '项目 DESIGN.md / tokens / 可访问性 > 我的补充 > 同维度覆盖 > 主风格 > 参考；未选维度沿用项目或主风格。',
+      '只用项目语义 tokens；rawMeasures 是原始研究测量，不是可复制成项目 token 的 px。',
+      '可交互目标至少 44×44，键盘可达，focus-visible 清楚；状态不只靠颜色表达。',
+      'prefers-reduced-motion: reduce 时立即呈现结果状态，移除位移、缩放与循环动画。',
+    ];
+    constraints.push(...globalConstraints);
+    const tokenMap = { source: themeSource, colors, rawRoles };
+    if (typeEntry && typeEntry.display) tokenMap['--dmp-font-display'] = typeEntry.display;
+    if (typeEntry && typeEntry.body) tokenMap['--dmp-font-body'] = typeEntry.body;
+    const result = {
+      ok: true,
+      protocol: 'DM2',
+      protocolVersion: PROTOCOL_VERSION,
+      manifestVersion: ctx.menu.version || null,
+      normalized: p,
+      canonical: serializeState(p, opts),
+      composition,
+      slots: slotResults,
+      changedSlots,
+      tokenMap,
+      constraints: [...new Set(constraints)],
+      codeRefs: slotResults.map((s) => {
+        const family = ctx.familyById.get(s.family);
+        const rendererSymbol = { button: 'sceneBuyButton', number: 'scenePriceBody', carousel: 'sceneCarouselBody', toast: 'sceneToastBody', sortable: 'renderTaskList', field: 'renderTaskList', popover: 'renderTaskList' }[s.family] || 'renderFamilyMarkup';
+        return {
+          slot: s.slot, family: family.id, atlas: family.atlas_id, atlasName: family.name, value: s.value,
+          renderer: { file: 'design-studio.js', symbol: rendererSymbol, selector: `[data-dmp-slot="${s.slot}"]` },
+          lookup: `node scripts/component-lookup.mjs "${family.atlas_id}:${s.value}"`,
+          design: family.design || null, refs: (family.refs || []).map((r) => ({ name: r.name, url: r.url })),
+        };
+      }),
+      conflicts,
+    };
+    if (opts.explain) {
+      result.explain = {
+        sources: slotsAll.map((slot) => {
+          const family = ctx.familyById.get(slot.family);
+          const chosen = chosenVariantForSlot(slot, setBySlot, family, familyPicks[slot.family]);
+          return { field: `slot:${slot.id}`, chosen: chosen.variant, source: chosen.source, default: slot.default || family.default_variant, familyDefault: family.default_variant, familyPick: familyPicks[slot.family] || null, options: family.variants.map((v) => v.id), owner: slot.owner };
+        }),
+        alternatives: slotResults.map((s) => {
+          const family = ctx.familyById.get(s.family);
+          return { slot: s.slot, chosen: s.value, alternatives: family.variants.filter((v) => v.id !== s.value).map((v) => ({ variant: v.id, label: v.label })) };
+        }),
+        rawMeasures: [{
+          source: `${base.id}.type.scale_note`,
+          note: 'Original research measurement only; never write these raw site px values into project tokens.',
+          value: base.type && base.type.scale_note ? base.type.scale_note : null,
+        }],
+        nonDefaultFields: { density: p.density !== DEFAULT_DENSITY, scale: p.scale !== DEFAULT_SCALE, note: !!p.note, slots: changedSlots.length },
+      };
+    }
+    return result;
+  }
+
+  function resolveState(state, options) {
+    const m = materializeState(state, options);
+    if (!m.ok) return { ok: false, protocol: 'DM2', protocolVersion: PROTOCOL_VERSION, errors: m.errors, conflicts: m.conflicts || [], fallbackDM1: buildFallback(m.parsed, m.errors) };
+    const parsedForResolve = { ...m.parsed, base: m.parsed.base, layouts: m.parsed.layouts, sets: m.sets };
+    return resolveParsed(m, options);
+  }
+
+  function resolveDM2(code, options) {
+    const parsed = parseDM2(code, options);
+    if (!parsed.ok) return { ok: false, protocol: 'DM2', protocolVersion: PROTOCOL_VERSION, errors: parsed.errors, conflicts: parsed.conflicts || [], fallbackDM1: buildFallback(parsed.parsed, parsed.errors), parsed: parsed.parsed };
+    return resolveParsed(parsed, options);
+  }
+
+  function canonicalOrder(state) {
+    return {
+      base: state.base,
+      layouts: [...(state.layouts || [])],
+      palette: state.palette || null,
+      type: state.type || null,
+      references: [...(state.references || [])],
+      sets: [...(state.sets || [])],
+      density: state.density || DEFAULT_DENSITY,
+      scale: state.scale || DEFAULT_SCALE,
+      note: state.note || '',
+    };
+  }
+
+  function serializeState(state, options) {
+    const s = normalizeState(state);
+    if (!s || !s.base) throw new Error('serializeDM2 requires state.base (or selection.primary)');
+    const ctx = contextOf(options);
+    const parts = ['DM2', `v=${PROTOCOL_VERSION}`, `base=${s.base}`];
+    if (s.layouts.length) parts.push(`layout=${s.layouts.join(',')}`);
+    if (s.palette) parts.push(`palette=${s.palette}`);
+    if (s.type) parts.push(`type=${s.type}`);
+    if (s.references.length) parts.push(`refs=${s.references.join(',')}`);
+    for (const set of s.sets) {
+      const code = set.code || (() => { const slot = slotCandidates(ctx.entryById.get(s.base), s.layouts, ctx).find((x) => x.id === set.slot); const fam = slot && ctx.familyById.get(slot.family); return fam ? fam.atlas_id : ''; })();
+      if (!code) throw new Error(`cannot serialize slot ${set.slot}: not found on ${s.base}`);
+      parts.push(`set=${set.slot}@${code}:${set.variant}`);
+    }
+    if (s.density !== DEFAULT_DENSITY) parts.push(`density=${s.density}`);
+    if (s.scale !== DEFAULT_SCALE) parts.push(`scale=${s.scale}`);
+    if (s.note) parts.push(`note=${JSON.stringify(s.note)}`);
+    return parts.join(' ');
+  }
+
+  // The short-code path is intentionally measured separately from lookup output and injected specs.
+  function measure(code) {
+    const text = typeof code === 'string' ? code : JSON.stringify(code);
+    return {
+      chars: Array.from(text).length,
+      bytesUtf8: typeof Buffer !== 'undefined' ? Buffer.byteLength(text, 'utf8') : new TextEncoder().encode(text).length,
+      tokens: { status: 'not-measured', reason: 'no model tokenizer is bundled; do not present chars as tokens' },
+    };
+  }
+
+  function diffCodes(beforeCode, afterCode, options) {
+    const a = resolveDM2(beforeCode, options);
+    const b = resolveDM2(afterCode, options);
+    if (!a.ok) return { ok: false, errors: a.errors };
+    if (!b.ok) return { ok: false, errors: b.errors };
+    const changed = [];
+    for (const [i, slot] of b.slots.entries()) {
+      const prev = a.slots.find((s) => s.slot === slot.slot);
+      if (!prev || prev.value !== slot.value) changed.push({ slot: slot.slot, from: prev ? prev.value : null, to: slot.value });
+    }
+    const sameVersion = a.protocolVersion === b.protocolVersion && a.manifestVersion === b.manifestVersion;
+    const shouldDelta = sameVersion && changed.length && a.normalized.base === b.normalized.base;
+    const delta = shouldDelta ? `DM2 v=${PROTOCOL_VERSION} base=${b.normalized.base} set=${changed.map((c) => `${c.slot}@${(b.slots.find((s) => s.slot === c.slot) || {}).atlas}:${c.to}`).join(' ')}` : null;
+    return { ok: true, sameVersion, changed, delta, full: b.canonical };
+  }
+
+  function loadDataFromDisk(rootDir) {
+    if (typeof require !== 'function') throw new Error('loadDataFromDisk is Node-only');
+    const fs = require('fs'); const path = require('path'); const vm = require('vm');
+    const root = rootDir || path.resolve(__dirname, '..');
+    const file = path.join(root, 'design-menu.data.js');
+    const code = fs.readFileSync(file, 'utf8');
+    const sandbox = { window: {} };
+    vm.runInNewContext(code, sandbox, { filename: file });
+    return sandbox.window.DESIGN_MENU;
+  }
+
+  function formatSummary(r) {
+    if (!r.ok) {
+      return ['DM2 FAILED', ...r.errors.map((e) => `- ${e.field}: ${e.message}`), 'DM1 fallback:', r.fallbackDM1].join('\n');
+    }
+    const lines = [];
+    lines.push(`DM2 ✓ v${r.protocolVersion} · manifest v${r.manifestVersion}`);
+    lines.push('构图: ' + r.composition.map((x) => `${x.id} ${x.name_zh}`).join(' → '));
+    if (r.changedSlots.length) {
+      lines.push('槽位: ' + r.changedSlots.map((s) => `${s.slot}=${s.atlas}:${s.value} (默认 ${s.default})`).join(' · ') + (r.slots.length > r.changedSlots.length ? ` · 其余 ${r.slots.length - r.changedSlots.length} 槽继承默认` : ''));
+    } else lines.push('槽位: 无非默认改款');
+    const colors = Object.entries(r.tokenMap.colors).filter(([k]) => !k.includes('font')).map(([k, v]) => `${k.replace('--dmp-', '')}:${v}`).join(' ');
+    const fd = r.tokenMap.colors['--dmp-font-display']; const fb = r.tokenMap.colors['--dmp-font-body'];
+    lines.push('tokens: ' + colors + (fd ? ` · type ${fd === fb ? fd : fd + '/' + fb}` : ''));
+    const changedNames = r.changedSlots.map((s) => s.slot);
+    for (const name of changedNames) {
+      const cs = r.constraints.filter((c) => c.startsWith(name + ': ')).map((c) => c.slice(name.length + 2)
+        .replace('落地用原生 button；图标按钮加 aria-label。', '原生 button；图标 aria-label。')
+        .replace('可点击区域至少 44×44，按压缩放不能替代 focus-visible。', '≥44×44；focus-visible。')
+        .replace('图标按钮加 aria-label。', '图标 aria-label。')
+        .replace('；图标 aria-label。', '/图标 aria-label。'));
+      if (cs.length) lines.push(`约束 ${name}: ` + cs.join(' '));
+    }
+    if (r.constraints.length) lines.push('全局: 语义 tokens、rawPx 不回写；≥44×44 键盘可达；状态不只靠色；reduced-motion 直接出结果');
+    const changedRefs = r.codeRefs.filter((c) => changedNames.includes(c.slot));
+    for (const c of changedRefs) lines.push(`代码: ${c.renderer.file}#${c.renderer.symbol} ${c.renderer.selector} · ${c.atlas}:${c.value}`);
+    if (r.conflicts.length) lines.push('冲突: ' + JSON.stringify(r.conflicts));
+    return lines.join('\n');
+  }
+
+  function cli(argv) {
+    const fs = require('fs'); const path = require('path');
+    let explain = false, jsonMode = false, stateFile = null, emit = false, input = '';
+    for (let i = 0; i < argv.length; i++) {
+      const a = argv[i];
+      if (a === '--explain') explain = true;
+      else if (a === '--json') jsonMode = true;
+      else if (a === '--state') stateFile = argv[++i];
+      else if (a === '--emit') emit = true;
+      else if (a === '-h' || a === '--help') { console.log('node scripts/design-menu-dm2.js "DM2 v=2.0.0 base=..." [--json|--explain] | --state state.json [--emit]'); return 0; }
+      else input = (input ? input + ' ' : '') + a;
+    }
+    const menu = loadDataFromDisk(path.resolve(__dirname, '..'));
+    let result;
+    if (stateFile) {
+      const st = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+      const code = serializeState(st, { menu });
+      if (emit) { console.log(code); return 0; }
+      result = resolveDM2(code, { menu, explain });
+      result.code = code;
+      result.measure = measure(code);
+    } else {
+      result = resolveDM2(input, { menu, explain });
+      result.measure = measure(input);
+    }
+    if (!result.ok || jsonMode || explain) console.log(JSON.stringify(result, null, 2));
+    else console.log(formatSummary(result));
+    return result.ok ? 0 : 2;
+  }
+
+  const api = { PROTOCOL_VERSION, DEFAULT_DENSITY, DEFAULT_SCALE, pickVariant, parseDM2, listSlots, resolveDM2, resolveState, serializeState: serializeState, serializeDM2: serializeState, diffCodes, measure, loadDataFromDisk, buildFallback, formatSummary };
+  if (typeof require === 'function' && require.main === module) {
+    try { process.exitCode = cli(process.argv.slice(2)); } catch (e) { console.error(e && e.stack || e); process.exitCode = 1; }
+  }
+  return api;
+});

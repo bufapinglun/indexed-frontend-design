@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.0.0 — 2026-12-26
+
+- **首页先看图**：标题收为「挑一种设计」并把三步说明放回首次使用才展开的「怎么用」；搜索与分类合为一组，默认诚实显示「共 78 张」；搜「数字滚动」先给 CP-04 直达组件，再列使用它的 31 张卡。卡片只留同名构图差异一句和加入动作；恢复筛选与滚动。
+- **场景样板 v1**：WEB-01 × LAY-03 产品舞台、APP-01 任务清单、LAY-02 左文右物。新增可选 recipe 字段 `scene` / `slots` / `defaults`，稳定槽位包括 `hero.price`、`hero.buy`、`footer.buy`、`below.carousel`、`buy.toast`、`today.list`、`today.add`、`task.menu`、`split.buy`；同族按钮可独立换款。旧组件拼装渲染器保留为明确标注的「组件样本」回退。
+- **试玩 / 检查分离**：默认干净成品，只有进入检查才出现外描边、角标、组件 meta 与技术信息；试玩中按钮、任务表单和排序操作真正可用。手机端为「收起看全貌 / 半屏换款 / 全屏精调」三态底板；整卡加入移到顶栏；动效强度移入「动效」；组件索引折叠，恢复继承只在有局部改款时出现。
+- **我的菜单**：首屏先看当前选择的实际效果（组件-only 时直接看组件）；原始 vs 当前对照、实际添加的槽位、空维度合并为「添加其他维度」；清空可撤销。整卡提示词结构保持不变。
+- **DM2**：共享 UMD 解析器 / 序列化器 / CLI `scripts/design-menu-dm2.js`，协议 v=2.0.0 与清单 v3.0.0 分开。支持有序 ID、槽位非默认 diff、密度、JSON 字符串 note；未知字段/ID/槽位/款式或版本不匹配给字段错误和 DM1 回退，不做模糊猜测。`--explain` 提供 sources / alternatives / raw measures；不把站点 px 写进 token。旧 DM1 与旧款式 ID 保留。
+- **验证**：`studio-v3-verify.cjs` 52 项真实浏览器检查 + `design-menu-dm2.test.cjs` 25 项 resolver 检查；design-check PASS。
+
 ## v2.0.0 — 2026-12-26
 
 - **Design Menu Studio v2 — click-to-inspect.** Every block in the live preview is interactive; clicking one sets the active block, centres it, and fills the right inspector with **组件 / 设计 / 动效 / 事项** sections. Sections expose real tokens and provenance, motion presets with per-block replay, do/avoid/a11y notes, variant chips, density and type-scale tuning, and a sticky section jump strip.

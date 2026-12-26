@@ -6,7 +6,7 @@ A lean, index-driven Agent Skill for building and reviewing frontend UI with a n
 
 **Core idea:** do not dump a huge design spec or prewritten component code into `SKILL.md`. Instead, give every style, motion, component and layout a stable name/ID. A prompt can say `ST-02 Ink + MO-08 Toast Slide + CP-01 UiToast`, and the agent looks up only those entries, opens only their source files, then verifies the rendered page with Playwright screenshots.
 
-**New in v2.0 — Design Menu Studio v2:** open any of the 78 curated cards (20 websites, 20 apps, 12 layouts, 8 palettes, 8 type pairings, 10 references) into the deeper Studio. Click **any block in the left preview** to inspect that component on the right: **组件 / 设计 / 动效 / 事项** (component facts, real design tokens, motion presets and notes) — all editable. Switch between **20 component families / 100 variant styles**, tune density and type scale, pick a motion intensity or replay, then order ("点菜") a single component dish or add the whole card to a grouped My Menu and copy one `DM1` prompt. Web and App previews are the most detailed: an App phone shell, signature chips, per-card colour provenance and motion notes. Open <https://bufapinglun.github.io/indexed-frontend-design/design-menu.html>.
+**New in v3.0 — Design Menu Studio v3:** the home page is image-first (78 cards, truthful counts, direct component search). Three flagship scenes put components back into real pages: **WEB-01 × LAY-03 product stage**, **APP-01 task list** (working add / complete / reorder) and **LAY-02 split stage** reusing the same product data. Default is a clean **试玩** view; **检查** reveals outline, component path, variants and undo. Mobile uses a three-state bottom sheet (看全貌 / 半屏换款 / 全屏精调). My Menu leads with the actual effect, and a new **已安装 Skill · 短码** toggle exports DM2 (`DM2 v=2.0.0 base=WEB-01 layout=LAY-03 set=hero.buy@CP-12:outline density=compact`) through `scripts/design-menu-dm2.js`; DM1 remains for sessions without the skill.
 
 **中文简介：** 一个索引驱动的 Agent Skill——用命名图鉴、封闭设计 tokens 和真实 Playwright 渲染检查来构建/审阅前端 UI。v2.0 的 Design Menu Studio 可点击左边实时预览的任意组件，在右边的 **组件 / 设计 / 动效 / 事项** 四段检查器里逐项修改；内置 78 张带图卡片、20 个组件族 / 100 个款式、密度与字级微调、三档动效强度和重播。完整中文说明见 [README.zh-CN.md](./README.zh-CN.md)。
 
@@ -336,3 +336,15 @@ MIT — see [LICENSE](./LICENSE).
 The design-system rules in `references/official-sources.md` summarize publicly available official documentation from Apple Human Interface Guidelines, Google Material Design 3, Microsoft Fluent 2, IBM Carbon, Atlassian Design System and Ant Design. All product names and trademarks belong to their respective owners; this project is not affiliated with or endorsed by those companies.
 
 The Design Menu screenshots, page designs, logos, copy and brand fonts shown in `assets/menu/` belong to their respective owners and are included as design-research commentary only. They are **not** covered by this repository's MIT licence for reuse as product assets. Reference cards describe method only. The manifest records the source URL, capture date and credit for each card; [`REFERENCES.md`](./REFERENCES.md) collects them in one place.
+
+
+## DM2 resolver (v3)
+
+`scripts/design-menu-dm2.js` is a shared UMD resolver (CLI + browser) with strict, non-fuzzy field errors, an explicit DM1 fallback and `--explain` sources/alternatives/raw measures.
+
+```bash
+node scripts/design-menu-dm2.js "DM2 v=2.0.0 base=WEB-01 layout=LAY-03 set=hero.buy@CP-12:outline density=compact" --explain
+node scripts/design-menu-dm2.test.cjs
+```
+
+`v=2.0.0` is the DM2 protocol version, separate from the manifest version. Slots such as `hero.buy` and `footer.buy` are independent; the resolver returns the final composition, selected slots, token map, interaction constraints, code refs and conflicts. The full syntax and precedence notes are in [`references/design-menu.md`](./references/design-menu.md).

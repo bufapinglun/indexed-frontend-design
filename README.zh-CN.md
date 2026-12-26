@@ -6,7 +6,7 @@
 
 **核心思路：** 不把整本设计规范或预写组件代码塞进 `SKILL.md`。每个风格、动效、组件和版式都有稳定的名称/ID；提示词只要写 `ST-02 Ink + MO-08 Toast Slide + CP-01 UiToast`，agent 就只查命中的条目、只打开对应的源文件，再用真实截图验收。
 
-**v2.0 全新 Design Menu Studio：** 78 张带图卡片（20 个官网风格、20 个 App 界面、12 个页面版式、8 个配色、8 个字体气质、10 个参考书架条目）现在每张都能放大进入更深的 Studio：点左边实时预览里的任意组件块，右边就会出现对应的 **组件 / 设计 / 动效 / 事项** 四段检查器，四段都能改。20 个组件族现在有 **100 个款式**（原 54），可以切换款式、调密度与字级、选三档动效强度或重播，还能把单个款式「点菜」写进 prompt。官网与 App 的预览最深：App 有手机壳，卡片有签名标签、配色来源和动效备注。看中哪张就加哪张（最多 8 张），复制 `DM1` 给 agent。
+**v3.0 全新 Design Menu Studio：** 首页变成先看图：78 张卡片、诚实计数、搜「数字滚动」先给可直达的组件。三张样板把组件放回真实场景：**WEB-01 × LAY-03 产品舞台**、**APP-01 任务清单**（可新增 / 完成 / 移位）、**LAY-02 左文右物**（复用同一份商品数据）。默认是干净的**试玩**，进入**检查**才出现选区、当前对象路径、款式和恢复继承；手机端是「收起看全貌 / 半屏换款 / 全屏精调」底板。我的菜单先给实际效果，并新增 **已安装 Skill · 短码**：走 `scripts/design-menu-dm2.js` 同一个解析器导出 `DM2 v=2.0.0 base=WEB-01 layout=LAY-03 set=hero.buy@CP-12:outline density=compact`，没装 Skill 时继续用 DM1。
 
 在线查看：<https://bufapinglun.github.io/indexed-frontend-design/design-menu.html>
 
@@ -200,3 +200,14 @@ design-menu.manifest.json      Design Menu 数据真源（schema design-menu/1�
 - `references/official-sources.md` 的规则摘要来自 Apple HIG、Google Material Design 3、Microsoft Fluent 2、IBM Carbon、Atlassian Design System、Ant Design 的公开文档。产品名与商标归各自所有者，本项目与它们没有关联，也未获其背书。
 - `assets/menu/` 里的截图、页面设计、logo、文案与品牌字体归各自所有者，仅作为设计研究评论使用，**不适用** MIT 许可再作为产品素材使用。参考卡只描述方法；每张卡的来源 URL、采集说明、可信度与版权说明都记录在 manifest 与 [REFERENCES.md](./REFERENCES.md)。
 - 页面为静态本地优先：无远程字体、analytics 或 API 调用；选择与主题仅保存在 `localStorage`。`design-check.mjs` 只在本机 Chrome 运行并把截图/报告写到 `<project>/.design/`。
+
+## DM2 短码（v3）
+
+`scripts/design-menu-dm2.js` 同时是 CLI 和浏览器共用的 UMD 解析器；未知字段 / ID / 槽位 / 款式会返回具体字段错误和 DM1 回退，不做模糊匹配。`--explain` 给出 source / alternatives / raw measures。
+
+```bash
+node scripts/design-menu-dm2.js "DM2 v=2.0.0 base=WEB-01 layout=LAY-03 set=hero.buy@CP-12:outline density=compact" --explain
+node scripts/design-menu-dm2.test.cjs
+```
+
+`v=2.0.0` 是 DM2 协议版本，与清单版本分开。`hero.buy`、`footer.buy` 是各自独立的槽位；解析返回最终构图、槽位、token 映射、交互约束、代码位置与冲突。完整语法见 [`references/design-menu.md`](./references/design-menu.md)。

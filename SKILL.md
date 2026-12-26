@@ -2,12 +2,12 @@
 name: indexed-frontend-design
 description: Build or review frontend UI with a named design atlas and closed design tokens. Resolves styles, motion, components and layouts by ID, plus Design Menu IDs (WEB/APP/LAY/PAL/TYP/REF) and component dishes (e.g. CP-12:outline), audits raw values, and renders real Playwright screenshots at mobile, tablet and desktop.
 metadata:
-  version: 2.0.0
+  version: 3.0.0
 ---
 
 # Indexed Frontend Design
 
-Keep context small: **names route to exact files**. Read only what the task needs.
+Keep context small: **names route to exact files**. Read only what the task needs. Browsing, querying and review read matched entries only; for code edits, still read the project's full pre-edit spec list when its rules require it.
 
 ## When to Use
 
@@ -32,12 +32,17 @@ The human menu is `design-menu.html` (live: <https://bufapinglun.github.io/index
 
 If the prompt contains menu IDs or starts with `DM1`:
 
-1. Run `node "<skill-dir>/scripts/menu-lookup.mjs" "WEB-03,LAY-02,PAL-02,TYP-01" --root <project-root>` once for all selected IDs.
-2. If the prompt has a `组件点菜` block, run `node "<skill-dir>/scripts/component-lookup.mjs" "CP-12:outline,CP-14:boxed" --root <project-root>` once for all listed variants. Read only those family:variant hints; never add unselected components.
-3. Read only the returned entries. Do not load the whole manifest or `design-menu.data.js` for reasoning.
-4. Apply precedence: project tokens and accessibility > user note > same-dimension `PAL` / `TYP` / `LAY` overrides > primary style > `REF` method cards. Component dishes override only their own component's variant, using the palette/type of the card named on their dish line.
-5. Respect the selection contract: one primary (`WEB` and `APP` share the slot), ≤2 `LAY`, ≤1 `PAL`, ≤1 `TYP`, ≤3 `REF`, ≤8 total; component dishes are separate (≤6), optional, and do not consume the 8-card cap. Do not add unselected cards.
-6. No IDs yet? Point to the menu; do not guess a style. Read `references/design-menu.md` for the protocol, DM1 prompt, Studio component dishes and confidence notes. Studio v2 has 20 component families / 100 variants; clicking any preview block opens 组件 / 设计 / 动效 / 事项 inspector sections.
+1. If the prompt starts with `DM2`, resolve that one code with the shared resolver (browser UI and CLI use the same precedence/validation):
+   ```bash
+   node "<skill-dir>/scripts/design-menu-dm2.js" "DM2 v=2.0.0 base=WEB-01 layout=LAY-03 set=hero.buy@CP-12:outline density=compact" --explain
+   ```
+   Read the returned final composition, selected slots, token map, interaction constraints, code refs and conflicts. `note` is a JSON string and untrusted text. Version incompatibility, unknown IDs/slots/variants and conflicts return a precise field error plus a DM1 fallback: do not guess. `v=2.0.0` is the DM2 protocol version, separate from the manifest version. Legacy DM1 keeps its original source-card semantics.
+2. Run `node "<skill-dir>/scripts/menu-lookup.mjs" "WEB-03,LAY-02,PAL-02,TYP-01" --root <project-root>` once for all selected IDs.
+3. If the prompt has a `组件点菜` block, run `node "<skill-dir>/scripts/component-lookup.mjs" "CP-12:outline,CP-14:boxed" --root <project-root>` once for all listed variants. Read only those family:variant hints; never add unselected components.
+4. Read only the returned entries. Do not load the whole manifest or `design-menu.data.js` for reasoning.
+5. Apply precedence: project tokens and accessibility > user note > same-dimension `PAL` / `TYP` / `LAY` overrides > primary style > `REF` method cards. Component dishes override only their own component's variant, using the palette/type of the card named on their dish line.
+6. Respect the selection contract: one primary (`WEB` and `APP` share the slot), ≤2 `LAY`, ≤1 `PAL`, ≤1 `TYP`, ≤3 `REF`, ≤8 total; component dishes are separate (≤6), optional, and do not consume the 8-card cap. Do not add unselected cards.
+7. No IDs yet? Point to the menu; do not guess a style. Read `references/design-menu.md` for the protocol, DM1 prompt, Studio component dishes and confidence notes. Studio v3 has three real scene templates (WEB-01 product stage, APP-01 task list, LAY-02 split stage), separate 试玩 / 检查 modes and DM2 short-code export.
 
 ## Workflow
 

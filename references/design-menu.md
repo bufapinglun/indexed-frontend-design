@@ -3,7 +3,7 @@
 A "点菜" layer for frontend design. The human sees pictures, picks a few cards and copies one prompt. The agent resolves only the picked IDs with `menu-lookup.mjs`, then applies the project's own tokens and rules.
 
 - Live page: <https://bufapinglun.github.io/indexed-frontend-design/design-menu.html>
-- Source of truth: `design-menu.manifest.json` (schema `design-menu/1`, v2.0.0, 78 entries)
+- Source of truth: `design-menu.manifest.json` (schema `design-menu/1`, v3.0.0, 78 entries)
 - Human menu: `design-menu.html` + `design-menu.css` + `design-menu.js` + generated `design-menu.data.js`
 - Studio: `design-studio.css` + `design-studio.js` (split live preview, component picker, enlarged details)
 - Component dishes: `design-menu.components.json` (schema `design-menu-components/1`, 20 families, 100 variant styles, 78 recipes)
@@ -146,3 +146,30 @@ Privacy: the page stores only `dm.theme`, `design-menu-v1` (cards) and `design-m
 ## Copyright and use
 
 Screenshots, page designs, trademarks, logos and copy visible in them belong to their respective owners. They are included for design research commentary only. The cards are not stock assets: do **not** reuse the screenshots, copy the brand logos or text, bundle brand fonts, or treat the reference shelf as a replacement style. Reference cards (`REF-*`) describe method only and never add a visual style on their own. The code in this repository is MIT-licensed; that licence does not extend to the third-party visual material.
+
+## v3.0 Studio: scenes, slots and DM2
+
+- **Three real scene templates.** `WEB-01` is a product stage (price, primary buy, below-fold carousel, footer buy, toast); `APP-01` is a live task-list demo (add, complete, move, per-row menu); `LAY-02` is a split product stage. They are rendered from the same shared product/task sample data. Other cards keep the labelled legacy recipe renderer as a component sample.
+- **Stable slot paths.** The opt-in recipe fields are `scene`, `slots` and `defaults`; the generated entry copies them. For example WEB-01 has `hero.price`, `hero.buy`, `below.carousel`, `footer.buy`, `buy.toast`. A same-family primary and footer button can therefore take different variants. `WEB-01 + LAY-02` is the split stage and exposes only `split.buy`.
+- **Try vs inspect.** The default preview is clean and interactive. `检查` adds the outline, path, variant picker, "恢复继承" and collapsed component index. Inspect is not the default preview chrome.
+- **My Menu first shows the actual effect.** It renders the chosen primary/layout scene or the chosen component-only sample from current data before the prompt. The old/new summary, merged empty dimensions and 8-second undo remain.
+- **DM2 after the installed Skill.** My Menu offers `通用说明 DM1` (unchanged, no-Skill fallback) and `已安装 Skill · 短码`.
+
+```text
+DM2 v=2.0.0 base=WEB-01 layout=LAY-03 set=hero.buy@CP-12:outline density=compact
+```
+
+Fields: `v` (protocol, currently **2.0.0**, separate from manifest version), `base` (source card or primary), ordered `layout`/`refs` lists, optional `palette`/`type`, repeated `set=<slot>@<CP-xx>:<variant>`, optional `density`/`scale`, and `note` as a JSON string. A component-only short code still names its source card with `base=WEB-01`; pass the changed slot in `set`. It does not add a slotless "components" array.
+
+```bash
+node scripts/design-menu-dm2.js "DM2 v=2.0.0 base=WEB-01 layout=LAY-03 set=hero.buy@CP-12:outline density=compact"
+node scripts/design-menu-dm2.js "<same code>" --json       # full structured result
+node scripts/design-menu-dm2.js "<same code>" --explain    # + sources, alternatives, raw measures
+node scripts/design-menu-dm2.test.cjs
+```
+
+The default CLI summary returns only final composition, selected slots, token map, constraints, code refs and conflicts. `--json` / `--explain` add implementation detail; raw site px measures stay there and never become project tokens. Unknown fields/IDs/slots/variants, a version mismatch or conflicting declarations return a precise `field: message` error and a DM1 fallback; no fuzzy matching is attempted. A same-version change to exactly one variant returns both a `DM2 v=… base=… set=…` delta and a full self-contained code for a fresh session.
+
+Precedence is one shared helper (`pickVariant`): explicit slot pick > family/global component pick > the slot's scene default > family default. The Studio preview calls it, the UI export calls the same serializer and resolver, and `/scripts/design-menu-dm2.js` is also the Node CLI. Effective uniqueness and default-vs-slot conflicts are reported rather than silently dropped.
+
+Measured by the real UI in `.design/verification/dm2-compare.json` (only-component / one-card+button / full config): copied text 525→50, 583→50, 1128→354 characters; including the respective lookup/resolver tool output, total characters 948→462, 2285→462, 7325→1668 (51.3%, 79.8%, 77.2% lower). These are Unicode terminal characters, not model tokens — no tokenizer was bundled or invoked; cache is not measured.
