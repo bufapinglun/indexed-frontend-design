@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.6.0 — 2026-12-26
+
+- **DM2 2.1.0 / component-only scope.** `scope=component from=WEB-01 pick=CP-12:outline` preserves a borrowed component without pretending a whole page was chosen. Page-level borrows use `from/pick` with optional `@slot`; an omitted slot is returned as **pending**, never guessed. `carry=palette` records explicit source-color carry and `motion=` records the chosen strength. Existing v2.0.0 page codes remain readable; new fields are rejected under old versions. The exporter now compares intended scope/components/positions/carry against the resolver and falls back to DM1 with differences instead of announcing a lossy success.
+- **DM1 matches the preview.** Slot overrides now appear as 局部覆盖 with exact slot paths; component lines show placed target vs pending. Switching to LAY-02 migrates one unambiguous main-buy pick (hero.buy→split.buy) with an undo toast; ambiguous candidates require an explicit position. Hidden/pending intent is never silently dropped.
+- **Lookup and preview parity.** `component-lookup.mjs` shares `variantMeta`, so `CP-12:outline+pill+block` works and legacy comma/space lists remain. My Menu applies selected palette/type (contrast-checked semantic colors, real font stacks), density/scale/motion to the effect. Studio Try/原图 exit inspect fully; inspect cannot submit tasks; non-slot axis families now really change; streak: direct component hits prefer a card that renders the block.
+- **WEB-03 workbench + inspect parity.** WEB-03 is now a real workbench scene over APP-01's tasks (list status/date, command palette filter/Enter/Esc, mobile bottom panel) with slots `workbench.action` / `workbench.list`; a WEB-01 CP-12 borrow auto-binds when the target has one same-family slot and renders `outline+pill`. Inspect reveals the selected block inside the studio viewport at 320/375/768/1440, page-level carry changes the real target accent, ambiguous layout migrations toast, and family-axis combos/inactive layout slots survive reload. Direct hits prefer cards that really render the block; search-hit Escape restores focus.
+- **Home clarity.** Section jumps account for the measured sticky toolbar so headings are no longer hidden; zero-match jumps disappear during search; Studio toolbar wraps at 320px without clipping its close button.
+- Tests: DM2 44 checks, Studio UI 94 checks, design-check PASS 0 errors / 0 warnings.
+
 ## v3.5.0 — 2026-12-26
 
 - **Cross-card borrow now separates variant from source palette.** Borrowed components default to the site's neutral theme (no source palette or source font). Each picked component has a `连来源配色` checkbox; only ticked components receive their source card's palette variables. The flag persists in component state, is included in clear/undo, and restores focus after toggling.

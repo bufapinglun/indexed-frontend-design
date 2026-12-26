@@ -3,7 +3,7 @@
 A "点菜" layer for frontend design. The human sees pictures, picks a few cards and copies one prompt. The agent resolves only the picked IDs with `menu-lookup.mjs`, then applies the project's own tokens and rules.
 
 - Live page: <https://bufapinglun.github.io/indexed-frontend-design/design-menu.html>
-- Source of truth: `design-menu.manifest.json` (schema `design-menu/1`, v3.5.0, 78 entries)
+- Source of truth: `design-menu.manifest.json` (schema `design-menu/1`, v3.6.0, 78 entries)
 - Human menu: `design-menu.html` + `design-menu.css` + `design-menu.js` + generated `design-menu.data.js`
 - Studio: `design-studio.css` + `design-studio.js` (split live preview, component picker, enlarged details)
 - Component dishes: `design-menu.components.json` (schema `design-menu-components/1`, 20 families, 100 variant styles, 78 recipes)
@@ -53,7 +53,7 @@ If a prompt starts with `设计菜单 DM1` or contains IDs such as `WEB-03`, `AP
 7. No dimension selected? Keep the project's tokens or the primary style. Do not invent a second system.
 8. The menu does not overrule the project's existing design system. A primary card is a *direction*, not a licence to change tokens, ignore WCAG, or bring in another token scale.
 
-A DM1 prompt also contains the hard constraints: use the project's tokens/`.ds-*` classes only; no raw px/colour/inline style/CDN; targets ≥44 px; mobile first; do not copy logos, screenshots, illustrations, copy or font files. The page caps the user's extra note at 80 characters. Current worst case after Studio v2: 8 cards + 6 component dishes + 80-character note = 1531 characters, or 1578 with non-default tuning (8 cards without dishes: 1018 / 1097) — inside the 1600-character hard cap. The count turns warning-coloured if a future manifest change goes over; do not deliver a longer prompt.
+A DM1 prompt also contains the hard constraints: use the project's tokens/`.ds-*` classes only; no raw px/colour/inline style/CDN; targets ≥44 px; mobile first; do not copy logos, screenshots, illustrations, copy or font files. The page caps the user's extra note at 80 characters. **1600 characters is a warning line, not a hard cap**: a legal 8-card + 6-component + slot-override + 80-char note + tuning state can exceed it; the count turns warning-coloured but copying stays available. Counts are Unicode characters, not tokens; no tokenizer is bundled. Do not present the over-limit prompt as a failed or token-budgeted prompt.
 
 ## Studio: live preview and component dishes
 
@@ -141,7 +141,7 @@ Known gaps as of 2026-12-25 (v2.0.0): every one of the 78 entries has a cover. `
    The same page is checked at 320 / 375 / 768 / 1440 and paper / ink. Re-run after any visual change.
 5. Bump the manifest `version` for content changes and the skill `metadata.version` for skill changes. The page reads the manifest at build time only; it makes no network calls.
 
-Privacy: the page stores only `dm.theme`, `design-menu-v1` (cards) and `design-menu-components-v1` (component variants + dishes) in `localStorage`; there is no analytics or remote font. No private paths, emails, tokens or project names are part of the package. All screenshots were captured or fetched from public pages on 2026-12-25; `source_credit` and `source_url` identify each source.
+Privacy: the page stores only local UI state (theme, card selection, component picks, slot overrides, tuning, guide/browse position) in `localStorage`; there is no analytics or remote font. No private paths, emails, tokens or project names are part of the package. All screenshots were captured or fetched from public pages on 2026-12-25; `source_credit` and `source_url` identify each source.
 
 ## Copyright and use
 
@@ -159,7 +159,7 @@ Screenshots, page designs, trademarks, logos and copy visible in them belong to 
 DM2 v=2.0.0 base=WEB-01 layout=LAY-03 set=hero.buy@CP-12:outline density=compact
 ```
 
-Fields: `v` (protocol, currently **2.0.0**, separate from manifest version), `base` (source card or primary), ordered `layout`/`refs` lists, optional `palette`/`type`, repeated `set=<slot>@<CP-xx>:<variant>`, optional `density`/`scale`, and `note` as a JSON string. A component-only short code still names its source card with `base=WEB-01`; pass the changed slot in `set`. It does not add a slotless "components" array.
+Fields in **v2.1.0**: `v`, `scope=component|page` (page is the default), `base` for page scope, ordered `layout`/`refs`, optional `palette`/`type`, repeated `set=<slot>@<CP-xx>:<variant>`, optional `density`/`scale`/`motion=calm|expressive`, and JSON `note`. Borrowed components are explicit: `from=WEB-01 pick=CP-12:outline+pill` for component-only scope (no `base`, never a full page), or on a page `base=WEB-03 from=WEB-01 pick=CP-12:outline[@slot]`. An omitted `@slot` is a **pending** component (never infer a target). `carry=palette` is the single explicit source-palette flag. v2.0.0 page syntax is still accepted; `scope/from/pick/carry/motion` require v2.1.0. The default CLI summary is concise; `--json` / `--explain` are for debugging.
 
 ```bash
 node scripts/design-menu-dm2.js "DM2 v=2.0.0 base=WEB-01 layout=LAY-03 set=hero.buy@CP-12:outline density=compact"
@@ -172,7 +172,7 @@ The default CLI summary returns only final composition, selected slots, token ma
 
 Precedence is one shared helper (`pickVariant`): explicit slot pick > family/global component pick > the slot's scene default > family default. The Studio preview calls it, the UI export calls the same serializer and resolver, and `/scripts/design-menu-dm2.js` is also the Node CLI. Effective uniqueness and default-vs-slot conflicts are reported rather than silently dropped.
 
-Measured by the real UI in `.design/verification/dm2-compare.json` (only-component / one-card+button / full config): copied text 525→50, 583→50, 1128→354 characters; including the respective lookup/resolver tool output, total characters 948→462, 2285→462, 7325→1668 (51.3%, 79.8%, 77.2% lower). These are Unicode terminal characters, not model tokens — no tokenizer was bundled or invoked; cache is not measured.
+Measured by the real UI in `.design/verification/dm2-compare.json` (only-component / one-card+button / full config): copied text 592→58, 706→90, 1333→354 characters; including the respective lookup/resolver tool output, total characters 1015→309, 2408→547, 7530→1794 (69.6%, 77.3%, 76.2% lower). The compare checks scope and component identities, not just slot deltas. These are Unicode terminal characters, not model tokens — no tokenizer was bundled or invoked; cache is not measured.
 
 ### CP-12 composable axes (v3.1)
 
@@ -204,6 +204,8 @@ Source chips now separate **本站实现** (for trialable MO presets) from **静
 
 ### Cross-card borrow and filtered-origin close (v3.5)
 
-Borrowing a component from another card is **variant-only by default**: its preview uses the site's neutral `.dmp` theme (no source card palette or source font). Each picked component in 我的菜单 has a `连来源配色` checkbox; only checked components get that source card's palette CSS variables. The flag is persisted with the component cart, survives reload, is cleared/restored with 清空/撤销, and does not carry source typography. DM1 marks the exact borrowed item `〔连来源配色〕` and names `entry/CP` scope; otherwise it says `来源配色/字体：不携带`. DM2 currently cannot express component-cart or per-component palette carry, so it returns a specific error and DM1 fallback instead of silently dropping the choice.
+Borrowing a component from another card is **variant-only by default**: its preview uses the site's neutral `.dmp` theme (no source card palette or source font). Each picked component in 我的菜单 has a `连来源配色` checkbox; only checked components get that source card's palette CSS variables. The flag is persisted with the component cart, survives reload, is cleared/restored with 清空/撤销, and does not carry source typography. DM1 marks the exact borrowed item `〔连来源配色〕` and names `entry/CP` scope; otherwise it says `来源配色/字体：不携带`.
+
+**v3.6 / DM2 2.1.0 update:** component-only requests now use `scope=component from=<source> pick=<CP:variant>` and must not get a page `base`. Page-level borrows add `from/pick` (with optional `@slot`; without it the resolver returns the component as pending), and `carry=palette` records source-color carry. The UI auto-binds a cross-card borrow only when the target has exactly one slot of that family (for example WEB-03 `workbench.action`); multiple candidates stay pending for an explicit choice. DM2's effective scope/components/positions are compared with the chosen state before export; a lossy round-trip falls back to DM1 with the differences listed rather than reporting success. `scope/from/pick/carry/motion` are rejected under v2.0.0, while existing v2.0.0 page codes still resolve unchanged. DM1 now includes local slot overrides (`局部覆盖`) and pending-placement notes. Switching to LAY-02 migrates a single unambiguous main-buy pick (hero.buy→split.buy) with an undoable toast; ambiguous candidates require an explicit choice. `--json` returns page-level `tokenMap` plus `componentTokenMap` entries (`source` + semantic `colors`) for each carried pick. Both lookups use the shared `variantMeta`, so `component-lookup.mjs "CP-12:outline+pill+block"` works and comma/space multi-lookups remain.
 
 Closing a detail while its origin card has been hidden by search/筛选 no longer tries to focus hidden content. The origin card briefly fades out (`data-dm-origin-fade="running"`), focus goes to `#dm-search`, and `applyFilters` restores the filtered hidden state and count after the fade.

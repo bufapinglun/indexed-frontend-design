@@ -2,8 +2,8 @@
 window.DESIGN_MENU = {
   "schema": "design-menu/1",
   "name": "Design Menu / 设计菜单",
-  "version": "3.5.0",
-  "skill_version": "3.5.0",
+  "version": "3.6.0",
+  "skill_version": "3.6.0",
   "generated_at": "2026-12-25",
   "prompt_format": "DM1",
   "page": "design-menu.html",
@@ -463,6 +463,25 @@ window.DESIGN_MENU = {
       "source_credit": "Screenshot captured from https://linear.app/ on 2026-12-25; all trademarks and content belong to Linear. Used for design research only.",
       "confidence": "high",
       "notes": "2026-12-25 09:04 UTC，英语，1440×900；无 Cookie 弹窗。body_bg 元数据为白色但首屏实为黑画布，以截图为准；h1 44px/590/-0.44px；motion 为静态推断。",
+      "scene": "workbench",
+      "slots": [
+        {
+          "id": "workbench.action",
+          "family": "button",
+          "label": "顶部搜索按钮",
+          "default": "solid"
+        },
+        {
+          "id": "workbench.list",
+          "family": "table",
+          "label": "任务列表",
+          "default": "comfortable"
+        }
+      ],
+      "defaults": {
+        "workbench.action": "solid",
+        "workbench.list": "comfortable"
+      },
       "components": [
         "command",
         "table",
@@ -6289,7 +6308,7 @@ window.DESIGN_MENU = {
   ],
   "component_system": {
     "schema": "design-menu-components/1",
-    "version": "3.5.0",
+    "version": "3.6.0",
     "updated": "2026-12-26",
     "source": "Workspace atlas CP-01…CP-20 + design-system.css; recipes classified by subagents.",
     "note": "Component families add a live component sandbox on top of each Design Menu card. Recipes are recommended component sets, not a literal inventory of the source website.",

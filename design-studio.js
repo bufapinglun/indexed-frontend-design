@@ -170,6 +170,32 @@
     if (stacks.body) node.style.setProperty('--dmp-font-body', stacks.body);
   }
 
+  function applyThemeLayer(node, options) {
+    if (!node || !options) return;
+    const paletteEntry = options.paletteEntry;
+    if (paletteEntry) {
+      const theme = normalizeTheme(paletteEntry);
+      if (theme) {
+        for (const [key, value] of Object.entries({
+          '--dmp-bg': theme.bg, '--dmp-surface': theme.surface, '--dmp-ink': theme.ink,
+          '--dmp-muted': theme.muted, '--dmp-accent': theme.accent,
+          '--dmp-accent-text': theme.accentText, '--dmp-accent2': theme.accent2,
+          '--dmp-on-accent': theme.onAccent, '--dmp-on-accent2': theme.onAccent2,
+          '--dmp-line': theme.line, '--dmp-soft': theme.soft,
+        })) node.style.setProperty(key, value);
+        node.dataset.dmpTone = theme.dark ? 'dark' : 'light';
+        node.dataset.dmpPalette = paletteEntry.id || '';
+      }
+    }
+    const typeEntry = options.typeEntry;
+    if (typeEntry) {
+      const stacks = typeStacks(typeEntry);
+      if (stacks.display) node.style.setProperty('--dmp-font-display', stacks.display);
+      if (stacks.body) node.style.setProperty('--dmp-font-body', stacks.body);
+      node.dataset.dmpType = typeEntry.id || '';
+    }
+  }
+
   // ── Small shared render helpers ───────────────────────────────────────
   function btn(text, kind, arrow) {
     return `<span class="dmp-btn dmp-btn--${kind}">${esc(text)}${arrow ? ' <span class="dmp-arrow" aria-hidden="true">→</span>' : ''}</span>`;
@@ -795,12 +821,33 @@
     { id: 'task-5', text: '预约周末的展览', group: '稍后', done: false },
   ];
 
+  // Scene registry — a recipe names its scene (`entry.scene`) and each scene
+  // advertises the capabilities it really implements. Card-id checks remain
+  // only as a legacy fallback when older data has no `scene` field yet.
+  const SCENE_REGISTRY = {
+    'product-stage': { render: renderProductStage, capabilities: ['commerce', 'price', 'slots'] },
+    'task-list': { render: renderTaskList, capabilities: ['tasks', 'slots'] },
+    'split-stage': { render: renderSplitStage, capabilities: ['commerce', 'split', 'slots'] },
+    'workbench': { render: renderWorkbench, capabilities: ['tasks', 'command-search', 'filter', 'locate', 'dismiss', 'slots'] },
+  };
+  const SCENE_OVERRIDES = [
+    {
+      scene: 'split-stage',
+      matches: (entry, options) => entry.id === 'WEB-01' && ((options && options.layouts) || []).includes('LAY-02'),
+    },
+  ];
+  const LEGACY_SCENE_BY_ENTRY = Object.freeze({
+    'LAY-02': 'split-stage',
+    'WEB-01': 'product-stage',
+    'APP-01': 'task-list',
+  });
+
   function sceneKind(entry, options) {
     if (!entry) return null;
-    if (entry.id === 'LAY-02') return 'split-stage';
-    if (entry.id === 'WEB-01') return ((options && options.layouts) || []).includes('LAY-02') ? 'split-stage' : 'product-stage';
-    if (entry.id === 'APP-01') return 'task-list';
-    return null;
+    const override = SCENE_OVERRIDES.find((rule) => rule.matches(entry, options));
+    if (override) return override.scene;
+    const declared = entry.scene || LEGACY_SCENE_BY_ENTRY[entry.id] || null;
+    return declared && SCENE_REGISTRY[declared] ? declared : null;
   }
 
   function sceneThemeEntry(entry, options) {
@@ -1125,10 +1172,368 @@
     return root;
   }
 
+  // ── WEB-03 · dark workbench over the same task state as APP-01 ───────
+  let workbenchSeq = 0;
+  let workbenchDelegated = false;
+  const WORKBENCH_BOUND_DIALOGS = new WeakSet();
+
+  function workbenchStatus(task) {
+    if (task && task.done) return { key: 'done', label: '已完成' };
+    if (task && task.group === '稍后') return { key: 'later', label: '待开始' };
+    return { key: 'doing', label: '进行中' };
+  }
+  function workbenchDate(task) {
+    return task && task.group === '稍后' ? '12 月 28 日' : '12 月 26 日';
+  }
+  function workbenchSearchText(task) {
+    const status = workbenchStatus(task);
+    return [task.text, task.group, status.label, workbenchDate(task)].join(' ').toLowerCase();
+  }
+
+  function workbenchRootOf(target) {
+    if (!(target instanceof Element)) return null;
+    const root = target.closest('.dmp--scene-workbench');
+    if (!root) return null;
+    const dialog = root.closest('dialog');
+    return dialog && dialog.open ? root : null;
+  }
+
+  function setWorkbenchActive(root, item) {
+    const query = root.querySelector('[data-dmp-wb-query]');
+    for (const option of root.querySelectorAll('[data-dmp-wb-result]')) {
+      option.setAttribute('aria-selected', String(option === item));
+    }
+    if (!query) return;
+    if (item) query.setAttribute('aria-activedescendant', item.id);
+    else query.removeAttribute('aria-activedescendant');
+  }
+
+  function filterWorkbench(root) {
+    const query = root.querySelector('[data-dmp-wb-query]');
+    const count = root.querySelector('[data-dmp-wb-count]');
+    const empty = root.querySelector('[data-dmp-wb-empty]');
+    const items = Array.from(root.querySelectorAll('[data-dmp-wb-result]'));
+    const q = String(query ? query.value : '').trim().toLowerCase();
+    let matches = 0;
+    let firstMatch = null;
+    for (const item of items) {
+      const hit = !q || String(item.dataset.dmpWbSearch || '').includes(q);
+      item.hidden = !hit;
+      if (hit) {
+        matches += 1;
+        if (!firstMatch) firstMatch = item;
+      }
+    }
+    const prior = items.find((item) => item.getAttribute('aria-selected') === 'true' && !item.hidden);
+    setWorkbenchActive(root, prior || firstMatch || null);
+    if (count) count.textContent = q ? `${matches} 项匹配` : `${items.length} 项任务`;
+    if (empty) {
+      empty.hidden = matches > 0;
+      const title = empty.querySelector('.dmp-wb__noresult-title');
+      const text = empty.querySelector('.dmp-wb__noresult-text');
+      const clear = empty.querySelector('[data-dmp-wb-clear]');
+      if (title) title.textContent = items.length ? '没有匹配的任务' : '今天空了';
+      if (text) text.textContent = items.length ? '换个关键词，或清除筛选。' : '去喝杯水，也很好。';
+      if (clear) clear.hidden = !items.length;
+    }
+  }
+
+  function openWorkbench(root) {
+    const palette = root.querySelector('[data-dmp-wb-palette]');
+    const query = root.querySelector('[data-dmp-wb-query]');
+    if (!palette || !palette.hidden) return false;
+    palette.hidden = false;
+    root.dataset.dmpWbState = 'open';
+    const trigger = root.querySelector('[data-dmp-wb-open]');
+    if (trigger) trigger.setAttribute('aria-expanded', 'true');
+    if (query) query.value = '';
+    filterWorkbench(root);
+    if (query) query.focus({ preventScroll: true });
+    return true;
+  }
+
+  function closeWorkbench(root, options) {
+    const palette = root.querySelector('[data-dmp-wb-palette]');
+    if (!palette || palette.hidden) return false;
+    palette.hidden = true;
+    root.dataset.dmpWbState = 'closed';
+    const trigger = root.querySelector('[data-dmp-wb-open]');
+    if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    if (options && options.restoreFocus && trigger) trigger.focus({ preventScroll: true });
+    return true;
+  }
+
+  function locateWorkbenchTask(root, taskId) {
+    const rows = Array.from(root.querySelectorAll('[data-dmp-wb-row]'));
+    let row = null;
+    for (const item of rows) {
+      const on = item.dataset.dmpTaskId === taskId;
+      if (on) {
+        item.setAttribute('data-dmp-wb-located', taskId);
+        item.setAttribute('aria-current', 'true');
+        row = item;
+      } else {
+        item.removeAttribute('data-dmp-wb-located');
+        item.removeAttribute('aria-current');
+      }
+    }
+    const option = Array.from(root.querySelectorAll('[data-dmp-wb-result]'))
+      .find((item) => item.dataset.dmpTaskId === taskId);
+    if (option) setWorkbenchActive(root, option);
+    const live = root.querySelector('[data-dmp-wb-live]');
+    if (!row) {
+      if (live) live.textContent = '没有找到这条任务。';
+      return;
+    }
+    if (live) {
+      const title = row.querySelector('.dmp-wb__task');
+      live.textContent = `已定位：${title ? title.textContent : ''}`;
+    }
+    const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    row.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+  }
+
+  function moveWorkbenchActive(root, step) {
+    const visible = Array.from(root.querySelectorAll('[data-dmp-wb-result]')).filter((item) => !item.hidden);
+    if (!visible.length) return;
+    let at = visible.findIndex((item) => item.getAttribute('aria-selected') === 'true');
+    at = at < 0 ? 0 : (at + step + visible.length) % visible.length;
+    setWorkbenchActive(root, visible[at]);
+    visible[at].scrollIntoView({ block: 'nearest' });
+  }
+
+  function onWorkbenchClick(event) {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    const root = workbenchRootOf(target);
+    if (!root || root.dataset.dmpView === 'inspect') return;
+    if (target.closest('[data-dmp-wb-open]')) {
+      event.preventDefault();
+      event.stopPropagation();
+      const palette = root.querySelector('[data-dmp-wb-palette]');
+      if (palette && palette.hidden) openWorkbench(root);
+      else {
+        const query = root.querySelector('[data-dmp-wb-query]');
+        if (query) query.focus({ preventScroll: true });
+      }
+      return;
+    }
+    if (!target.closest('[data-dmp-wb-palette]')) return;
+    const close = target.closest('[data-dmp-wb-close]');
+    if (close) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeWorkbench(root, { restoreFocus: true });
+      return;
+    }
+    const clear = target.closest('[data-dmp-wb-clear]');
+    if (clear) {
+      event.preventDefault();
+      event.stopPropagation();
+      const query = root.querySelector('[data-dmp-wb-query]');
+      if (query) {
+        query.value = '';
+        filterWorkbench(root);
+        query.focus({ preventScroll: true });
+      }
+      return;
+    }
+    const result = target.closest('[data-dmp-wb-result]');
+    if (result && !result.hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      locateWorkbenchTask(root, result.dataset.dmpTaskId);
+    }
+  }
+
+  function onWorkbenchInput(event) {
+    const target = event.target;
+    if (!(target instanceof Element) || !target.matches('[data-dmp-wb-query]')) return;
+    const root = target.closest('.dmp--scene-workbench');
+    if (root) filterWorkbench(root);
+  }
+
+  function onWorkbenchKeydown(event) {
+    const target = event.target instanceof Element ? event.target : null;
+    const dialog = (target && target.closest('dialog')) || document.querySelector('dialog.dm-studio[open]');
+    if (!dialog || !dialog.open) return;
+    const root = dialog.querySelector('.dmp--scene-workbench');
+    if (!root || root.dataset.dmpView === 'inspect') return;
+    if ((event.metaKey || event.ctrlKey) && !event.altKey && String(event.key).toLowerCase() === 'k') {
+      event.preventDefault();
+      event.stopPropagation();
+      const palette = root.querySelector('[data-dmp-wb-palette]');
+      if (palette && palette.hidden) openWorkbench(root);
+      else {
+        const query = root.querySelector('[data-dmp-wb-query]');
+        if (query) query.focus({ preventScroll: true });
+      }
+      return;
+    }
+    if (!target || !target.matches('[data-dmp-wb-query]') || event.isComposing) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      moveWorkbenchActive(root, event.key === 'ArrowDown' ? 1 : -1);
+      return;
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      const active = root.querySelector('[data-dmp-wb-result][aria-selected="true"]');
+      if (active && !active.hidden) locateWorkbenchTask(root, active.dataset.dmpTaskId);
+    }
+  }
+
+  function wireWorkbenchDialog(dialog) {
+    if (!dialog || WORKBENCH_BOUND_DIALOGS.has(dialog)) return;
+    WORKBENCH_BOUND_DIALOGS.add(dialog);
+    // Capture beats design-menu.js' bubble cancel handler: first Esc only
+    // dismisses the palette (and returns focus); the next Esc reaches Studio.
+    dialog.addEventListener('cancel', (event) => {
+      const root = dialog.querySelector('.dmp--scene-workbench');
+      if (!root) return;
+      const palette = root.querySelector('[data-dmp-wb-palette]');
+      if (!palette || palette.hidden) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      closeWorkbench(root, { restoreFocus: true });
+    }, true);
+  }
+
+  function ensureWorkbenchDelegation() {
+    if (workbenchDelegated || typeof document === 'undefined') return;
+    workbenchDelegated = true;
+    // Escape is handled by the native dialog `cancel` capture so one key
+    // press can never both close the palette and the Studio.
+    document.addEventListener('click', onWorkbenchClick, true);
+    document.addEventListener('input', onWorkbenchInput);
+    document.addEventListener('keydown', onWorkbenchKeydown, true);
+  }
+
+  function renderWorkbench(entry, getVariant, options) {
+    const root = document.createElement('section');
+    root.className = 'dmp dmp--scene dmp--scene-workbench';
+    root.dataset.dmpEntry = entry.id;
+    root.dataset.dmpScene = 'workbench';
+    root.dataset.dmpWbState = 'closed';
+    applyTheme(root, entry);
+    const state = (options && options.sceneState) || {};
+    const tasks = Array.isArray(state.tasks) ? state.tasks : DEFAULT_TASKS;
+    const undone = tasks.filter((task) => !task.done).length;
+    const uid = 'dmp-wb-' + (++workbenchSeq);
+
+    const buttonFamily = FAMILIES.get('button');
+    const tableFamily = FAMILIES.get('table');
+    const actionVariant = sceneVariant(buttonFamily, getVariant, 'workbench.action');
+    const listVariant = sceneVariant(tableFamily, getVariant, 'workbench.list');
+    const actionMeta = sceneVariantMeta(buttonFamily, actionVariant);
+    const loading = !!(actionMeta && actionMeta.axes && actionMeta.axes.state === 'loading');
+    const actionClassList = window.DesignMenuDM2 && window.DesignMenuDM2.variantClassList
+      ? window.DesignMenuDM2.variantClassList(buttonFamily, actionVariant)
+      : ['dmp-actions--' + actionVariant];
+    const actionClasses = actionClassList.filter((name) => name.indexOf('dmp-actions--') === 0).map((name) => ' ' + name).join('');
+
+    const actionButton = `<div class="dmp-actions${actionClasses} dmp-wb__action">
+      <button class="dmp-btn dmp-btn--primary dmp-wb__search${loading ? ' dmp-btn--loading' : ''}" type="button" data-dmp-wb-open aria-haspopup="dialog" aria-controls="${uid}-palette" aria-expanded="false"${loading ? ' disabled aria-busy="true"' : ''}>
+        <span class="dmp-wb__searchicon" aria-hidden="true">⌕</span>
+        <span class="dmp-wb__searchlabel">${loading ? '处理中…' : '搜索任务'}</span>
+        ${loading ? '<span class="dmp-spinner" aria-hidden="true"></span>' : '<span class="dmp-wb__searchkey" aria-hidden="true">⌘K</span>'}
+      </button>
+    </div>`;
+
+    const resultItems = tasks.map((task, index) => {
+      const status = workbenchStatus(task);
+      return `<li class="dmp-wb__result" role="option" id="${uid}-opt-${index}" data-dmp-wb-result data-dmp-task-id="${esc(task.id)}" data-dmp-wb-search="${esc(workbenchSearchText(task))}" aria-selected="${index === 0 ? 'true' : 'false'}">
+        <span class="dmp-wb__resultmark" aria-hidden="true">${task.done ? '✓' : '›'}</span>
+        <span class="dmp-wb__resulttitle">${esc(task.text)}</span>
+        <span class="dmp-wb__resultmeta">${esc(task.group)} · ${esc(status.label)}</span>
+        <span class="dmp-wb__resultenter" aria-hidden="true">↵</span>
+      </li>`;
+    }).join('');
+
+    const rowItems = tasks.map((task) => {
+      const status = workbenchStatus(task);
+      return `<li class="dmp-wb__row${task.done ? ' is-done' : ''}" data-dmp-wb-row data-dmp-task-id="${esc(task.id)}" data-dmp-wb-status="${status.key}" tabindex="-1">
+        <span class="dmp-wb__tick" aria-hidden="true">${task.done ? '✓' : ''}</span>
+        <span class="dmp-wb__task">${esc(task.text)}</span>
+        <span class="dmp-wb__status dmp-wb__status--${status.key}"><span class="dmp-wb__dot" aria-hidden="true"></span>${esc(status.label)}</span>
+        <span class="dmp-wb__date">${esc(workbenchDate(task))}</span>
+      </li>`;
+    }).join('');
+
+    const palette = `<div class="dmp-wb__palette" id="${uid}-palette" data-dmp-wb-palette role="dialog" aria-label="任务命令面板" hidden>
+      <div class="dmp-wb__querybar">
+        <span class="dmp-wb__qicon" aria-hidden="true">⌕</span>
+        <input class="dmp-wb__query" id="${uid}-query" data-dmp-wb-query type="text" role="combobox" aria-label="搜索任务" aria-expanded="true" aria-controls="${uid}-results" aria-autocomplete="list" aria-activedescendant="${tasks.length ? uid + '-opt-0' : ''}" autocomplete="off" spellcheck="false" placeholder="搜索任务…">
+        <button class="dmp-wb__close" type="button" data-dmp-wb-close aria-label="关闭命令面板"><span aria-hidden="true">×</span></button>
+      </div>
+      <p class="dmp-wb__count" data-dmp-wb-count aria-live="polite">${tasks.length} 项任务</p>
+      <ul class="dmp-wb__results" id="${uid}-results" role="listbox" aria-label="任务结果">${resultItems}</ul>
+      <div class="dmp-wb__noresult" data-dmp-wb-empty hidden>
+        <p class="dmp-wb__noresult-title">没有匹配的任务</p>
+        <p class="dmp-wb__noresult-text">换个关键词，或清除筛选。</p>
+        <button class="dmp-wb__clearbtn" type="button" data-dmp-wb-clear>清除关键词</button>
+      </div>
+      <div class="dmp-wb__palettefoot" aria-hidden="true">
+        <span><span class="dmp-wb__key">↑</span><span class="dmp-wb__key">↓</span> 选择</span>
+        <span><span class="dmp-wb__key">↵</span> 定位</span>
+        <span><span class="dmp-wb__key">esc</span> 关闭</span>
+      </div>
+    </div>`;
+
+    const listBody = `<div class="dmp-wb__board dmp-wb__board--${esc(listVariant)}">
+      <div class="dmp-wb__listhead">
+        <div class="dmp-wb__listtitle">
+          <h3 class="dmp-wb__listname">全部任务</h3>
+          <span class="dmp-wb__countsum">${undone} 件未完成 · 共 ${tasks.length} 件</span>
+        </div>
+        <span class="dmp-wb__listhint" aria-hidden="true"><span class="dmp-wb__key">⌘</span><span class="dmp-wb__key">K</span> 搜索</span>
+      </div>
+      <div class="dmp-wb__colhead" aria-hidden="true"><span></span><span>任务</span><span>状态</span><span>日期</span></div>
+      <ul class="dmp-wb__rows" aria-label="任务列表">${rowItems}</ul>
+      ${tasks.length ? '' : '<p class="dmp-wb__boardempty">今天空了。去喝杯水，也很好。</p>'}
+    </div>`;
+
+    const actionBlock = buttonFamily
+      ? sceneBlock(entry, buttonFamily, actionVariant, actionButton, { slot: 'workbench.action', className: 'dmp-wb__actionblock', interactive: true })
+      : '';
+    const listBlock = tableFamily
+      ? sceneBlock(entry, tableFamily, listVariant, listBody, { slot: 'workbench.list', className: 'dmp-wb__listblock', interactive: true })
+      : '';
+
+    root.innerHTML = `
+      <div class="dmp-wb">
+        <header class="dmp-wb__bar">
+          <span class="dmp-wb__brand"><span class="dmp-wb__mark" aria-hidden="true">M</span><span class="dmp-wb__brandname">Morrow</span><span class="dmp-wb__route" aria-hidden="true">/ 工作台</span></span>
+          <span class="dmp-wb__barmeta"><span class="dmp-wb__avatar" aria-hidden="true">林</span></span>
+        </header>
+        <div class="dmp-wb__body">
+          <div class="dmp-wb__headline">
+            <div class="dmp-wb__copy">
+              <p class="dmp-wb__eyebrow">12 月 26 日 · 周六</p>
+              <h2 class="dmp-wb__title">今天</h2>
+              <p class="dmp-wb__lead">把今天过成想要的样子。</p>
+            </div>
+            <div class="dmp-wb__actionwrap">${actionBlock}</div>
+            ${palette}
+          </div>
+          ${listBlock}
+          <p class="dmp-wb__live" role="status" aria-live="polite" data-dmp-wb-live></p>
+        </div>
+      </div>`;
+    root.setAttribute('aria-label', `WEB-03 暗色工作台：今天 ${undone} 件未完成。⌘K 打开命令面板，输入筛选，回车定位任务。`);
+
+    filterWorkbench(root);
+    ensureWorkbenchDelegation();
+    queueMicrotask(() => {
+      if (!root.isConnected) return;
+      wireWorkbenchDialog(root.closest('dialog'));
+    });
+    return root;
+  }
+
   function renderScene(entry, getVariant, options, kind) {
-    if (kind === 'task-list') return renderTaskList(entry, getVariant, options);
-    if (kind === 'split-stage') return renderSplitStage(entry, getVariant, options);
-    return renderProductStage(entry, getVariant, options);
+    const scene = SCENE_REGISTRY[kind] || SCENE_REGISTRY['product-stage'];
+    return scene.render(entry, getVariant, options);
   }
 
   function block(entry, family, index, variant, body, options) {
@@ -1186,8 +1591,13 @@
     theme: normalizeTheme,
     renderPreview,
     renderFamilyMarkup,
+    applyThemeLayer,
     blockMarkup: block,
     sceneKind,
+    sceneCapabilities: (entry, options) => {
+      const kind = sceneKind(entry, options);
+      return kind ? SCENE_REGISTRY[kind].capabilities.slice() : [];
+    },
     sceneVariants: { DEFAULT_TASKS, PRODUCT },
   };
 })();

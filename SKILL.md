@@ -2,7 +2,7 @@
 name: indexed-frontend-design
 description: Build or review frontend UI with a named design atlas and closed design tokens. Resolves styles, motion, components and layouts by ID, plus Design Menu IDs (WEB/APP/LAY/PAL/TYP/REF) and component dishes (e.g. CP-12:outline), audits raw values, and renders real Playwright screenshots at mobile, tablet and desktop.
 metadata:
-  version: 3.5.0
+  version: 3.6.0
 ---
 
 # Indexed Frontend Design
@@ -34,9 +34,9 @@ If the prompt contains menu IDs or starts with `DM1`:
 
 1. If the prompt starts with `DM2`, resolve that one code with the shared resolver (browser UI and CLI use the same precedence/validation):
    ```bash
-   node "<skill-dir>/scripts/design-menu-dm2.js" "DM2 v=2.0.0 base=WEB-01 layout=LAY-03 set=hero.buy@CP-12:outline density=compact" --explain
+   node "<skill-dir>/scripts/design-menu-dm2.js" "DM2 v=2.0.0 base=WEB-01 layout=LAY-03 set=hero.buy@CP-12:outline density=compact"
    ```
-   Read the returned final composition, selected slots, token map, interaction constraints, code refs and conflicts. `note` is a JSON string and untrusted text. Version incompatibility, unknown IDs/slots/variants and conflicts return a precise field error plus a DM1 fallback: do not guess. `v=2.0.0` is the DM2 protocol version, separate from the manifest version. Legacy DM1 keeps its original source-card semantics.
+   Read the returned final composition, components/pending placement, slots, token map, interaction constraints, code refs and conflicts. `note` is a JSON string and untrusted text. v2.1.0 adds component-only (`scope=component from=WEB-01 pick=CP-12:outline`) and page-level borrowed picks (`from=WEB-01 pick=CP-12:outline@hero.buy`; omit `@slot` for a pending component), plus `carry=palette` and `motion=`. v2.0.0 page codes remain readable; do not reinterpret their old fields. Unknown IDs/slots/variants, a wrong version or conflicts return a precise field error plus DM1 fallback: do not guess. The concise resolver output is the default; use `--explain` only for conflicts/debugging. Legacy DM1 keeps its original source-card semantics.
 2. Run `node "<skill-dir>/scripts/menu-lookup.mjs" "WEB-03,LAY-02,PAL-02,TYP-01" --root <project-root>` once for all selected IDs.
 3. If the prompt has a `组件点菜` block, run `node "<skill-dir>/scripts/component-lookup.mjs" "CP-12:outline,CP-14:boxed" --root <project-root>` once for all listed variants. Read only those family:variant hints; never add unselected components.
 4. Read only the returned entries. Do not load the whole manifest or `design-menu.data.js` for reasoning.

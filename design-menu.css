@@ -207,7 +207,7 @@
 }
 
 /* ── Sections ─────────────────────────────────────────────────────────── */
-.dm-section {
+.dm-section, #dm-how {
   scroll-margin-top: calc(var(--size-topbar) + var(--space-24));
 }
 
@@ -831,23 +831,30 @@
 
 .dm-guide__panel {
   position: fixed;
-  top: calc(var(--size-topbar) + var(--space-48));
+  top: calc(var(--size-topbar) + var(--space-8));
   right: var(--space-16);
   left: var(--space-16);
-  z-index: 30;
+  z-index: 40;
   display: flex;
   flex-direction: column;
-  gap: var(--space-12);
-  max-width: var(--prose-max);
-  margin-inline: auto;
-  padding: var(--space-16);
+  gap: var(--space-8);
+  padding: var(--space-12);
   border: var(--border-hairline) solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--color-surface);
   box-shadow: var(--shadow-2);
 }
 
-.dm-guide__panel .dm-steps { gap: var(--space-8); }
+.dm-guide__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
+.dm-guide__title { margin: 0; font-size: var(--font-size-14); line-height: var(--line-height-22); font-weight: var(--font-weight-semibold); }
+.dm-guide__close { flex: none; min-height: var(--control-md); padding: 0 var(--space-8); border: 0; background: transparent; color: var(--color-accent); font: inherit; font-size: var(--font-size-12); line-height: var(--line-height-16); cursor: pointer; }
+.dm-guide__panel .dm-steps { flex-wrap: nowrap; gap: var(--space-4); }
+.dm-guide__panel .dm-steps li { min-width: 0; padding: var(--space-4) var(--space-8); font-size: var(--font-size-12); line-height: var(--line-height-16); }
+.dm-guide__more { display: inline-flex; align-items: center; align-self: flex-start; min-height: var(--control-md); min-width: var(--control-md); white-space: nowrap; color: var(--color-accent); font-size: var(--font-size-12); line-height: var(--line-height-16); text-underline-offset: var(--space-4); }
+
+@media (min-width: 600px) {
+  .dm-guide__panel { position: absolute; top: calc(100% + var(--space-8)); right: auto; left: 0; width: calc(var(--size-sidebar) + var(--space-48)); max-width: calc(100vw - var(--space-32)); }
+}
 
 .dm-toolbar-wrap .dm-toolbar { padding-block: var(--space-12) var(--space-8); }
 .dm-toolbar-wrap .dm-jumps { padding-block: var(--space-4) var(--space-12); border-top: var(--border-hairline) solid var(--color-border); }

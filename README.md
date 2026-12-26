@@ -2,6 +2,8 @@
 
 **English** · [简体中文](./README.zh-CN.md)
 
+**New in v3.6 — DM2 2.1.0 / truthful borrows.** A borrowed component can now travel without its whole page: `DM2 v=2.1.0 scope=component from=WEB-01 pick=CP-12:outline` says only component/scope. Page-level borrows are explicit (`from`, `pick`, optional `@slot` target; no target stays pending), `carry=palette` carries colors only, and `motion=` records strength. The exporter cross-checks intended vs resolved components before success and falls back to DM1 with a diff list. My Menu preview now applies chosen palette and type; DM1 lists slot overrides. v2.0.0 page codes still resolve. **WEB-03** is now a real Linear-style workbench scene (shared task data, command palette filter/Enter/Esc, mobile bottom panel) with `workbench.action` / `workbench.list` slots; a WEB-01 CP-12 borrow binds to the single compatible button slot and visibly renders it. Inspect mode now reveals the selected block at 320–1440.
+
 A lean, index-driven Agent Skill for building and reviewing frontend UI with a named design atlas, closed design tokens and real rendered visual checks.
 
 **Core idea:** do not dump a huge design spec or prewritten component code into `SKILL.md`. Instead, give every style, motion, component and layout a stable name/ID. A prompt can say `ST-02 Ink + MO-08 Toast Slide + CP-01 UiToast`, and the agent looks up only those entries, opens only their source files, then verifies the rendered page with Playwright screenshots.
@@ -325,7 +327,7 @@ The public package is checked with:
 - full `design-check.mjs` on the starter page → PASS, 0 errors / 0 warnings, 8 renders (2 themes × 4 viewports)
 - full `design-check.mjs` on `design-menu.html` → PASS, 0 errors / 0 warnings, 8 renders (2 themes × 4 viewports; 320/375/768/1440)
 - 19 implementation references re-verified via GitHub API → all MIT; Studio reference links / `component-lookup` output covered by the interaction suite
-- DM1 prompt length: worst-case 8 cards + 6 component dishes + 80-char note = 1531 chars, under the 1600 hard cap; with non-default tuning (compact/display/expressive) it is 1578 chars (8 cards alone: 1018 / 1097 chars)
+- DM1 prompt length: 1600 characters is a warning line (characters, not tokens), not a hard cap. A fully loaded legal state (8 cards + 6 component dishes + slot overrides + 80-char note + tuning) can exceed it and turns warning-coloured; copying stays available.
 - interaction regression (92 Playwright checks, 0 console errors): selecting, replacing, deferred undo, section limits, prompt copy, search incl. component words, theme, localStorage; Studio open/close motion, preview-block click → four-section inspector, all 100 variants / 2,511 variant renders, density/type tuning, motion intensity + replay, grouped My Menu, reduced motion, 375/768 stacked scrolling, persistence and `component-lookup`
 - manual privacy scan for local paths, private project names, emails, tokens and credentials
 

@@ -87,6 +87,7 @@
   let browseSaveTimer = 0;
   let restoredScrollY = 0;
   const studioInspectedByEntry = new Map();
+  let studioRevealFrame = 0;
 
   const tabs = $('#dm-theme-toggle');
   const searchInput = $('#dm-search');
@@ -224,6 +225,89 @@
     if (slot && isKnownVariant(family, slot.default)) return slot.default;
     return getChosenVariant(entryId, familyId);
   }
+  function getDisplaySlotVariant(entryId, familyId, slotId) {
+    const raw = getSlotVariant(entryId, familyId, slotId);
+    const explicit = state.slotPicks[entryId] && state.slotPicks[entryId][slotId];
+    if (explicit) return raw;
+    if (entryId === state.selection.primary) {
+      const target = pickedComponents().find((item) => item.family.id === familyId && componentBorrowTarget(item) === slotId);
+      if (target) return target.variantId;
+    }
+    return raw;
+  }
+
+  function componentBorrowTarget(item) {
+    const primary = state.selection.primary;
+    if (!primary || !window.DesignMenuDM2) return null;
+    const metas = window.DesignMenuDM2.listSlots(primary, state.selection.layout, { menu: DATA });
+    if (item.slotId && metas.some((meta) => meta.id === item.slotId && meta.family === item.family.id)) return item.slotId;
+    if (item.entry.id === primary) {
+      const same = metas.filter((meta) => meta.family === item.family.id && getSlotVariant(primary, meta.family, meta.id) === item.variantId);
+      if (same.length === 1) return same[0].id;
+    }
+    // Across cards: bind only when the target exposes exactly one slot of this family.
+    // Two or more candidates stay pending for an explicit choice (never family-global replace).
+    const compatible = metas.filter((meta) => meta.family === item.family.id);
+    if (compatible.length === 1) return compatible[0].id;
+    return null;
+  }
+
+  function activeSlotOverrides() {
+    const baseId = state.selection.primary;
+    if (!baseId) return [];
+    const base = byId.get(baseId);
+    if (!base) return [];
+    const slots = window.DesignMenuDM2 && window.DesignMenuDM2.listSlots
+      ? window.DesignMenuDM2.listSlots(baseId, state.selection.layout, { menu: DATA })
+      : (base.slots || []);
+    const out = [];
+    for (const slot of slots) {
+      const family = familyOf(slot.family);
+      if (!family) continue;
+      const effective = getSlotVariant(baseId, slot.family, slot.id);
+      const def = slot.default && isKnownVariant(family, slot.default) ? slot.default : family.default_variant;
+      if (!effective || effective === def) continue;
+      const meta = dm2VariantMeta(family, effective);
+      out.push({ entryId: baseId, slot: slot.id, family: family.id, atlas: family.atlas_id, name: family.name_zh, variant: effective, label: meta ? meta.label : effective });
+    }
+    return out;
+  }
+
+  function migrateSlotPicksForLayout(previousSelection) {
+    const baseId = state.selection.primary;
+    if (!baseId) return null;
+    const picks = state.slotPicks[baseId];
+    if (!picks) return null;
+    if (!window.DesignMenuDM2 || !window.DesignMenuDM2.listSlots) return null;
+    const oldSlots = window.DesignMenuDM2.listSlots(baseId, previousSelection.layout, { menu: DATA });
+    const newSlots = window.DesignMenuDM2.listSlots(baseId, state.selection.layout, { menu: DATA });
+    const byFamily = new Map();
+    for (const [slotId, variant] of Object.entries(picks)) {
+      if (newSlots.some((slot) => slot.id === slotId)) continue;
+      const oldSlot = oldSlots.find((slot) => slot.id === slotId);
+      if (!oldSlot) continue;
+      if (!byFamily.has(oldSlot.family)) byFamily.set(oldSlot.family, []);
+      byFamily.get(oldSlot.family).push({ slotId, variant });
+    }
+    const additions = {};
+    const migrated = [];
+    const blockers = [];
+    for (const [family, oldPicks] of byFamily) {
+      const candidates = newSlots.filter((slot) => slot.family === family && !picks[slot.id]);
+      if (oldPicks.length === 1 && candidates.length === 1) {
+        const oldPick = oldPicks[0];
+        additions[candidates[0].id] = oldPick.variant;
+        migrated.push({ from: oldPick.slotId, to: candidates[0].id, variant: oldPick.variant });
+      } else {
+        // Never replace by family globally. Keep old picks intact and let the user choose.
+        for (const oldPick of oldPicks) blockers.push({ from: oldPick.slotId, family, candidates: candidates.map((slot) => slot.id) });
+      }
+    }
+    if (Object.keys(additions).length) Object.assign(state.slotPicks[baseId], additions);
+    if (migrated.length) saveSlotPicks();
+    return { migrated, blockers };
+  }
+
   function slotMetaOf(entryId, slotId) {
     const entry = byId.get(entryId);
     let slot = entry ? (entry.slots || []).find((item) => item.id === slotId) : null;
@@ -234,6 +318,29 @@
       }
     }
     return slot || null;
+  }
+  // Stored picks must belong to this entry (or be part of the slots its
+  // active layout switches in). The global slotMetaOf fallback is for labels
+  // only; using it here leaks a same-named slot from another entry.
+  function entrySlotMeta(entryId, slotId) {
+    const entry = byId.get(entryId);
+    if (!entry || !slotId) return null;
+    const own = (entry.slots || []).find((slot) => slot.id === slotId);
+    if (own) return own;
+    if (!window.DesignMenuDM2 || !window.DesignMenuDM2.listSlots) return null;
+    const active = window.DesignMenuDM2.listSlots(entryId, state.selection.layout, { menu: DATA })
+      .find((slot) => slot.id === slotId);
+    if (active) return active;
+    // Keep a slot value from a temporarily removed layout so "旧值保留" survives reload;
+    // this still never accepts another entry's same-named slot.
+    if (entry.section === 'web' || entry.section === 'app') {
+      for (const layout of entries) {
+        if (layout.section !== 'layout') continue;
+        const slot = (layout.slots || []).find((item) => item.id === slotId);
+        if (slot) return slot;
+      }
+    }
+    return null;
   }
   function slotLabel(entry, slotId) {
     const slot = (entry && (entry.slots || []).find((item) => item.id === slotId)) || slotMetaOf(entry && entry.id, slotId);
@@ -278,6 +385,24 @@
     if (!root) return;
     root.dataset.dmpDensity = state.tuning.density;
     root.dataset.dmpScale = state.tuning.scale;
+    root.dataset.dmpMotion = currentMotionLevel();
+    if (window.DesignStudio && window.DesignStudio.applyThemeLayer) {
+      window.DesignStudio.applyThemeLayer(root, {
+        paletteEntry: state.selection.palette ? byId.get(state.selection.palette) : null,
+        typeEntry: state.selection.type ? byId.get(state.selection.type) : null,
+      });
+    }
+    applyComponentPaletteCarry(root);
+  }
+  function applyComponentPaletteCarry(root) {
+    if (!root || !window.DesignStudio || !window.DesignStudio.applyThemeLayer) return;
+    for (const item of pickedComponents()) {
+      if (!item.carryPalette) continue;
+      const target = componentBorrowTarget(item);
+      if (!target) continue;
+      const block = root.querySelector(`[data-dmp-family="${item.family.id}"][data-dmp-slot="${CSS.escape(target)}"]`);
+      if (block) window.DesignStudio.applyThemeLayer(block, { paletteEntry: item.entry });
+    }
   }
   function syncTuningUI() {
     for (const button of $$('[data-dm-tune]')) {
@@ -295,6 +420,7 @@
     if (studioLive) studioLive.textContent = key === 'density'
       ? `密度：${value === 'compact' ? '紧凑' : '舒适'}`
       : `字级：${value === 'compact' ? '小' : value === 'display' ? '大' : '标准'}`;
+    if (studioInspectMode) scheduleStudioReveal();
   }
   function currentMotionLevel() {
     return document.documentElement.dataset.motion || 'standard';
@@ -348,7 +474,9 @@
           const family = familyOf(familyId);
           if (!family) continue;
           const variantId = incoming[familyId];
-          if (family.variants.some((v) => v.id === variantId)) clean[familyId] = variantId;
+          if (!isKnownVariant(family, variantId)) continue;
+          const meta = dm2VariantMeta(family, variantId);
+          clean[familyId] = meta ? meta.id : variantId;
         }
         if (Object.keys(clean).length) picks[entry.id] = clean;
       }
@@ -371,7 +499,7 @@
       for (const key of cart) {
         const slotId = raw.cartSlots[key];
         const [entryId, familyId] = splitComponentKey(key);
-        const slot = slotId ? slotMetaOf(entryId, slotId) : null;
+        const slot = slotId ? entrySlotMeta(entryId, slotId) : null;
         if (!slot || slot.family !== familyId) continue;
         cartSlots[key] = slotId;
       }
@@ -391,7 +519,7 @@
       const entry = byId.get(entryId);
       if (!entry || !incoming || typeof incoming !== 'object') continue;
       for (const [slotId, variantId] of Object.entries(incoming)) {
-        const slot = slotMetaOf(entryId, slotId);
+        const slot = entrySlotMeta(entryId, slotId);
         const family = slot ? familyOf(slot.family) : null;
         const meta = family ? dm2VariantMeta(family, variantId) : null;
         if (!meta) continue;
@@ -612,11 +740,12 @@
     if (!options.silent && studioLive) {
       studioLive.textContent = next === 'overview' ? '已收起抽屉：看完整场景。' : next === 'half' ? '半屏换款：点款式立刻看变化。' : '全屏精调：查看当前对象的完整信息。';
     }
+    if (studioInspectMode) scheduleStudioReveal();
   }
   function setStudioInspect(on) {
+    if (on && activeStudioMode !== 'live') setStudioMode('live');
     studioInspectMode = !!on;
-    const toggle = $('#dm-studio-inspect');
-    if (toggle) toggle.setAttribute('aria-pressed', String(studioInspectMode));
+    syncStudioModeButtons();
     if (studioViewport) studioViewport.classList.toggle('is-inspecting', studioInspectMode);
     if (studioShell) studioShell.classList.toggle('is-inspecting', studioInspectMode);
     if (studioInspectMode) {
@@ -630,6 +759,7 @@
         markStudioBlock(activeStudioFamily, false, activeStudioSlot);
       }
       if (studioLive) studioLive.textContent = activeStudioSlot ? `检查模式：${activeStudioSlot}` : '检查模式：点一个对象查看路径、款式与参数。';
+      scheduleStudioReveal();
     } else {
       renderStudioPreview(activeStudioEntry);
       if (studioLive) studioLive.textContent = '试用模式：可以直接操作场景，界面保持干净。';
@@ -684,7 +814,12 @@
   }
   function snapshotSelection() { return JSON.parse(JSON.stringify(state.selection)); }
   function restoreSelection(snap) {
-    state.selection = snap;
+    if (snap && snap.__slotPicks) {
+      state.slotPicks = JSON.parse(JSON.stringify(snap.__slotPicks));
+      saveSlotPicks();
+    }
+    const { __slotPicks, ...selection } = snap || {};
+    state.selection = selection;
     saveSelection();
     syncUi();
   }
@@ -815,9 +950,31 @@
       showToast(`整份菜单最多 ${maxTotal()} 条，请先移除一条。`);
       return;
     }
+    let layoutMigration = null;
+    let beforeLayoutSlotPicks = null;
+    let layoutRemovalNotice = [];
+    if (section === 'layout' && state.selection.primary && state.selection.layout.length > previous.layout.length) {
+      beforeLayoutSlotPicks = JSON.parse(JSON.stringify(state.slotPicks));
+      layoutMigration = migrateSlotPicksForLayout(previous);
+    }
+    if (section === 'layout' && state.selection.primary && state.selection.layout.length < previous.layout.length && window.DesignMenuDM2) {
+      const activeIds = new Set(window.DesignMenuDM2.listSlots(state.selection.primary, state.selection.layout, { menu: DATA }).map((slot) => slot.id));
+      layoutRemovalNotice = Object.keys(state.slotPicks[state.selection.primary] || {}).filter((slotId) => !activeIds.has(slotId));
+    }
     saveSelection();
     syncUi();
-    if (undo) {
+    if (layoutMigration && (layoutMigration.migrated.length || layoutMigration.blockers.length)) {
+      const migratedText = layoutMigration.migrated.map((m) => `${m.from} → ${m.to}`).join('、');
+      const blockedText = [...new Set(layoutMigration.blockers.map((b) => b.from))].join('、');
+      const msg = layoutMigration.migrated.length && layoutMigration.blockers.length
+        ? `版式已切换：${migratedText} 已迁移；${blockedText} 未能自动落位（旧值保留，请到 Studio 指定）。可撤销`
+        : layoutMigration.migrated.length
+          ? `版式已切换：${migratedText} 已迁移，可撤销`
+          : `版式已切换，但 ${blockedText} 未能自动迁移：候选位不足或有多个；旧值已保留，请到 Studio 指定，不按组件族全局替换。`;
+      showToast(msg, true, Object.assign({}, previous, { __slotPicks: beforeLayoutSlotPicks }));
+    } else if (layoutRemovalNotice.length) {
+      showToast(`已移除版式：${layoutRemovalNotice.join('、')} 的覆盖在当前版式没有对应槽位，暂不生效；旧值保留，可撤销。`, true, previous);
+    } else if (undo) {
       if (isPrimarySection(section)) showToast(`已替换主风格：${entry.name_zh}（${entry.id}）`, true, previous);
       else if (section === 'palette') showToast(`已替换配色：${entry.name_zh}（${entry.id}）`, true, previous);
       else if (section === 'type') showToast(`已替换字体：${entry.name_zh}（${entry.id}）`, true, previous);
@@ -872,7 +1029,23 @@
       return;
     }
     const cards = matches.map((family) => {
-      const entry = entries.find((item) => (item.components || []).includes(family.id));
+      const candidates = entries.filter((item) => (item.components || []).includes(family.id));
+      // Special scenes intentionally omit some recipe components (e.g. badge in WEB-01, toast
+      // before buying). Probe the initial scene render; fall back to the next card whose generic
+      // recipe actually shows this family instead of landing on an invisible block.
+      const rendersNow = (item) => {
+        if (!window.DesignStudio || !window.DesignStudio.renderPreview) return true;
+        if (window.DesignStudio.sceneKind && !window.DesignStudio.sceneKind(item)) return true;
+        try {
+          const probe = window.DesignStudio.renderPreview(item, () => null, {
+            layouts: state.selection.layout || [],
+            themeEntryId: item.section === 'layout' ? (state.selection.primary || 'WEB-01') : item.id,
+            sceneState: { bag: 0, bought: false, toast: '', tasks: ((window.DesignStudio.sceneVariants && window.DesignStudio.sceneVariants.DEFAULT_TASKS) || []).map((task) => ({ ...task })), openMenu: null, draft: '' },
+          });
+          return !!probe.querySelector(`[data-dmp-family="${family.id}"]`);
+        } catch { return false; }
+      };
+      const entry = candidates.find(rendersNow) || candidates[0];
       if (!entry) return '';
       return `<button class="dm-comp-hit" type="button" data-dm-open-studio="${escHtml(entry.id)}" data-dm-open-block="${escHtml(family.id)}" aria-label="在 ${escHtml(entry.id)} 样板里打开 ${escHtml(family.name_zh)}">
         <span class="dm-comp-hit__atlas">${escHtml(family.atlas_id)} · ${escHtml(family.name)}</span>
@@ -943,6 +1116,13 @@
       onlySelectedBtn.setAttribute('aria-pressed', String(state.onlySelected));
     }
     if (onlySelectedCount) onlySelectedCount.textContent = String(selectedCount());
+    if (jumps) {
+      for (const link of $$('a', jumps)) {
+        const targetId = (link.getAttribute('href') || '').slice(1);
+        const target = targetId ? document.getElementById(targetId) : null;
+        link.hidden = !target || target.hidden;
+      }
+    }
   }
 
   // ── Card rendering ─────────────────────────────────────────────────────
@@ -1068,6 +1248,13 @@
       sectionEl.appendChild(container);
       sectionsRoot.appendChild(sectionEl);
     });
+  }
+
+  function syncStickyOffset() {
+    const wrap = document.querySelector('.dm-toolbar-wrap');
+    if (!wrap) return;
+    const offset = `${Math.ceil(wrap.getBoundingClientRect().height) + 16}px`;
+    for (const target of $$('.dm-section, #dm-how')) target.style.scrollMarginTop = offset;
   }
 
   function renderJumps() {
@@ -1346,10 +1533,17 @@
     const style = getComputedStyle(document.documentElement);
     const duration = (parseFloat(style.getPropertyValue('--duration-slow')) || 500) * motionTimeScale();
     const easing = style.getPropertyValue('--ease-standard').trim() || 'ease';
-    shell.animate([
+    const opening = shell.animate([
       { transformOrigin: 'center', transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, opacity: 0.72 },
       { transformOrigin: 'center', transform: 'translate(0, 0) scale(1, 1)', opacity: 1 },
     ], { duration, easing });
+    // The whole shell is scaled while it opens; if inspection was requested
+    // from a search hit during the intro, re-check once the transform settles.
+    if (opening && opening.finished) {
+      opening.finished.then(() => {
+        if (studioInspectMode) scheduleStudioReveal();
+      }).catch(() => {});
+    }
   }
 
   function requestCloseDialog(dialog) {
@@ -1449,20 +1643,125 @@
 
   function markStudioBlock(familyId, scroll, slotId) {
     if (!previewHost) return;
-    let target = null;
     for (const block of $$('[data-dmp-family]', previewHost)) {
       const on = block.dataset.dmpFamily === familyId && (!slotId || block.dataset.dmpSlot === slotId);
       block.classList.toggle('is-dmp-active', on);
       const inspect = block.querySelector('.dmp-block__inspect');
       if (inspect) inspect.setAttribute('aria-pressed', String(on));
-      if (on) target = block;
     }
-    if (scroll && target && studioViewport) {
-      const box = studioViewport.getBoundingClientRect();
-      const rect = target.getBoundingClientRect();
-      const top = studioViewport.scrollTop + (rect.top - box.top) - Math.max(0, (studioViewport.clientHeight - rect.height) / 2);
-      studioViewport.scrollTo({ top: Math.max(0, top), behavior: studioPrefersReducedMotion() ? 'auto' : 'smooth' });
+    if (scroll) scheduleStudioReveal({ center: true });
+  }
+
+  // ── Inspect reveal: keep the checked object inside the studio scroller ──
+  // Only explicit transitions (inspect on, select, variant, sheet change,
+  // resize, keyboard, rotation) ask for a reveal. Nothing watches scroll, so
+  // once the reader scrolls away the stage stays where they put it.
+  function studioVisibleBand() {
+    if (!studioViewport) return null;
+    const box = studioViewport.getBoundingClientRect();
+    if (box.width < 1 || box.height < 1) return null;
+    const style = getComputedStyle(studioViewport);
+    const px = (value) => parseFloat(value) || 0;
+    let top = box.top + px(style.paddingTop);
+    let bottom = box.bottom - px(style.paddingBottom);
+    const vv = window.visualViewport;
+    // Keyboard / browser chrome shrink the *visual* viewport without changing
+    // the layout box; honour that when we can compare like with like.
+    if (vv && Math.abs(vv.width - window.innerWidth) < 2) {
+      top = Math.max(top, vv.offsetTop);
+      bottom = Math.min(bottom, vv.offsetTop + vv.height);
     }
+    if (bottom - top < 1) return null;
+    return {
+      top,
+      bottom,
+      // scroll-padding is the comfortable reveal margin; it is only usable
+      // when the target still fits (rotated phones can make the stage tiny).
+      softTop: top + px(style.scrollPaddingTop),
+      softBottom: bottom - px(style.scrollPaddingBottom),
+    };
+  }
+
+  function revealStudioSelection(options = {}) {
+    if (!studioInspectMode || !studioViewport || !previewHost) return;
+    if (!detailDialog || !detailDialog.open) return;
+    if (!activeStudioFamily) return;
+    let block = null;
+    for (const candidate of $$('[data-dmp-family]', previewHost)) {
+      if (candidate.dataset.dmpFamily !== activeStudioFamily) continue;
+      if (activeStudioSlot && candidate.dataset.dmpSlot !== activeStudioSlot) continue;
+      block = candidate;
+    }
+    if (!block) return;
+    const band = studioVisibleBand();
+    if (!band) return;
+    const bandHeight = band.bottom - band.top;
+    // Variant switches play a 4px entrance translate on the block; measure the
+    // settled layout box so the animation does not induce an extra nudge.
+    let settledOffsetY = 0;
+    const transform = getComputedStyle(block).transform;
+    if (transform && transform !== 'none') {
+      try { settledOffsetY = new DOMMatrixReadOnly(transform).m42; } catch {}
+    }
+    const rectOf = (node) => {
+      const rect = node.getBoundingClientRect();
+      return { top: rect.top - settledOffsetY, bottom: rect.bottom - settledOffsetY, width: rect.width, height: rect.height };
+    };
+    const blockRect = rectOf(block);
+    if (!blockRect.width && !blockRect.height) return;
+
+    const softFits = blockRect.height <= band.softBottom - band.softTop;
+    const edgeTop = softFits ? band.softTop : band.top;
+    const edgeBottom = softFits ? band.softBottom : band.bottom;
+    const inBand = (rect) => rect.top >= edgeTop - 0.5 && rect.bottom <= edgeBottom + 0.5;
+    const scrollBy = (delta) => {
+      if (!Number.isFinite(delta) || Math.abs(delta) < 1) return;
+      const max = Math.max(0, studioViewport.scrollHeight - studioViewport.clientHeight);
+      const next = Math.min(max, Math.max(0, studioViewport.scrollTop + delta));
+      if (Math.abs(next - studioViewport.scrollTop) < 1) return;
+      studioViewport.scrollTo({ top: next, behavior: studioPrefersReducedMotion() ? 'auto' : 'smooth' });
+    };
+
+    if (blockRect.height > bandHeight) {
+      // A block taller than the stage (long tables / forms) can never fit in
+      // full. Do not centre its middle: prefer the table header plus the
+      // selected row, falling back to the block's own inspect header.
+      const header = block.querySelector('thead') || block.querySelector('.dmp-block__meta');
+      const row = block.querySelector('tbody tr[aria-selected="true"], tbody tr.is-selected, tbody tr.is-chosen, tbody tr.is-on, tbody tr[aria-current]:not([aria-current="false"]), tr[aria-selected="true"], tr.is-selected, tr.is-chosen, tr.is-on, [aria-selected="true"], .is-selected, .is-chosen, .is-on, [aria-current]:not([aria-current="false"])');
+      const headerRect = header ? rectOf(header) : null;
+      const rowRect = row ? rectOf(row) : null;
+      if (headerRect && rowRect && rowRect.bottom - headerRect.top <= bandHeight) {
+        if (headerRect.top >= band.top - 0.5 && rowRect.bottom <= band.bottom + 0.5) return;
+        scrollBy(headerRect.top - band.top);
+        return;
+      }
+      if (rowRect && rowRect.height <= bandHeight) {
+        if (inBand(rowRect)) return;
+        if (rowRect.top < edgeTop) scrollBy(rowRect.top - edgeTop);
+        else scrollBy(rowRect.bottom - edgeBottom);
+        return;
+      }
+      const anchor = headerRect || blockRect;
+      if (inBand(anchor)) return;
+      scrollBy(anchor.top - edgeTop);
+      return;
+    }
+
+    if (options.center) {
+      scrollBy((blockRect.top + blockRect.bottom) / 2 - (edgeTop + edgeBottom) / 2);
+      return;
+    }
+    if (inBand(blockRect)) return;
+    if (blockRect.top < edgeTop) scrollBy(blockRect.top - edgeTop);
+    else scrollBy(blockRect.bottom - edgeBottom);
+  }
+
+  function scheduleStudioReveal(options = {}) {
+    if (studioRevealFrame) cancelAnimationFrame(studioRevealFrame);
+    studioRevealFrame = requestAnimationFrame(() => {
+      studioRevealFrame = 0;
+      revealStudioSelection(options);
+    });
   }
 
   function neutralizePreviewFocus(root) {
@@ -1497,7 +1796,7 @@
   function buildStudioPreview(entry) {
     return window.DesignStudio.renderPreview(
       entry,
-      (familyId, slotId) => slotId ? getSlotVariant(entry.id, familyId, slotId) : getChosenVariant(entry.id, familyId),
+      (familyId, slotId) => slotId ? getDisplaySlotVariant(entry.id, familyId, slotId) : getChosenVariant(entry.id, familyId),
       sceneOptions(entry),
     );
   }
@@ -1516,6 +1815,7 @@
     applyPreviewViewMode();
     applyTuningToPreview();
     if (activeStudioFamily) markStudioBlock(activeStudioFamily, false, activeStudioSlot);
+    if (studioInspectMode) scheduleStudioReveal();
   }
 
   function patchStudioBlock(entryId, familyId, slotId) {
@@ -1550,6 +1850,7 @@
         { opacity: 1, transform: 'translateY(var(--space-0))' },
       ], { duration, easing });
     }
+    if (studioInspectMode) scheduleStudioReveal();
     return fresh;
   }
 
@@ -1669,7 +1970,7 @@
     }
     const activeSlotMeta = activeStudioSlot ? slotMetaOf(entry.id, activeStudioSlot) : null;
     const slotId = activeSlotMeta && activeSlotMeta.family === familyId ? activeStudioSlot : '';
-    const variantId = slotId ? getSlotVariant(entry.id, familyId, slotId) : getChosenVariant(entry.id, familyId);
+    const variantId = slotId ? getDisplaySlotVariant(entry.id, familyId, slotId) : getChosenVariant(entry.id, familyId);
     const variant = getVariantObject(family, variantId);
     const index = (entry.components || []).indexOf(familyId);
     const theme = (window.DesignStudio && window.DesignStudio.theme(entry)) || {};
@@ -1883,7 +2184,7 @@
     syncMotionUI();
     if (studioLive && !options.silent) {
       const family = familyOf(familyId);
-      const variant = getVariantObject(family, activeStudioSlot ? getSlotVariant(entry.id, familyId, activeStudioSlot) : getChosenVariant(entry.id, familyId));
+      const variant = getVariantObject(family, activeStudioSlot ? getDisplaySlotVariant(entry.id, familyId, activeStudioSlot) : getChosenVariant(entry.id, familyId));
       studioLive.textContent = `已打开 ${activeStudioSlot ? `${activeStudioSlot} · ` : ''}${family.name_zh} 组件 · ${family.atlas_id} · ${variant ? variant.label : ''}`;
     }
     if ((previous !== familyId || previousSlot !== activeStudioSlot) && studioInspector && !studioPrefersReducedMotion()) {
@@ -1898,11 +2199,17 @@
         const scroller = window.innerWidth < 840 && studioSide ? studioSide : studioPanelComponents;
         const box = scroller.getBoundingClientRect();
         const rect = studioInspector.getBoundingClientRect();
-        if (rect.top < box.top || rect.bottom > box.bottom) {
-          studioInspector.scrollIntoView({ block: 'nearest', behavior: studioPrefersReducedMotion() ? 'auto' : 'smooth' });
-        }
+        let delta = 0;
+        if (rect.top < box.top) delta = rect.top - box.top;
+        else if (rect.bottom > box.bottom) delta = rect.bottom - box.bottom;
+        if (!delta) return;
+        scroller.scrollTo({
+          top: Math.max(0, scroller.scrollTop + delta),
+          behavior: studioPrefersReducedMotion() ? 'auto' : 'smooth',
+        });
       });
     }
+    if (studioInspectMode) scheduleStudioReveal(options.scroll === 'center' ? { center: true } : {});
   }
 
   function activateStudioFamily(familyId) {
@@ -1964,9 +2271,7 @@
     const previous = activeStudioMode;
     activeStudioMode = mode === 'shots' ? 'shots' : 'live';
     const changed = previous !== activeStudioMode;
-    for (const button of studioModes) {
-      button.setAttribute('aria-pressed', String(button.dataset.dmStudioMode === activeStudioMode));
-    }
+    syncStudioModeButtons();
     if (previewHost) previewHost.hidden = activeStudioMode !== 'live';
     if (shotsHost) shotsHost.hidden = activeStudioMode !== 'shots';
     if (studioViewport) studioViewport.scrollTop = 0;
@@ -1979,6 +2284,15 @@
           { opacity: 1, transform: 'translateX(var(--space-0))' },
         ], { duration: 200 * motionTimeScale(), easing: style.getPropertyValue('--ease-standard').trim() || 'ease' });
       }
+    }
+  }
+
+  function syncStudioModeButtons() {
+    for (const button of studioModes) {
+      const on = studioInspectMode
+        ? button.id === 'dm-studio-inspect'
+        : button.dataset.dmStudioMode === activeStudioMode;
+      button.setAttribute('aria-pressed', String(on));
     }
   }
 
@@ -2313,7 +2627,7 @@
     menuEffect.hidden = false;
     const preview = window.DesignStudio.renderPreview(
       entry,
-      (familyId, slotId) => slotId ? getSlotVariant(entry.id, familyId, slotId) : getChosenVariant(entry.id, familyId),
+      (familyId, slotId) => slotId ? getDisplaySlotVariant(entry.id, familyId, slotId) : getChosenVariant(entry.id, familyId),
       {
         layouts: state.selection.layout,
         themeEntryId: entry.section === 'layout' ? (state.selection.primary || 'WEB-01') : entry.id,
@@ -2328,14 +2642,24 @@
       },
     );
     preview.dataset.dmpView = 'try';
+    preview.dataset.dmpDensity = state.tuning.density;
+    preview.dataset.dmpScale = state.tuning.scale;
+    preview.dataset.dmpMotion = currentMotionLevel();
+    if (window.DesignStudio.applyThemeLayer) {
+      window.DesignStudio.applyThemeLayer(preview, {
+        paletteEntry: state.selection.palette ? byId.get(state.selection.palette) : null,
+        typeEntry: state.selection.type ? byId.get(state.selection.type) : null,
+      });
+    }
+    applyComponentPaletteCarry(preview);
     preview.setAttribute('inert', '');
     preview.setAttribute('aria-hidden', 'true');
     menuEffectCanvas.replaceChildren(preview);
     const layout = (state.selection.layout || []).find((id) => id !== 'LAY-03');
     if (menuEffectMeta) menuEffectMeta.textContent = `${entry.id} · ${entry.name_zh}${layout ? ` × ${layout}` : ''}`;
     if (menuEffectNote) menuEffectNote.textContent = state.selection.palette || state.selection.type
-      ? '这是主风格的实时示意；配色与字体覆盖会在生成的 prompt 中单列，避免把示意误认成最终成品。'
-      : '这是当前选择的实时示意。打开 Studio 可以把某个对象改成另一款，再回来看这里的变化。';
+      ? `这是当前选择的实时示意：已把所选 ${state.selection.palette || '主风格'} 配色与 ${state.selection.type || '主风格'} 字体套到主风格上（对比度不足时用语义回退）；组件改款与槽位覆盖也同步。`
+      : '这是当前选择的实时示意：已套用局部换款、密度与字级。打开 Studio 可以把某个对象改成另一款，再回来看这里的变化。';
   }
 
   function renderMenuGroups() {
@@ -2372,6 +2696,8 @@
       if (state.selection.palette) nowBits.push(`配色 ${state.selection.palette}`);
       if (state.selection.type) nowBits.push(`字体 ${state.selection.type}`);
       const carriedNow = comps.filter((item) => item.carryPalette).length;
+      const overridesNow = activeSlotOverrides();
+      if (overridesNow.length) nowBits.push(`局部覆盖 ${overridesNow.map((item) => `${item.slot}=${item.label}`).join(' / ')}`);
       if (comps.length) nowBits.push(`另点 ${comps.map((item) => `${item.family.name_zh}·${item.variant.label}`).join(' / ')}${carriedNow ? ` · 连来源配色 ${carriedNow}` : ''}`);
       if (state.selection.reference.length) nowBits.push(`参考 ${state.selection.reference.length} 条`);
       html += `<details class="dm-menu-compare">
@@ -2476,61 +2802,138 @@
     }
     for (const [entryId, group] of groups) {
       const entry = byId.get(entryId);
-      const list = group.map((item) => `${item.family.atlas_id}:${item.variantId} ${item.family.name_zh}·${item.variant.label}${item.carryPalette ? '〔连来源配色〕' : ''}`).join('；');
+      const list = group.map((item) => {
+        const target = componentBorrowTarget(item);
+        const placed = state.selection.primary
+          ? (target ? ` → ${target}` : ' → 待放置（目标页无匹配槽位：请指定，不要猜位置或生成整页）')
+          : '';
+        return `${item.family.atlas_id}:${item.variantId} ${item.family.name_zh}·${item.variant.label}${item.carryPalette ? '〔连来源配色〕' : ''}${placed}`;
+      }).join('；');
       out.push(`- ${entryId} ${entry.name_zh} → ${list}`);
     }
+    if (!state.selection.primary) out.push('范围：仅组件点菜，不生成整张官网。');
     const carried = comps.filter((item) => item.carryPalette);
     out.push(carried.length
       ? `显式连来源配色：${carried.map((item) => `${item.entry.id}/${item.family.atlas_id}`).join('、')}。只有这些项额外沿用其来源卡的颜色主题。`
       : '来源配色/字体：不携带（默认只借款式，用主风格或项目 token）。');
+    const pending = state.selection.primary ? comps.filter((item) => !componentBorrowTarget(item)) : [];
+    if (pending.length) out.push(`待处理项：${pending.map((item) => `${item.entry.id} ${item.family.atlas_id}:${item.variantId}`).join('、')} 尚未指定目标位置。可补选一个兼容槽位；不要静默丢弃或扩展成整页。`);
     out.push('用 component-lookup.mjs 读取款式说明；只改点菜组件，不新增大组件。只有标〔连来源配色〕的项才额外沿用其来源卡的颜色主题；字体仍用主风格或项目。');
     return out;
   }
 
   function buildDm2State() {
     const comps = pickedComponents();
-    let base = state.selection.primary;
-    if (!base && comps.length) base = comps[0].entry.id;
-    if (!base) return { error: state.selection.layout.length ? '只选版式还没有 base；请先选一张主风格（或继续用 DM1）。' : '还没有选任何条目。' };
-    const baseEntry = byId.get(base);
-    if (!baseEntry) return { error: `未知 base：${base}` };
+    const primary = state.selection.primary;
+    const otherDimensions = state.selection.layout.length || state.selection.palette || state.selection.type || state.selection.reference.length;
+    if (!primary && !comps.length) {
+      return { error: state.selection.layout.length ? '只选版式还没有 base；请先选一张主风格（或继续用 DM1）。' : '还没有选任何条目。' };
+    }
+    if (!primary) {
+      if (otherDimensions) return { error: '只有组件时的 DM2 短码不携带版式/配色/字体/参考；这些全局维度请先选主风格，或继续用 DM1。' };
+      const sources = [...new Set(comps.map((item) => item.entry.id))];
+      if (sources.length !== 1) return { error: 'DM2 v2.1.0 的 scope=component 只能写一个 from 来源；当前组件来自多个来源，请用 DM1。' };
+      const carried = comps.map((item) => !!item.carryPalette);
+      if (carried.some(Boolean) && !carried.every(Boolean)) return { error: '组件点菜里有的连来源配色、有的不连；DM2 的 carry 只能统一标，请统一勾选或继续用 DM1。' };
+      return {
+        scope: 'component', base: null, layouts: [],
+        palette: null, type: null, references: [],
+        sets: [],
+        from: sources[0],
+        picks: comps.map((item) => ({ code: item.family.atlas_id, variant: item.variantId, slot: null })),
+        carry: carried[0] ? 'palette' : null,
+        density: state.tuning.density, scale: state.tuning.scale, motion: currentMotionLevel(),
+        note: userNote && userNote.value ? userNote.value.trim().slice(0, 500) : '',
+      };
+    }
+    const baseEntry = byId.get(primary);
+    if (!baseEntry) return { error: `未知 base：${primary}` };
     const sets = [];
-    const metas = window.DesignMenuDM2 ? window.DesignMenuDM2.listSlots(base, state.selection.layout, { menu: DATA }) : [];
+    const metas = window.DesignMenuDM2 ? window.DesignMenuDM2.listSlots(primary, state.selection.layout, { menu: DATA }) : [];
     for (const meta of metas) {
       const family = familyOf(meta.family);
       if (!family) continue;
-      const variant = getSlotVariant(base, meta.family, meta.id);
+      const variant = getSlotVariant(primary, meta.family, meta.id);
       const def = meta.default && isKnownVariant(family, meta.default) ? meta.default : family.default_variant;
       if (!variant || variant === def) continue;
       sets.push({ slot: meta.id, variant });
     }
+    const sources = [...new Set(comps.map((item) => item.entry.id))];
+    if (sources.length > 1) return { error: 'DM2 v2.1.0 的借用 pick 只能写一个 from 来源；当前组件来自多个来源，请用 DM1。' };
+    const carried = comps.map((item) => !!item.carryPalette);
+    if (carried.some(Boolean) && !carried.every(Boolean)) return { error: '借用组件里有的连来源配色、有的不连；DM2 的 carry 只能统一标，请统一勾选或继续用 DM1。' };
+    const picks = comps.map((item) => ({ code: item.family.atlas_id, variant: item.variantId, slot: componentBorrowTarget(item) }));
     return {
-      base,
+      scope: 'page', base: primary,
       selection: state.selection,
       layouts: state.selection.layout,
       palette: state.selection.palette,
       type: state.selection.type,
       references: state.selection.reference,
       sets,
+      from: sources.length ? sources[0] : null,
+      picks,
+      carry: carried.length && carried.every(Boolean) ? 'palette' : null,
       density: state.tuning.density,
       scale: state.tuning.scale,
+      motion: currentMotionLevel(),
       note: userNote && userNote.value ? userNote.value.trim().slice(0, 500) : '',
     };
+  }
+
+  function dm2ParityDifferences(planned, resolved) {
+    const diff = [];
+    const n = resolved.normalized || {};
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    if (planned.scope !== resolved.scope) diff.push(`范围 ${planned.scope} → ${resolved.scope}`);
+    if (planned.scope === 'page' && planned.base !== n.base) diff.push(`主卡 ${planned.base || '无'} → ${n.base || '无'}`);
+    if (!same(planned.layouts || [], n.layouts || [])) diff.push('版式顺序不一致');
+    if ((planned.palette || null) !== (n.palette || null)) diff.push('配色不一致');
+    if ((planned.type || null) !== (n.type || null)) diff.push('字体不一致');
+    if (!same(planned.references || [], n.references || [])) diff.push('参考顺序不一致');
+    if ((planned.density || 'comfortable') !== (n.density || 'comfortable')) diff.push('密度不一致');
+    if ((planned.scale || 'standard') !== (n.scale || 'standard')) diff.push('字级不一致');
+    if ((planned.motion || 'standard') !== (n.motion || 'standard')) diff.push('动效强度不一致');
+    if (String(planned.note || '') !== String(n.note || '')) diff.push('补充说明不一致');
+    if ((planned.carry || null) !== (n.carry || null)) diff.push('连来源配色范围不一致');
+    if ((planned.from || null) !== (n.from || null)) diff.push('组件来源不一致');
+    const wantSets = (planned.sets || []).map((x) => [x.slot, x.variant]);
+    const gotSets = (n.sets || []).map((x) => [x.slot, x.variant]);
+    if (!same(wantSets, gotSets)) diff.push(`槽位覆盖 ${wantSets.length} → ${gotSets.length}`);
+    const wantPicks = (planned.picks || []).map((pick) => ({
+      atlas: pick.code, variant: pick.variant, from: planned.from,
+      to: pick.slot || null, status: planned.scope === 'component' ? 'component-only' : (pick.slot ? 'placed' : 'pending'),
+      carryPalette: planned.carry === 'palette',
+    }));
+    const gotPicks = (resolved.components || []).map((c) => ({ atlas: c.atlas, variant: c.variant, from: c.from, to: c.to || null, status: c.status, carryPalette: !!c.carryPalette }));
+    if (!same(wantPicks, gotPicks)) diff.push(`组件意图 ${wantPicks.length} → ${gotPicks.length}（来源/位置/款式/配色）`);
+    for (const set of planned.sets || []) {
+      const got = (resolved.changedSlots || []).find((x) => x.slot === set.slot);
+      if (!got || got.value !== set.variant) diff.push(`槽位 ${set.slot} 的 ${set.variant} 未进入结果`);
+    }
+    for (const pick of planned.picks || []) {
+      if (!pick.slot) continue;
+      const got = (resolved.slots || []).find((x) => x.slot === pick.slot || x.id === pick.slot);
+      if (!got || (got.value || got.variant) !== pick.variant) diff.push(`组件位置 ${pick.slot} 未保持 ${pick.variant}`);
+    }
+    if (planned.scope === 'component' && (resolved.changedSlots || []).length) diff.push('仅组件结果意外产生了整页槽位覆盖');
+    return diff;
   }
 
   function currentDm2Export() {
     if (!window.DesignMenuDM2) return { ok: false, error: 'DM2 resolver 尚未加载', fallback: currentPrompt() };
     const stateForDm2 = buildDm2State();
-    if (!stateForDm2.base) return { ok: false, error: stateForDm2.error, fallback: currentPrompt() };
-    if (pickedComponents().some((item) => item.carryPalette)) return { ok: false, error: 'DM2 目前只描述整卡槽位，不能表达组件点菜 / 逐项连来源配色；已给 DM1 回退，避免静默丢失。', fallback: currentPrompt() };
+    if (stateForDm2.error) return { ok: false, error: stateForDm2.error, fallback: currentPrompt() };
     let code = '';
     try { code = window.DesignMenuDM2.serializeState(stateForDm2, { menu: DATA }); }
     catch (error) { return { ok: false, error: error && error.message || String(error), fallback: currentPrompt() }; }
     const resolved = window.DesignMenuDM2.resolveState(stateForDm2, { menu: DATA, explain: true });
     if (!resolved.ok) {
       const first = resolved.errors && resolved.errors[0];
-      return { ok: false, error: first ? `${first.field}: ${first.message}` : 'DM2 校验失败', fallback: resolved.fallbackDM1 || currentPrompt() };
+      return { ok: false, error: first ? `${first.field}: ${first.message}` : 'DM2 校验失败', fallback: currentPrompt() };
     }
+    const parity = dm2ParityDifferences(stateForDm2, resolved);
+    if (parity.length) return { ok: false, error: `导出前对照不一致：${parity.slice(0, 2).join('；')}。已改用 DM1，未给出会丢信息的短码。`, fallback: currentPrompt() };
     return { ok: true, code, resolved };
   }
 
@@ -2554,6 +2957,12 @@
     else if (comps.length) lines.push('主风格：未整卡选择；组件默认只借款式，只有显式标注的项带来源配色。');
     else lines.push('主风格：未指定（按项目 tokens 与所选维度执行）。');
     for (const item of layouts) lines.push(item.prompt);
+    const overrides = activeSlotOverrides();
+    if (overrides.length) {
+      lines.push('');
+      lines.push('局部覆盖（只改下列位置；同族其他位置保持主风格默认）：');
+      for (const item of overrides) lines.push(`- ${item.slot} @ ${item.atlas}:${item.variant} ${item.name}·${item.label}`);
+    }
     if (palette) lines.push(palette.prompt);
     if (type) lines.push(type.prompt);
     for (const item of refs) lines.push(item.prompt);
@@ -2589,9 +2998,11 @@
       const result = currentDm2Export();
       if (result.ok) {
         text = result.code;
-        note = `已安装 Skill · 短码 DM2 v2.0.0 · ${text.length} 字符（DM1 ${dm1Text.length} 字符）。没有捆绑 tokenizer，只报字符数，不把字符当 token。`;
+        note = `已安装 Skill · 短码 DM2 ${String(result.code).match(/v=([\d.]+)/)?.[1] || '2.0.0'} · ${text.length} 字符（DM1 ${dm1Text.length} 字符）。没有捆绑 tokenizer，只报字符数，不把字符当 token。`;
       } else {
-        text = result.fallback || dm1Text;
+        // resolved.fallbackDM1 is a generic legacy fallback that can drop the
+        // current picks; the live DM1 text always reflects what is selected.
+        text = dm1Text;
         note = `短码生成失败：${result.error} · 已给出 DM1 回退。`;
       }
     }
@@ -2709,13 +3120,18 @@
       const form = event.target instanceof Element ? event.target.closest('[data-dmp-task-form]') : null;
       if (!form || !previewHost || !previewHost.contains(form)) return;
       event.preventDefault();
+      if (studioInspectMode) return;
       sceneAddTask();
     });
     document.addEventListener('click', (event) => {
       const target = event.target instanceof Element ? event.target : null;
       if (!target) return;
       const studioMode = target.closest('[data-dm-studio-mode]');
-      if (studioMode) { setStudioMode(studioMode.dataset.dmStudioMode); return; }
+      if (studioMode) {
+        if (studioInspectMode) setStudioInspect(false);
+        setStudioMode(studioMode.dataset.dmStudioMode);
+        return;
+      }
       const studioTab = target.closest('[data-dm-studio-tab]');
       if (studioTab) { setStudioTab(studioTab.dataset.dmStudioTab); return; }
       const promptFormatButton = target.closest('[data-dm-prompt-format]');
@@ -2727,7 +3143,12 @@
         return;
       }
       const inspectToggle = target.closest('#dm-studio-inspect');
-      if (inspectToggle) { setStudioInspect(inspectToggle.getAttribute('aria-pressed') !== 'true'); return; }
+      if (inspectToggle) {
+        const next = inspectToggle.getAttribute('aria-pressed') !== 'true';
+        if (next) { if (activeStudioMode !== 'live') setStudioMode('live'); setStudioInspect(true); }
+        else setStudioInspect(false);
+        return;
+      }
       const sheetButton = target.closest('[data-dm-sheet]');
       if (sheetButton) { setMobileSheet(sheetButton.dataset.dmSheet); return; }
       const slotReset = target.closest('[data-dm-slot-reset]');
@@ -2799,10 +3220,12 @@
       const compToggle = target.closest('[data-dm-comp-toggle]');
       if (compToggle) { activateStudioFamily(compToggle.dataset.dmCompToggle); return; }
       const compAxis = target.closest('[data-dm-axis]');
-      if (compAxis && activeStudioEntry && activeStudioSlot && studioInspector) {
+      if (compAxis && activeStudioEntry && studioInspector) {
         const family = familyOf(studioInspector.dataset.dmComp);
         if (!family) return;
-        const currentId = getSlotVariant(activeStudioEntry, family.id, activeStudioSlot);
+        const currentId = activeStudioSlot
+          ? getSlotVariant(activeStudioEntry, family.id, activeStudioSlot)
+          : getChosenVariant(activeStudioEntry, family.id);
         const currentMeta = dm2VariantMeta(family, currentId);
         const axisOptions = window.DesignMenuDM2.axisOptions(family) || [];
         const axes = {};
@@ -2818,7 +3241,7 @@
         variantMoreOpen = true;
         const axisKey = compAxis.dataset.dmAxis;
         const axisValue = compAxis.dataset.dmAxisValue;
-        setComponentVariant(activeStudioEntry, family.id, nextVariant, activeStudioSlot);
+        setComponentVariant(activeStudioEntry, family.id, nextVariant, activeStudioSlot || null);
         requestAnimationFrame(() => {
           const again = studioInspector && studioInspector.querySelector(`[data-dm-axis="${axisKey}"][data-dm-axis-value="${axisValue}"]`);
           if (again) again.focus({ preventScroll: true });
@@ -2989,6 +3412,12 @@
                 || promptDialog;
             }
           }
+          if (dialog === detailDialog && trigger && trigger.classList && trigger.classList.contains('dm-comp-hit') && (!target || !target.isConnected)) {
+            const entryId = trigger.dataset.dmOpenStudio || '';
+            const blockId = trigger.dataset.dmOpenBlock || '';
+            const fresh = document.querySelector(`.dm-comp-hit[data-dm-open-studio="${CSS.escape(entryId)}"]${blockId ? `[data-dm-open-block="${CSS.escape(blockId)}"]` : ''}`) || document.querySelector('.dm-comp-hit');
+            if (fresh && fresh.isConnected) target = fresh;
+          }
           const originId = trigger && (trigger.dataset.dmDetail || trigger.dataset.dmOpenStudio) || '';
           const originCard = originId ? document.getElementById(`dm-card-${originId}`) : null;
           const originFiltered = originCard && originCard.hidden && (state.search.trim() || state.onlySelected);
@@ -3028,8 +3457,30 @@
     }
     window.addEventListener('resize', () => {
       positionStudioTabIndicator(false);
-      neutralizePreviewFocus(previewHost);
+      if (studioInspectMode) {
+        neutralizePreviewFocus(previewHost);
+        scheduleStudioReveal();
+      }
     });
+    window.addEventListener('orientationchange', () => {
+      if (studioInspectMode) scheduleStudioReveal();
+    });
+    if (window.visualViewport) {
+      let lastVisualWidth = window.visualViewport.width;
+      window.visualViewport.addEventListener('resize', () => {
+        const vv = window.visualViewport;
+        const widthChanged = Math.abs(vv.width - lastVisualWidth) > 1;
+        lastVisualWidth = vv.width;
+        if (!studioInspectMode) return;
+        const active = document.activeElement;
+        // Height-only changes are usually the mobile URL bar while reading.
+        // Re-reveal only for rotation (width) or an editable that raises a keyboard.
+        const typing = !!active && detailDialog && detailDialog.contains(active)
+          && typeof active.matches === 'function'
+          && active.matches('input:not([type="button"]):not([type="checkbox"]):not([type="radio"]), textarea, [contenteditable="true"]');
+        if (widthChanged || typing) scheduleStudioReveal();
+      });
+    }
     if (window.matchMedia) {
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
       if (reduced.addEventListener) reduced.addEventListener('change', () => syncMotionUI());
@@ -3046,6 +3497,10 @@
   try { if (localStorage.getItem('dm.promptFormat.v3') === 'dm2') promptFormat = 'dm2'; } catch {}
   renderSections();
   renderJumps();
+  syncStickyOffset();
+  const toolbarWrap = document.querySelector('.dm-toolbar-wrap');
+  if (toolbarWrap && window.ResizeObserver) new ResizeObserver(syncStickyOffset).observe(toolbarWrap);
+  window.addEventListener('resize', syncStickyOffset);
   renderHeroSamples();
   renderResearch();
   renderMotionRefs();
@@ -3060,14 +3515,27 @@
   syncUi();
   const guide = $('#dm-guide');
   if (guide) {
+    const guideSummary = guide.querySelector('summary');
+    const closeGuide = () => {
+      if (!guide.open) return;
+      guide.open = false;
+      if (guideSummary) guideSummary.focus();
+    };
     let guideSeen = false;
     try { guideSeen = localStorage.getItem('dm.guideSeen.v3') === '1'; } catch {}
-    if (!guideSeen) {
-      guide.open = true;
-      try { localStorage.setItem('dm.guideSeen.v3', '1'); } catch {}
-    }
+    if (!guideSeen) guide.dataset.first = 'true';
     guide.addEventListener('toggle', () => {
       try { localStorage.setItem('dm.guideSeen.v3', '1'); } catch {}
+    });
+    const guideClose = guide.querySelector('[data-dm-guide-close]');
+    if (guideClose) guideClose.addEventListener('click', closeGuide);
+    const guideMore = guide.querySelector('.dm-guide__more');
+    if (guideMore) guideMore.addEventListener('click', () => { guide.open = false; });
+    document.addEventListener('click', (event) => {
+      if (guide.open && event.target instanceof Node && !guide.contains(event.target)) guide.open = false;
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && guide.open) closeGuide();
     });
   }
   if (!location.hash && restoredScrollY > 0) {

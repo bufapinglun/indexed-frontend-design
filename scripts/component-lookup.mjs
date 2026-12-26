@@ -18,6 +18,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+let variantMeta = null;
+try { ({ variantMeta } = require('./design-menu-dm2.js')); } catch { variantMeta = null; }
 
 function parseArgs(argv) {
   const args = { picks: [], list: false, family: null, json: false, root: null, help: false };
@@ -28,7 +33,8 @@ function parseArgs(argv) {
     else if (a === '--family') args.family = argv[++i];
     else if (a === '--root') args.root = argv[++i];
     else if (a === '-h' || a === '--help') args.help = true;
-    else if (!args.picks.length && a) args.picks = a.split(/[,\s+]+/).filter(Boolean);
+    // '+' inside a variant (outline+pill+block) belongs to the shared axis parser, never a pick separator.
+    else if (!args.picks.length && a) args.picks = a.split(/[,\s]+/).filter(Boolean);
   }
   return args;
 }
@@ -103,13 +109,13 @@ for (const raw of queries) {
     }
     continue;
   }
-  const variant = fam.variants.find((v) => v.id.toLowerCase() === variantToken.toLowerCase());
+  const variant = variantMeta ? variantMeta(fam, variantToken.toLowerCase()) : fam.variants.find((v) => v.id.toLowerCase() === variantToken.toLowerCase());
   if (!variant) { badVariants.push({ family: fam, variant: variantToken }); continue; }
   const key = `${fam.id}:${variant.id}`;
   if (!seen.has(key)) { seen.add(key); results.push({ family: fam, variant }); }
 }
 if (unknown.length) console.error(`Unknown component family code(s): ${unknown.join(', ')}. Try --list.`);
-for (const bad of badVariants) console.error(`${bad.family.atlas_id} (${bad.family.id}) has no variant "${bad.variant}". Valid: ${bad.family.variants.map((v) => v.id).join(', ')}`);
+for (const bad of badVariants) console.error(`${bad.family.atlas_id} (${bad.family.id}) has no variant "${bad.variant}". Valid: ${bad.family.variants.map((v) => v.id).join(', ')}${bad.family.axes ? ' · axes: ' + bad.family.axes.groups.map((g) => g.options.map((o) => Array.isArray(o) ? o[0] : o.id).join('|')).join(' / ') : ''}`);
 if (unknown.length || badVariants.length) process.exit(1);
 
 if (args.json) {

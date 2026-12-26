@@ -61,13 +61,16 @@
             <details class="dm-guide" id="dm-guide">
               <summary class="ds-chip-link">怎么用</summary>
               <div class="dm-guide__panel">
-                <p class="ds-type-body-sm ds-prose">看图挑一张，加入菜单，再复制给 AI。六类带图参考共 78 张，看中哪张点哪张。</p>
+                <div class="dm-guide__head">
+                  <p class="dm-guide__title">三步点菜</p>
+                  <button class="dm-guide__close" type="button" data-dm-guide-close aria-label="关闭怎么用">收起 ×</button>
+                </div>
                 <ol class="dm-steps" aria-label="三步点菜">
                   <li><span class="dm-step-num" aria-hidden="true">1</span>看图挑卡</li>
                   <li><span class="dm-step-num" aria-hidden="true">2</span>加入菜单</li>
                   <li><span class="dm-step-num" aria-hidden="true">3</span>复制给 AI</li>
                 </ol>
-                <a class="ds-btn ds-btn--ghost" href="#dm-how">看完整说明</a>
+                <a class="dm-guide__more" href="#dm-how" aria-label="完整说明：怎么点菜">完整说明 ↓</a>
               </div>
             </details>
           </div>
@@ -146,7 +149,7 @@
   <footer class="ds-footer">
     <div class="ds-container ds-footer-inner">
       <p class="ds-type-caption">图片来自公开官网 / App Store 页面，截取于 2026-12-25；仅作设计研究参考，版权与商标归原公司所有。</p>
-      <p class="ds-type-caption">Design Menu Studio v3.5.0 · 与 indexed-frontend-design Skill 配套 · 本页可离线使用</p>
+      <p class="ds-type-caption">Design Menu Studio v3.6.0 · 与 indexed-frontend-design Skill 配套 · 本页可离线使用</p>
     </div>
   </footer>
 
@@ -198,7 +201,7 @@
           <span class="dm-studio__tab-indicator" aria-hidden="true"></span>
         </div>
         <div class="dm-studio__panel" id="dm-studio-panel-components" role="tabpanel" aria-labelledby="dm-studio-tab-components">
-          <p class="ds-type-caption dm-studio__panel-note">点左侧任意一块组件，或右边的索引，就能在这里检查它的组件、设计、动效与事项；换款式会即时重绘。查看不算加入菜单，只有「点菜组件」才写进 prompt。</p>
+          <p class="ds-type-caption dm-studio__panel-note">点左侧任意一块组件，或右边的索引，就能在这里检查它的组件、设计、动效与事项；换款式会即时重绘。查看不算加入菜单；整卡加入后局部换款也会写入当前 prompt，单独「点菜组件」同样写入。</p>
           <p class="dm-studio__component-note" id="dm-studio-component-note"></p>
           <p class="dm-studio__tryhint" id="dm-studio-tryhint">先在左边直接试玩；要换款、看对象路径和参数，请点顶部的「检查」。</p>
           <details class="dm-comp-index" id="dm-comp-index">
@@ -238,7 +241,7 @@
             <button type="button" data-dm-prompt-format="dm1" aria-pressed="true">通用说明 DM1</button>
             <button type="button" data-dm-prompt-format="dm2" aria-pressed="false">已安装 Skill · 短码</button>
           </div>
-          <p class="ds-type-caption dm-prompt__protocol-note" id="dm-prompt-protocol-note"></p>
+          <p class="ds-type-caption dm-prompt__protocol-note" id="dm-prompt-protocol-note" role="status" aria-live="polite"></p>
         </div>
         <button class="ds-btn ds-btn--icon" type="button" data-dm-close aria-label="关闭我的菜单">×</button>
       </div>
@@ -267,7 +270,7 @@
           </div>
           <label class="ds-visually-hidden" for="dm-prompt-output">生成的提示词</label>
           <textarea class="ds-textarea dm-prompt__output" id="dm-prompt-output" readonly></textarea>
-          <p class="ds-type-caption ds-mt-8">只引用已选 ID 与已点菜组件；未选中的条目不会进入提示词。硬上限 1600 字，超限会变黄提醒。</p>
+          <p class="ds-type-caption ds-mt-8">只引用已选 ID 与已点菜组件；未选中的条目不会进入提示词。1600 字是提醒线（字符数，不是 token 数）；超限会变黄提醒，仍可复制。</p>
           <div class="ds-cluster ds-mt-16">
             <button class="ds-btn ds-btn--primary" type="button" id="dm-copy-prompt">复制提示词</button>
             <button class="ds-btn ds-btn--ghost" type="button" id="dm-clear-selection">清空我的菜单</button>

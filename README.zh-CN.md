@@ -2,6 +2,8 @@
 
 **简体中文** · [English](./README.md)
 
+**v3.6 更新 · DM2 2.1.0 与如实借用：** 现在可以只借一个组件而不假装选了整页：`DM2 v=2.1.0 scope=component from=WEB-01 pick=CP-12:outline`。整页借用写 `from` + `pick`，可选 `@slot` 目标；不写目标会保留为待放置而不是猜位置。`carry=palette` 只带来源配色，`motion=` 记录动效强度。导出前将意图与解析结果逐项核对（范围 / 组件 / 位置 / 配色继承），不一致就用 DM1 并列出差异。我的菜单预览会真正套用所选配色与字体，DM1 也写明局部覆盖；旧的 v2.0.0 整页短码仍可读。**WEB-03** 现在是真实的 Linear 风工作台场景（复用任务数据、命令面板筛选/Enter/Esc、手机底部面板），有 `workbench.action` / `workbench.list` 槽位；从 WEB-01 借 CP-12 会绑定到唯一兼容按钮槽并真实呈现。检查模式在 320–1440 都会把选中块滚进可视区。
+
 一个索引驱动的 Agent Skill：用命名图鉴（atlas）、封闭的 design tokens 和真实 Playwright 渲染检查，来构建和审阅前端 UI。
 
 **核心思路：** 不把整本设计规范或预写组件代码塞进 `SKILL.md`。每个风格、动效、组件和版式都有稳定的名称/ID；提示词只要写 `ST-02 Ink + MO-08 Toast Slide + CP-01 UiToast`，agent 就只查命中的条目、只打开对应的源文件，再用真实截图验收。
@@ -171,7 +173,7 @@ ID 前缀：`WEB` 官网风格 · `APP` App 界面 · `LAY` 页面版式 · `PAL
 - `design-check.mjs` on `design-menu.html`：PASS，0 errors / 0 warnings，8 renders（2 themes × 4 viewports：320/375/768/1440）
 - 19 个实现参考通过 GitHub API 重新核对 → 均为 MIT；Studio 的参考链接与 `component-lookup` 输出已进交互回归
 - 交互回归（92 项 Playwright 检查、0 条控制台错误）：选择、替换、延迟撤销、版块上限、复制 prompt、含组件词的搜索、主题、localStorage；Studio 开 / 关动效、点击预览块 → 四段检查器、100 个款式 / 2,511 次渲染、密度 / 字级微调、动效强度与重播、分组 My Menu、减弱动效、375 / 768 堆叠滚动、持久化与 `component-lookup`
-- DM1 prompt 最长 8 张卡 1018 字；加 80 字备注 1097 字。8 张卡 + 6 个组件点菜 + 80 字备注 = 1531 字，低于 1600 上限；若使用非默认微调（紧凑 / 大 / 生动）则为 1578 字
+- DM1 prompt 的 1600 字是提醒线（字符数，不是 token 数），不是硬上限。合法的满载状态（8 张卡 + 6 个点菜组件 + 槽位覆盖 + 80 字备注 + 微调）可以超过并变黄提醒；仍可复制。
 - 隐私扫描：无本地路径、私有项目名、邮箱、token 或凭据
 
 ## 目录概览

@@ -210,4 +210,99 @@ check('legacy variant ids and existing DM1 are untouched in data', () => {
   assert.equal(menu.entries.find((e) => e.id === 'WEB-01').components.length, 5);
   assert.ok(menu.prompt_format.includes('DM1'));
 });
+
+check('v2.1 component-only does not invent a page base, even for a default variant', () => {
+  const c = 'DM2 v=2.1.0 scope=component from=WEB-01 pick=CP-12:pill';
+  const r = ok(c);
+  assert.equal(r.ok, true); assert.equal(r.scope, 'component'); assert.equal(r.normalized.base, null);
+  assert.equal(r.components.length, 1); assert.equal(r.components[0].status, 'component-only');
+  assert.equal(r.components[0].atlas, 'CP-12'); assert.equal(r.components[0].variant, 'pill');
+  assert.equal(r.changedSlots.length, 0); assert.equal(r.canonical, c);
+});
+check('v2.1 component-only explicit carry uses source palette but not a page', () => {
+  const r = ok('DM2 v=2.1.0 scope=component from=WEB-01 pick=CP-12:outline carry=palette');
+  assert.equal(r.ok, true); assert.equal(r.scope, 'component');
+  assert.equal(r.components[0].carryPalette, true); assert.equal(r.tokenMap.source, 'WEB-01');
+  assert.equal(r.tokenMap.colors['--dmp-accent'].toLowerCase(), '#0071e3');
+});
+check('v2.1 page borrow without a target stays pending instead of being dropped or guessed', () => {
+  const r = ok('DM2 v=2.1.0 base=WEB-03 from=WEB-01 pick=CP-12:outline');
+  assert.equal(r.ok, true); assert.equal(r.scope, 'page'); assert.equal(r.pendingComponents.length, 1);
+  assert.equal(r.components[0].status, 'pending'); assert.equal(r.components[0].to, null);
+  assert.equal(r.changedSlots.length, 0);
+});
+check('v2.1 page borrow with @slot applies that slot and keeps source identity', () => {
+  const r = ok('DM2 v=2.1.0 base=WEB-01 from=WEB-01 pick=CP-12:outline@hero.buy');
+  assert.equal(r.ok, true); assert.equal(r.components[0].status, 'placed'); assert.equal(r.components[0].to, 'hero.buy');
+  assert.equal(r.changedSlots[0].slot, 'hero.buy'); assert.equal(r.changedSlots[0].value, 'outline');
+});
+check('v2.1 rejects unknown target slot and wrong-family target', () => {
+  assert.ok(ok('DM2 v=2.1.0 base=WEB-01 from=WEB-01 pick=CP-12:outline@nope').errors.some((e) => e.field === 'pick[0].slot'));
+  assert.ok(ok('DM2 v=2.1.0 base=WEB-01 from=WEB-01 pick=CP-12:outline@hero.price').errors.some((e) => e.field === 'pick[0].component'));
+});
+check('v2.1 scope/from/pick/carry/motion require v2.1.0 and are not retrofitted into v2.0.0', () => {
+  assert.ok(badCode('DM2 v=2.0.0 scope=component from=WEB-01 pick=CP-12:outline').errors.some((e) => e.field === 'v'));
+  assert.ok(badCode('DM2 v=2.0.0 base=WEB-01 motion=expressive').errors.some((e) => e.field === 'v'));
+});
+check('v2.1 motion strength round-trips and is visible in normalized state', () => {
+  const r = ok('DM2 v=2.1.0 base=WEB-01 density=compact scale=display motion=expressive');
+  assert.equal(r.ok, true); assert.equal(r.normalized.motion, 'expressive'); assert.equal(r.canonical, 'DM2 v=2.1.0 base=WEB-01 density=compact scale=display motion=expressive');
+});
+check('resolveState with v2.1 picks matches the code round-trip', () => {
+  const st = { scope: 'component', from: 'WEB-01', picks: [{ code: 'CP-12', variant: 'outline', slot: null }], carry: 'palette' };
+  const r = D.resolveState(st, opts);
+  assert.equal(r.ok, true); assert.equal(r.scope, 'component'); assert.equal(r.components[0].variant, 'outline');
+  assert.equal(r.canonical, 'DM2 v=2.1.0 scope=component from=WEB-01 pick=CP-12:outline carry=palette');
+});
+check('v2.1 component-only rejects page-level fields rather than silently ignoring them', () => {
+  const r = ok('DM2 v=2.1.0 scope=component from=WEB-01 pick=CP-12:outline layout=LAY-02 palette=PAL-03');
+  assert.equal(r.ok, false); assert.ok(r.errors.some((e) => e.field === 'scope'));
+});
+
+
+check('v2.1 accepts repeated pick tokens and canonicalises a comma pick list idempotently', () => {
+  const c = 'DM2 v=2.1.0 base=WEB-01 from=WEB-01 pick=CP-12:outline@hero.buy pick=CP-04:trend@hero.price';
+  const r = ok(c); assert.equal(r.ok, true); assert.equal(r.components.length, 2);
+  assert.equal(r.canonical, c); assert.equal(ok(r.canonical).canonical, c);
+  const comma = ok('DM2 v=2.1.0 scope=component from=WEB-01 pick=CP-12:outline,CP-04:single');
+  assert.equal(comma.ok, true); assert.equal(comma.components.length, 2); assert.equal(ok(comma.canonical).components.length, 2);
+});
+check('v2.1 rejects empty pick tokens, dangling from and non-card source', () => {
+  assert.ok(badCode('DM2 v=2.1.0 base=WEB-01 pick=').errors.some((e) => e.field === 'pick'));
+  assert.ok(badCode('DM2 v=2.1.0 base=WEB-01 from=WEB-01').errors.some((e) => e.field === 'from'));
+  assert.ok(badCode('DM2 v=2.1.0 base=WEB-01 from=LAY-02 pick=CP-12:outline').errors.some((e) => e.field === 'from'));
+});
+check('v2.0 gate is presence-based: explicit page/motion defaults are still v2.1 fields', () => {
+  assert.ok(badCode('DM2 v=2.0.0 scope=page base=WEB-01').errors.some((e) => e.field === 'v'));
+  assert.ok(badCode('DM2 v=2.0.0 base=WEB-01 motion=standard').errors.some((e) => e.field === 'v'));
+});
+check('concise summary shows component scope, pending placement and carry rather than an empty page', () => {
+  const a = D.formatSummary(ok('DM2 v=2.1.0 scope=component from=WEB-01 pick=CP-12:outline carry=palette motion=expressive'));
+  assert.ok(a.includes('仅组件点菜')); assert.ok(a.includes('CP-12:outline ← WEB-01')); assert.ok(a.includes('连来源配色')); assert.ok(a.includes('motion=expressive'));
+  const b = D.formatSummary(ok('DM2 v=2.1.0 base=WEB-03 from=WEB-01 pick=CP-12:outline'));
+  assert.ok(b.includes('待放置')); assert.ok(b.includes('组件: CP-12:outline'));
+});
+
+
+check('diffCodes returns no bare delta when layout or palette context also changed', () => {
+  const a = 'DM2 v=2.0.0 base=WEB-01';
+  assert.equal(D.diffCodes(a, 'DM2 v=2.0.0 base=WEB-01 layout=LAY-02', opts).delta, null);
+  assert.equal(D.diffCodes(a, 'DM2 v=2.0.0 base=WEB-01 palette=PAL-03 set=hero.buy@CP-12:outline', opts).delta, null);
+  assert.ok(D.diffCodes(a, 'DM2 v=2.0.0 base=WEB-01 set=hero.buy@CP-12:outline', opts).delta);
+});
+
+
+check('concise summary includes the user note; empty from is rejected', () => {
+  const r = ok('DM2 v=2.0.0 base=WEB-01 note="只保留首屏"');
+  assert.ok(D.formatSummary(r).includes('补充: 只保留首屏'));
+  assert.ok(badCode('DM2 v=2.1.0 base=WEB-01 from=').errors.some((e) => e.field === 'from'));
+});
+check('page-level carry exposes per-component source palette tokens as well as keeping page tokenMap', () => {
+  const r = ok('DM2 v=2.1.0 base=WEB-01 palette=PAL-03 from=WEB-01 pick=CP-12:outline@hero.buy carry=palette');
+  assert.equal(r.ok, true); assert.equal(r.components[0].carryPalette, true);
+  assert.equal(r.componentTokenMap.length, 1); assert.equal(r.componentTokenMap[0].to, 'hero.buy');
+  assert.equal(r.componentTokenMap[0].colors['--dmp-accent'].toLowerCase(), '#0071e3');
+  assert.equal(r.tokenMap.colors['--dmp-accent'].toUpperCase(), '#5E6AD2');
+});
+
 console.log('PASS', passed, 'DM2 checks');

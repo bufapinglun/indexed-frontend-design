@@ -16,7 +16,9 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const PROTOCOL_VERSION = '2.0.0';
+  const PROTOCOL_VERSION = '2.1.0';
+  const LEGACY_PROTOCOL_VERSION = '2.0.0';
+  const PROTOCOL_VERSIONS = new Set([LEGACY_PROTOCOL_VERSION, PROTOCOL_VERSION]);
   const DEFAULT_DENSITY = 'comfortable';
   const DEFAULT_SCALE = 'standard';
   const DENSITIES = new Set(['comfortable', 'compact']);
@@ -82,6 +84,20 @@
     return { item: { slot, code, variant, raw: value }, error: null };
   }
 
+  function parsePick(value, index) {
+    const raw = String(value || '').trim();
+    const at = raw.indexOf('@');
+    const dish = at >= 0 ? raw.slice(0, at) : raw;
+    const target = at >= 0 ? raw.slice(at + 1) : '';
+    const colon = dish.indexOf(':');
+    if (colon < 1) return { error: error(`pick[${index}]`, `expected CP-xx:variant, got ${short(value)}`) };
+    if (at >= 0 && !target) return { error: error(`pick[${index}].slot`, `expected a slot after @, got ${short(value)}`) };
+    const code = dish.slice(0, colon).trim().toUpperCase();
+    const variant = dish.slice(colon + 1).trim().toLowerCase();
+    if (!variant) return { error: error(`pick[${index}].variant`, 'variant is required; bundles may not silently fall back') };
+    return { item: { code, variant, slot: target ? target.toLowerCase() : null, raw }, error: null };
+  }
+
   /**
    * Parse and validate a DM2 string. No fuzzy repair: invalid tokens stay invalid.
    * Returns {ok, errors, parsed} — never throws for malformed short codes.
@@ -95,19 +111,36 @@
     if (tk.error) return { ok: false, errors: [error('code', tk.error)], parsed: null };
     const tokens = tk.tokens;
     if (!tokens.length || tokens[0] !== 'DM2') return { ok: false, errors: [error('code', 'DM2 short code must start with “DM2”')], parsed: null };
-    const parsed = { base: null, layouts: [], palette: null, type: null, references: [], sets: [], density: DEFAULT_DENSITY, scale: DEFAULT_SCALE, note: '' };
+    const parsed = { version: null, scope: 'page', base: null, from: null, picks: [], carry: null, motion: 'standard', layouts: [], palette: null, type: null, references: [], sets: [], density: DEFAULT_DENSITY, scale: DEFAULT_SCALE, note: '' };
     const seen = new Set();
     for (let i = 1; i < tokens.length; i++) {
       const token = tokens[i];
       const eq = token.indexOf('=');
       if (eq < 1) { errors.push(error(`token[${i}]`, `expected key=value, got ${short(token)}`)); continue; }
       const key = token.slice(0, eq); const value = token.slice(eq + 1);
-      if (['set', 'layout', 'refs', 'reference'].includes(key)) {
+      if (['set', 'layout', 'refs', 'reference', 'pick'].includes(key)) {
         // repeated keys are meaningful for ordered lists; all other keys are single-use.
       } else if (seen.has(key)) { errors.push(error(key, `duplicate ${key} field`)); continue; }
       seen.add(key);
       if (key === 'v') {
-        if (value !== PROTOCOL_VERSION) errors.push(error('v', `unsupported protocol version ${short(value)}; this resolver speaks DM2 v=${PROTOCOL_VERSION}`, { expected: PROTOCOL_VERSION }));
+        parsed.version = value;
+        if (!PROTOCOL_VERSIONS.has(value)) errors.push(error('v', `unsupported protocol version ${short(value)}; this resolver speaks DM2 v=2.0.0 (legacy) or v=${PROTOCOL_VERSION}`, { expected: [...PROTOCOL_VERSIONS] }));
+      } else if (key === 'scope') {
+        if (value !== 'component' && value !== 'page') errors.push(error('scope', `unknown scope ${short(value)}; expected component | page`, { expected: ['component', 'page'] }));
+        else parsed.scope = value;
+      } else if (key === 'from') {
+        parsed.from = value;
+      } else if (key === 'pick') {
+        for (const one of parseScalarList(value)) {
+          const p = parsePick(one, parsed.picks.length);
+          if (p.error) errors.push(p.error); else parsed.picks.push(p.item);
+        }
+      } else if (key === 'carry') {
+        if (value !== 'palette') errors.push(error('carry', `unknown carry ${short(value)}; expected palette`, { expected: 'palette' }));
+        else parsed.carry = value;
+      } else if (key === 'motion') {
+        if (!['calm', 'standard', 'expressive'].includes(value)) errors.push(error('motion', `unknown motion ${short(value)}; expected calm | standard | expressive`, { expected: ['calm', 'standard', 'expressive'] }));
+        else parsed.motion = value;
       } else if (key === 'base') {
         parsed.base = value;
       } else if (key === 'layout') {
@@ -136,19 +169,30 @@
         if (n.length > MAX_NOTE) { errors.push(error('note', `note exceeds ${MAX_NOTE} characters`)); continue; }
         parsed.note = n;
       } else {
-        errors.push(error(key, `unknown DM2 field ${short(key)}. Known fields: v, base, layout, palette, type, refs, set, density, scale, note`));
+        errors.push(error(key, `unknown DM2 field ${short(key)}. Known fields: v, scope, base, from, pick, carry, layout, palette, type, refs, set, density, scale, note`));
       }
     }
-    if (!seen.has('v')) errors.push(error('v', 'missing protocol version; add v=2.0.0'));
-    if (!parsed.base) errors.push(error('base', 'missing base=<design id>; component-only short codes must still name their source card'));
+    if (!seen.has('v')) errors.push(error('v', 'missing protocol version; add v=2.0.0 (page scope) or v=2.1.0 (component pick)'));
+    const usedNewFields = ['scope', 'from', 'pick', 'carry', 'motion'].filter((key) => seen.has(key));
+    if (!parsed.base && parsed.scope !== 'component') errors.push(error('base', 'missing base=<design id>; omit base and use scope=component from=WEB-xx pick=CP-xx:variant for a component-only request'));
+    if (parsed.base && parsed.scope === 'component') errors.push(error('base', 'scope=component must not combine a base page; use from=<source entry> and pick=... only'));
+    if (parsed.scope === 'component' && !parsed.picks.length) errors.push(error('pick', 'scope=component requires at least one pick=CP-xx:variant'));
+    if (seen.has('from') && !parsed.from) errors.push(error('from', 'from cannot be empty'));
+    if (parsed.picks.length && !parsed.from) errors.push(error('from', 'pick requires from=<source entry id>; a source card is never guessed'));
+    if (parsed.from && !parsed.picks.length) errors.push(error('from', 'from requires at least one pick=CP-xx:variant; a bare from is not a component intent'));
+    if (seen.has('pick') && !parsed.picks.length) errors.push(error('pick', 'pick cannot be empty'));
+    if (parsed.carry && !parsed.picks.length) errors.push(error('carry', 'carry=palette requires at least one pick'));
+    if (parsed.version === LEGACY_PROTOCOL_VERSION && usedNewFields.length) errors.push(error('v', `scope/from/pick/carry/motion are v=2.1.0 fields (found ${usedNewFields.join(', ')}); use DM2 v=2.1.0 (v=2.0.0 page syntax remains readable)`));
     // Match the two lookup CLIs: Design Menu ids are case-insensitive and canonicalised uppercase.
     // This is exact canonicalisation, not fuzzy matching: unknown ids still fail.
     if (parsed.base) parsed.base = String(parsed.base).trim().toUpperCase();
+    if (parsed.from) parsed.from = String(parsed.from).trim().toUpperCase();
     parsed.layouts = parsed.layouts.map((x) => String(x).trim().toUpperCase());
     if (parsed.palette) parsed.palette = String(parsed.palette).trim().toUpperCase();
     if (parsed.type) parsed.type = String(parsed.type).trim().toUpperCase();
     parsed.references = parsed.references.map((x) => String(x).trim().toUpperCase());
     parsed.sets = parsed.sets.map((one) => ({ ...one, slot: String(one.slot).trim().toLowerCase(), code: String(one.code).trim().toUpperCase(), variant: String(one.variant).trim().toLowerCase() }));
+    parsed.picks = parsed.picks.map((one) => ({ ...one, code: String(one.code).trim().toUpperCase(), variant: String(one.variant).trim().toLowerCase(), slot: one.slot ? String(one.slot).trim().toLowerCase() : null }));
     if (errors.length) return { ok: false, errors, parsed };
     return validateAgainstMenu(parsed, opts);
   }
@@ -215,9 +259,17 @@
     const warnings = [];
     const conflicts = [];
     const seenLayouts = new Set();
-    const base = ctx.entryById.get(parsed.base);
-    if (!base) errors.push(error('base', `unknown Design Menu id ${short(parsed.base)}; no fuzzy matching was attempted`));
-    else if (base.section !== 'web' && base.section !== 'app') errors.push(error('base', `base must be a website or app id (WEB-xx / APP-xx), got ${parsed.base} in section ${base.section}`));
+    const scope = parsed.scope === 'component' ? 'component' : 'page';
+    const base = parsed.base ? ctx.entryById.get(parsed.base) : null;
+    if (scope === 'page') {
+      if (!base) errors.push(error('base', `unknown Design Menu id ${short(parsed.base)}; no fuzzy matching was attempted`));
+      else if (base.section !== 'web' && base.section !== 'app') errors.push(error('base', `base must be a website or app id (WEB-xx / APP-xx), got ${parsed.base} in section ${base.section}`));
+    } else if (parsed.base) {
+      errors.push(error('base', 'scope=component must not combine a base page; use from=<source entry> and pick=... only'));
+    }
+    if (scope === 'component' && (parsed.layouts.length || parsed.palette || parsed.type || parsed.references.length || parsed.sets.length)) {
+      errors.push(error('scope', 'scope=component is component-only; remove page fields layout/palette/type/refs/set'));
+    }
     for (const [i, id] of parsed.layouts.entries()) {
       const e = ctx.entryById.get(id);
       if (!e) errors.push(error(`layout[${i}]`, `unknown Design Menu id ${short(id)}; no fuzzy matching was attempted`));
@@ -238,10 +290,10 @@
       else if (e.section !== 'reference') errors.push(error(`refs[${i}]`, `${id} is not a reference-shelf entry (REF-xx)`));
     }
     if (parsed.references.length > ((ctx.menu.selection_rules && ctx.menu.selection_rules.reference && ctx.menu.selection_rules.reference.max) ?? 3)) errors.push(error('refs', 'too many references for the Design Menu selection contract'));
+    const candidates = base && !errors.some((e) => e.field === 'base') ? slotCandidates(base, parsed.layouts, ctx) : [];
+    const bySlot = new Map(candidates.map((s) => [s.id, s]));
+    const usedSlots = new Map();
     if (base && !errors.some((e) => e.field === 'base')) {
-      const candidates = slotCandidates(base, errors.length ? [] : parsed.layouts, ctx);
-      const bySlot = new Map(candidates.map((s) => [s.id, s]));
-      const usedSlots = new Map();
       for (const [i, dish] of parsed.sets.entries()) {
         const slot = bySlot.get(dish.slot);
         if (!slot) {
@@ -260,6 +312,33 @@
           errors.push(error(`set[${i}].slot`, `conflicting duplicate slot ${dish.slot}; use one explicit value`));
         }
         usedSlots.set(dish.slot, dish);
+      }
+    }
+    // v2.1 component intents: component-only (scope=component, from source, pick style), or
+    // borrowed picks attached to a page (page scope + optional @slot target; no slot = pending placement).
+    const source = parsed.from ? ctx.entryById.get(parsed.from) : null;
+    if (parsed.from && !source) errors.push(error('from', `unknown source Design Menu id ${short(parsed.from)}; no fuzzy matching was attempted`));
+    if (source && source.section !== 'web' && source.section !== 'app') errors.push(error('from', `source must be a website or app entry, got ${parsed.from} in section ${source.section}`));
+    const pickTaken = new Map();
+    for (const [i, pick] of (parsed.picks || []).entries()) {
+      const fam = ctx.familyByAtlas.get(pick.code);
+      if (!fam) { errors.push(error(`pick[${i}].component`, `unknown component atlas code ${short(pick.code)}`)); continue; }
+      if (source && !(source.components || []).includes(fam.id)) errors.push(error(`pick[${i}].component`, `${source.id} has no ${fam.atlas_id} ${fam.name_zh} component to borrow`));
+      const pickMeta = variantMeta(fam, pick.variant);
+      if (!pickMeta) { errors.push(error(`pick[${i}].variant`, `unknown variant ${short(pick.variant)} for ${fam.atlas_id} ${fam.name_zh}`, { expected: fam.variants.map((v) => v.id), hint: 'legacy ids or a valid axis combination' })); continue; }
+      pick.variant = pickMeta.id;
+      if (scope === 'component') {
+        if (pick.slot) errors.push(error(`pick[${i}].slot`, 'component-only picks cannot name a page slot; add a page base to place a borrow'));
+      } else if (pick.slot) {
+        const target = bySlot.get(pick.slot);
+        if (!target) { errors.push(error(`pick[${i}].slot`, `target slot ${short(pick.slot)} does not exist on ${parsed.base}${parsed.layouts.length ? ` + ${parsed.layouts.join(' + ')}` : ''}`, { expected: [...bySlot.keys()] })); continue; }
+        if (target.family !== fam.id) { errors.push(error(`pick[${i}].component`, `${pick.code} does not match target slot ${pick.slot} family ${target.family}`)); continue; }
+        const priorSet = usedSlots.get(pick.slot) || pickTaken.get(pick.slot);
+        if (priorSet && priorSet.variant !== pick.variant) {
+          conflicts.push({ field: `pick[${i}].slot`, slot: pick.slot, first: priorSet, second: pick, message: 'set/pick disagree; the existing value is not silently replaced' });
+          errors.push(error(`pick[${i}].slot`, `conflicting value for ${pick.slot}; use one explicit value`));
+        }
+        pickTaken.set(pick.slot, pick);
       }
     }
     return errors.length ? { ok: false, errors, conflicts, warnings, parsed } : { ok: true, errors: [], conflicts, warnings, parsed };
@@ -422,7 +501,18 @@
       sets = Object.keys(entryPicks).map((slot) => ({ slot, variant: entryPicks[slot] }));
     }
     const tuning = state.tuning || {};
+    const scope = state.scope === 'component' ? 'component' : 'page';
+    const from = state.from ? String(state.from).trim().toUpperCase() : null;
+    const picks = Array.isArray(state.picks) ? state.picks.map((pick) => ({
+      code: String(pick.code || pick.atlas || '').trim().toUpperCase(),
+      variant: String(pick.variant || pick.value || '').trim().toLowerCase(),
+      slot: pick.slot || pick.to ? String(pick.slot || pick.to).trim().toLowerCase() : null,
+      raw: pick.raw || '',
+    })) : [];
     return {
+      version: state.version || null,
+      scope, from, picks,
+      carry: state.carry === 'palette' ? 'palette' : null,
       base,
       layouts: Array.isArray(layouts) ? [...layouts] : [],
       palette, type,
@@ -430,6 +520,7 @@
       sets,
       density: state.density || tuning.density || DEFAULT_DENSITY,
       scale: state.scale || tuning.scale || DEFAULT_SCALE,
+      motion: state.motion || 'standard',
       note: typeof state.note === 'string' ? state.note : '',
       componentPicks: state.componentPicks && typeof state.componentPicks === 'object' ? state.componentPicks : {},
     };
@@ -478,11 +569,59 @@
     return lines.join('\n');
   }
 
+  function resolveComponentOnly(validated, options) {
+    const ctx = contextOf(options);
+    const p = validated.parsed;
+    const source = ctx.entryById.get(p.from);
+    const picked = p.picks.map((pick) => {
+      const family = ctx.familyByAtlas.get(pick.code);
+      const meta = variantMeta(family, pick.variant);
+      return {
+        kind: 'component', from: source.id, fromName: source.name_zh,
+        family: family.id, familyName: family.name_zh, atlas: family.atlas_id, atlasName: family.name,
+        variant: meta.id, variantLabel: meta.label, to: null, status: 'component-only',
+        carryPalette: p.carry === 'palette',
+      };
+    });
+    const colors = {}; const rawRoles = {};
+    if (p.carry === 'palette') {
+      const roleAlias = { text: 'muted', secondary: 'accent2', highlight: 'accent', 'accent-2': 'accent2', 'accent-3': 'accent2', contrast: 'ink', border: 'line' };
+      for (const item of source.palette || []) {
+        if (!item || !item.role) continue;
+        const tokenRole = roleAlias[item.role] || item.role;
+        rawRoles[`--dmp-${item.role}`] = item.hex;
+        colors[`--dmp-${tokenRole}`] = item.hex;
+      }
+    }
+    const constraints = [
+      '项目 DESIGN.md / tokens / 可访问性 > 我的补充 > 同维度覆盖 > 主风格 > 参考；未选维度沿用项目或主风格。',
+      '只用项目语义 tokens；rawMeasures 是原始研究测量，不是可复制成项目 token 的 px。',
+      '可交互目标至少 44×44，键盘可达，focus-visible 清楚；状态不只靠颜色表达。',
+      'prefers-reduced-motion: reduce 时立即呈现结果状态，移除位移、缩放与循环动画。',
+    ];
+    if (p.carry === 'palette') constraints.unshift(`只带来源卡 ${source.id} 的配色主题；不带来源字体，也不生成整张官网。`);
+    else constraints.unshift('只借组件款式；不沿用来源卡配色、字体，也不生成整张官网。');
+    const result = {
+      ok: true, protocol: 'DM2', protocolVersion: p.version || PROTOCOL_VERSION,
+      manifestVersion: ctx.menu.version || null, normalized: p, canonical: serializeState(p, options),
+      scope: 'component', composition: [], components: picked, pendingComponents: picked,
+      slots: [], changedSlots: [], tokenMap: { source: p.carry === 'palette' ? source.id : null, colors, rawRoles },
+      constraints: [...new Set(constraints)], conflicts: validated.conflicts || [],
+      codeRefs: picked.map((c) => {
+        const family = ctx.familyById.get(c.family);
+        return { slot: null, family: c.family, atlas: c.atlas, atlasName: c.atlasName, value: c.variant, renderer: { file: 'design-studio.js', symbol: 'renderFamilyMarkup', selector: null }, lookup: `node scripts/component-lookup.mjs "${c.atlas}:${c.variant}"`, design: family.design || null, refs: (family.refs || []).map((r) => ({ name: r.name, url: r.url })) };
+      }),
+    };
+    if (options && options.explain) result.explain = { sources: picked.map((c) => ({ field: 'pick', source: 'component-only · from=' + c.from, chosen: c.variant, options: (ctx.familyById.get(c.family).variants || []).map((v) => v.id) })), nonDefaultFields: { density: p.density !== DEFAULT_DENSITY, scale: p.scale !== DEFAULT_SCALE, note: !!p.note, picks: picked.length } };
+    return result;
+  }
+
   function resolveParsed(validated, options) {
     const opts = options || {};
     if (!validated.ok) return { ok: false, protocol: 'DM2', protocolVersion: PROTOCOL_VERSION, errors: validated.errors, conflicts: validated.conflicts || [], fallbackDM1: buildFallback(validated.parsed, validated.errors), parsed: validated.parsed };
     const ctx = contextOf(opts);
     const p = validated.parsed;
+    if (p.scope === 'component') return resolveComponentOnly(validated, opts);
     const base = ctx.entryById.get(p.base);
     const layouts = p.layouts.map((id) => ctx.entryById.get(id));
     const paletteEntry = p.palette ? ctx.entryById.get(p.palette) : null;
@@ -491,10 +630,18 @@
     const slotsAll = slotCandidates(base, p.layouts, ctx);
     const setBySlot = new Map();
     for (const s of p.sets) setBySlot.set(s.slot, s);
+    const intents = (p.picks || []).map((pick) => {
+      const family = ctx.familyByAtlas.get(pick.code);
+      const meta = variantMeta(family, pick.variant);
+      return { kind: 'component', from: p.from, fromName: ctx.entryById.get(p.from) ? ctx.entryById.get(p.from).name_zh : p.from, family: family.id, familyName: family.name_zh, atlas: family.atlas_id, atlasName: family.name, variant: meta.id, variantLabel: meta.label, to: pick.slot || null, status: pick.slot ? 'placed' : 'pending', carryPalette: p.carry === 'palette' };
+    });
+    const intentBySlot = new Map(intents.filter((c) => c.to).map((c) => [c.to, c]));
     const familyPicks = (p.componentPicks && p.componentPicks[p.base]) || {};
     const slotResults = slotsAll.map((slot) => {
       const family = ctx.familyById.get(slot.family);
-      const chosen = chosenVariantForSlot(slot, setBySlot, family, familyPicks[slot.family]);
+      const chosen = intentBySlot.has(slot.id)
+        ? { variant: intentBySlot.get(slot.id).variant, source: 'borrowed component · from=' + p.from, changed: intentBySlot.get(slot.id).variant !== (slot.default || family.default_variant) }
+        : chosenVariantForSlot(slot, setBySlot, family, familyPicks[slot.family]);
       return {
         slot: slot.id,
         owner: slot.owner,
@@ -553,7 +700,7 @@
     const result = {
       ok: true,
       protocol: 'DM2',
-      protocolVersion: PROTOCOL_VERSION,
+      protocolVersion: p.version || PROTOCOL_VERSION,
       manifestVersion: ctx.menu.version || null,
       normalized: p,
       canonical: serializeState(p, opts),
@@ -573,13 +720,30 @@
         };
       }),
       conflicts,
+      scope: 'page',
+      components: intents,
+      pendingComponents: intents.filter((c) => c.status === 'pending'),
     };
+    if (p.carry === 'palette' && intents.length) {
+      result.constraints.push(`借用配色：${intents.filter((c) => c.carryPalette).map((c) => `${c.atlas}:${c.variant} ← ${c.from}`).join('、')}（只带来源卡配色；字体仍用主风格或项目）。`);
+      const src = ctx.entryById.get(p.from);
+      const alias = { text: 'muted', secondary: 'accent2', highlight: 'accent', 'accent-2': 'accent2', 'accent-3': 'accent2', contrast: 'ink', border: 'line' };
+      const cc = {}; const rr = {};
+      for (const item of (src && src.palette) || []) {
+        if (!item || !item.role) continue;
+        rr[`--dmp-${item.role}`] = item.hex;
+        cc[`--dmp-${alias[item.role] || item.role}`] = item.hex;
+      }
+      result.componentTokenMap = intents.filter((c) => c.carryPalette).map((c) => ({ atlas: c.atlas, variant: c.variant, to: c.to, source: p.from, colors: cc, rawRoles: rr }));
+    }
+    if (intents.some((c) => c.status === 'pending')) result.constraints.push(`待放置组件：${intents.filter((c) => c.status === 'pending').map((c) => `${c.from} ${c.atlas}:${c.variant}`).join('、')}；目标页 ${p.base} 没有匹配槽位，不要猜位置或扩展成整页。`);
     if (opts.explain) {
       result.explain = {
         sources: slotsAll.map((slot) => {
           const family = ctx.familyById.get(slot.family);
-          const chosen = chosenVariantForSlot(slot, setBySlot, family, familyPicks[slot.family]);
-          return { field: `slot:${slot.id}`, chosen: chosen.variant, source: chosen.source, default: slot.default || family.default_variant, familyDefault: family.default_variant, familyPick: familyPicks[slot.family] || null, options: family.variants.map((v) => v.id), owner: slot.owner };
+          const picked = intentBySlot.get(slot.id);
+          const chosen = picked ? { variant: picked.variant, source: 'borrowed component · from=' + p.from } : chosenVariantForSlot(slot, setBySlot, family, familyPicks[slot.family]);
+          return { field: `slot:${slot.id}`, chosen: chosen.variant, source: chosen.source, default: slot.default || family.default_variant, familyDefault: family.default_variant, familyPick: familyPicks[slot.family] || null, borrowedFrom: picked ? p.from : null, options: family.variants.map((v) => v.id), owner: slot.owner };
         }),
         alternatives: slotResults.map((s) => {
           const family = ctx.familyById.get(s.family);
@@ -597,6 +761,12 @@
   }
 
   function resolveState(state, options) {
+    const normalized = normalizeState(state);
+    if (normalized && (normalized.scope === 'component' || normalized.picks.length)) {
+      let code;
+      try { code = serializeState(state, options); } catch (error) { return { ok: false, protocol: 'DM2', protocolVersion: PROTOCOL_VERSION, errors: [error('state', error.message || String(error))], conflicts: [] }; }
+      return resolveDM2(code, options);
+    }
     const m = materializeState(state, options);
     if (!m.ok) return { ok: false, protocol: 'DM2', protocolVersion: PROTOCOL_VERSION, errors: m.errors, conflicts: m.conflicts || [], fallbackDM1: buildFallback(m.parsed, m.errors) };
     const parsedForResolve = { ...m.parsed, base: m.parsed.base, layouts: m.parsed.layouts, sets: m.sets };
@@ -625,9 +795,19 @@
 
   function serializeState(state, options) {
     const s = normalizeState(state);
-    if (!s || !s.base) throw new Error('serializeDM2 requires state.base (or selection.primary)');
+    if (!s) throw new Error('serializeDM2 requires a menu state');
+    if (s.scope !== 'component' && !s.base) throw new Error('serializeDM2 requires state.base (or selection.primary) for page scope');
+    if (s.scope === 'component' && s.base) throw new Error('component scope cannot serialize a base page');
+    if (s.picks.length && !s.from) throw new Error('serializeDM2 requires from=<source entry> for pick records');
+    if (s.picks.length && !(s.scope === 'component')) {
+      if (Array.isArray(state.picks) && state.picks.some((pick) => pick.from && String(pick.from).toUpperCase() !== s.from)) throw new Error('v2.1.0 draft can only carry picks from one source; split or use DM1');
+    }
     const ctx = contextOf(options);
-    const parts = ['DM2', `v=${PROTOCOL_VERSION}`, `base=${s.base}`];
+    const v21 = s.scope === 'component' || s.picks.length > 0 || (s.motion && s.motion !== 'standard');
+    const version = v21 ? PROTOCOL_VERSION : LEGACY_PROTOCOL_VERSION;
+    const parts = ['DM2', `v=${version}`];
+    if (s.scope === 'component') parts.push('scope=component');
+    if (s.base) parts.push(`base=${s.base}`);
     if (s.layouts.length) parts.push(`layout=${s.layouts.join(',')}`);
     if (s.palette) parts.push(`palette=${s.palette}`);
     if (s.type) parts.push(`type=${s.type}`);
@@ -637,8 +817,17 @@
       if (!code) throw new Error(`cannot serialize slot ${set.slot}: not found on ${s.base}`);
       parts.push(`set=${set.slot}@${code}:${set.variant}`);
     }
+    if (s.picks.length) {
+      parts.push(`from=${s.from}`);
+      for (const pick of s.picks) {
+        if (!pick.code) throw new Error('cannot serialize pick: component atlas code is missing');
+        parts.push(`pick=${pick.code}:${pick.variant}${pick.slot ? '@' + pick.slot : ''}`);
+      }
+      if (s.carry === 'palette') parts.push('carry=palette');
+    }
     if (s.density !== DEFAULT_DENSITY) parts.push(`density=${s.density}`);
     if (s.scale !== DEFAULT_SCALE) parts.push(`scale=${s.scale}`);
+    if (s.motion && s.motion !== 'standard') parts.push(`motion=${s.motion}`);
     if (s.note) parts.push(`note=${JSON.stringify(s.note)}`);
     return parts.join(' ');
   }
@@ -664,7 +853,9 @@
       if (!prev || prev.value !== slot.value) changed.push({ slot: slot.slot, from: prev ? prev.value : null, to: slot.value });
     }
     const sameVersion = a.protocolVersion === b.protocolVersion && a.manifestVersion === b.manifestVersion;
-    const shouldDelta = sameVersion && changed.length && a.normalized.base === b.normalized.base;
+    const sameContext = ['layouts', 'palette', 'type', 'references', 'density', 'scale', 'motion', 'note', 'scope', 'from', 'picks', 'carry']
+      .every((key) => JSON.stringify(a.normalized[key]) === JSON.stringify(b.normalized[key]));
+    const shouldDelta = sameVersion && changed.length && a.normalized.base === b.normalized.base && sameContext;
     const delta = shouldDelta ? `DM2 v=${PROTOCOL_VERSION} base=${b.normalized.base} set=${changed.map((c) => `${c.slot}@${(b.slots.find((s) => s.slot === c.slot) || {}).atlas}:${c.to}`).join(' ')}` : null;
     return { ok: true, sameVersion, changed, delta, full: b.canonical };
   }
@@ -686,13 +877,27 @@
     }
     const lines = [];
     lines.push(`DM2 ✓ v${r.protocolVersion} · manifest v${r.manifestVersion}`);
-    lines.push('构图: ' + r.composition.map((x) => `${x.id} ${x.name_zh}`).join(' → '));
-    if (r.changedSlots.length) {
-      lines.push('槽位: ' + r.changedSlots.map((s) => `${s.slot}=${s.atlas}:${s.value} (默认 ${s.default})`).join(' · ') + (r.slots.length > r.changedSlots.length ? ` · 其余 ${r.slots.length - r.changedSlots.length} 槽继承默认` : ''));
-    } else lines.push('槽位: 无非默认改款');
-    const colors = Object.entries(r.tokenMap.colors).filter(([k]) => !k.includes('font')).map(([k, v]) => `${k.replace('--dmp-', '')}:${v}`).join(' ');
-    const fd = r.tokenMap.colors['--dmp-font-display']; const fb = r.tokenMap.colors['--dmp-font-body'];
-    lines.push('tokens: ' + colors + (fd ? ` · type ${fd === fb ? fd : fd + '/' + fb}` : ''));
+    lines.push(r.scope === 'component' ? '范围: 仅组件点菜（不生成整页）' : '范围: 整页');
+    if (r.components && r.components.length) {
+      lines.push('组件: ' + r.components.map((c) => `${c.atlas}:${c.variant} ← ${c.from}${c.carryPalette ? ' · 连来源配色' : ''}${c.status === 'pending' ? ' → 待放置（未指定 slot）' : c.to ? ` → ${c.to}` : ''}`).join(' · '));
+    }
+    if (r.scope !== 'component') {
+      lines.push('构图: ' + r.composition.map((x) => `${x.id} ${x.name_zh}`).join(' → '));
+      if (r.changedSlots.length) {
+        lines.push('槽位: ' + r.changedSlots.map((s) => `${s.slot}=${s.atlas}:${s.value} (默认 ${s.default})`).join(' · ') + (r.slots.length > r.changedSlots.length ? ` · 其余 ${r.slots.length - r.changedSlots.length} 槽继承默认` : ''));
+      } else lines.push('槽位: 无非默认改款');
+    } else {
+      lines.push('槽位: 仅组件，没有页面槽位；不得补出页面 base');
+    }
+    if (r.scope === 'component') {
+      lines.push(r.tokenMap.source ? `tokens: 只沿用 ${r.tokenMap.source} 的配色（不透传来源字体）` : 'tokens: 仅组件，站点中性主题；不沿用来源配色或字体');
+    } else {
+      const colors = Object.entries(r.tokenMap.colors).filter(([k]) => !k.includes('font')).map(([k, v]) => `${k.replace('--dmp-', '')}:${v}`).join(' ');
+      const fd = r.tokenMap.colors['--dmp-font-display']; const fb = r.tokenMap.colors['--dmp-font-body'];
+      lines.push('tokens: ' + colors + (fd ? ` · type ${fd === fb ? fd : fd + '/' + fb}` : ''));
+    }
+    const carried = (r.components || []).filter((c) => c.carryPalette);
+    if (r.scope === 'page' && carried.length) lines.push('组件配色: ' + carried.map((c) => `${c.atlas}:${c.variant} ← ${c.from}`).join(' · ') + '（逐项连来源配色）');
     const changedNames = r.changedSlots.map((s) => s.slot);
     for (const name of changedNames) {
       const cs = r.constraints.filter((c) => c.startsWith(name + ': ')).map((c) => c.slice(name.length + 2)
@@ -702,9 +907,15 @@
         .replace('；图标 aria-label。', '/图标 aria-label。'));
       if (cs.length) lines.push(`约束 ${name}: ` + cs.join(' '));
     }
+    const tuning = [];
+    if (r.normalized.density !== DEFAULT_DENSITY) tuning.push('density=' + r.normalized.density);
+    if (r.normalized.scale !== DEFAULT_SCALE) tuning.push('scale=' + r.normalized.scale);
+    if (r.normalized.motion !== 'standard') tuning.push('motion=' + r.normalized.motion);
+    if (tuning.length) lines.push('微调: ' + tuning.join(' '));
+    if (r.normalized.note) lines.push('补充: ' + r.normalized.note);
     if (r.constraints.length) lines.push('全局: 语义 tokens、rawPx 不回写；≥44×44 键盘可达；状态不只靠色；reduced-motion 直接出结果');
-    const changedRefs = r.codeRefs.filter((c) => changedNames.includes(c.slot));
-    for (const c of changedRefs) lines.push(`代码: ${c.renderer.file}#${c.renderer.symbol} ${c.renderer.selector} · ${c.atlas}:${c.value}`);
+    const refsToShow = r.codeRefs.filter((c) => (c.slot ? changedNames.includes(c.slot) : r.components && r.components.length));
+    for (const c of refsToShow) lines.push(`代码: ${c.renderer.file}#${c.renderer.symbol}${c.renderer.selector ? ' ' + c.renderer.selector : ''} · ${c.atlas}:${c.value}`);
     if (r.conflicts.length) lines.push('冲突: ' + JSON.stringify(r.conflicts));
     return lines.join('\n');
   }
