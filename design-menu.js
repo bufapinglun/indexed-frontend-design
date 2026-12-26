@@ -405,6 +405,7 @@
     if (!family || !entry || !(entry.components || []).includes(familyId)) return;
     const variant = dm2VariantMeta(family, variantId);
     if (!variant) return;
+    if (activeStudioEntry === entryId && activeReplayCleanup) activeReplayCleanup();
     const focusedVariant = document.activeElement instanceof Element && document.activeElement.matches('[data-dm-variant]')
       ? document.activeElement.dataset.dmVariant
       : null;
@@ -490,6 +491,7 @@
   let sceneTaskSeq = 0;
   function sceneTaskById(id) { return state.sceneTasks.find((task) => task.id === id) || null; }
   function sceneRedraw(options = {}) {
+    if (activeReplayCleanup) activeReplayCleanup();
     if (!activeStudioEntry || !previewHost) return;
     const previousScroll = studioViewport ? studioViewport.scrollTop : 0;
     renderStudioPreview(activeStudioEntry);
@@ -530,6 +532,21 @@
       focusSelector: `[data-dmp-task-toggle="${CSS.escape(id)}"]`,
     });
   }
+  function animateMovedTaskRows(beforeRects, ids) {
+    if (studioPrefersReducedMotion() || !previewHost) return;
+    const style = getComputedStyle(document.documentElement);
+    const duration = (parseFloat(style.getPropertyValue('--duration-standard')) || 200) * motionTimeScale();
+    const easing = style.getPropertyValue('--ease-standard').trim() || 'ease';
+    for (const taskId of ids) {
+      const row = previewHost.querySelector(`.dmp-app-task[data-dmp-task-id="${CSS.escape(taskId)}"]`);
+      const before = beforeRects.get(taskId);
+      if (!row || !before) continue;
+      const delta = before.top - row.getBoundingClientRect().top;
+      if (Math.abs(delta) < 1) continue;
+      row.animate([{ transform: `translateY(${delta}px)` }, { transform: 'translateY(0)' }], { duration, easing });
+    }
+  }
+
   function sceneMoveTask(id, direction) {
     const index = state.sceneTasks.findIndex((task) => task.id === id);
     if (index < 0) return;
@@ -543,12 +560,14 @@
     }
     const other = groupTasks[nextAt];
     const otherIndex = state.sceneTasks.findIndex((item) => item.id === other.id);
+    const beforeRects = new Map([...previewHost.querySelectorAll('.dmp-app-task[data-dmp-task-id]')].map((row) => [row.dataset.dmpTaskId, row.getBoundingClientRect()]));
     [state.sceneTasks[index], state.sceneTasks[otherIndex]] = [state.sceneTasks[otherIndex], state.sceneTasks[index]];
     state.sceneOpenMenu = null;
     sceneRedraw({
       message: `已${direction === 'up' ? '上移' : '下移'}：${task.text} · 第 ${nextAt + 1} 位`,
       focusSelector: `[data-dmp-task-move="${direction}"][data-dmp-task-target="${CSS.escape(id)}"]`,
     });
+    animateMovedTaskRows(beforeRects, [id, other.id]);
   }
   function sceneTaskMenu(action) {
     const id = state.sceneOpenMenu;
@@ -1638,11 +1657,22 @@
     const slotPick = slotId && state.slotPicks[entry.id] ? state.slotPicks[entry.id][slotId] : null;
     const slotReset = slotId ? `<button class="dm-insp__reset" type="button" data-dm-slot-reset="${escHtml(slotId)}"${slotPick ? '' : ' hidden'}>↶ 恢复继承</button>` : '';
     const refs = (family.refs || []).map((ref) => `<a class="dm-comp__ref-link" href="${escHtml(ref.url)}" target="_blank" rel="noopener noreferrer" aria-label="${escHtml(ref.name)} 参考实现：${escHtml(ref.note || '')}" title="${escHtml(ref.note || '')}">${escHtml(ref.name)} ↗</a>`).join('');
+    const motionTriggers = motionTriggersOf(family);
+    const selectedMotionTrigger = motionTriggers.includes(motionTriggerChoice) ? motionTriggerChoice : (motionTriggers[0] || '');
+    const selectedMotionPick = motionPickForTrigger(family, selectedMotionTrigger);
+    const selectedMotionMeta = selectedMotionPick ? motionPresetOf(selectedMotionPick.preset) : null;
     const motionRows = (family.motions || []).map(({ preset, trigger }) => {
       const meta = motionPresetOf(preset);
-      return `<li class="dm-insp__motion"><div><span class="dm-insp__motion-name">${escHtml(preset)} ${escHtml(meta.name || '')}</span><span class="dm-insp__motion-timing">${escHtml(meta.timing || '')} · ${escHtml(trigger || '')}</span></div><button class="dm-insp__replay" type="button" data-dm-replay="${escHtml(preset)}" aria-label="重播 ${escHtml(family.name_zh)} 的 ${escHtml(meta.name || preset)}">↻ 重播</button></li>`;
+      return `<li class="dm-insp__motion"><div><span class="dm-insp__motion-name">${escHtml(preset)} ${escHtml(meta.name || '')} <span class="dm-insp__source">本站实现</span></span><span class="dm-insp__motion-timing">${escHtml(meta.timing || '')} · ${escHtml(trigger || '')}</span></div><button class="dm-insp__replay" type="button" data-dm-replay="${escHtml(preset)}" aria-label="重播 ${escHtml(family.name_zh)} 的 ${escHtml(meta.name || preset)}">↻ 重播</button></li>`;
     }).join('');
-    const motionNote = entry.motion ? `<p class="ds-type-caption dm-insp__motion-note">整卡动效气质（采集描述）：${escHtml(String(entry.motion).replace(/^静态推断[：:]\s*/, ''))}</p>` : '';
+    const motionTriggerUI = motionTriggers.length && selectedMotionPick
+      ? `<div class="dm-insp__triggerrow"><label class="dm-insp__triggerlabel" for="dm-motion-trigger">触发事件</label><select class="dm-insp__triggerselect" id="dm-motion-trigger" data-dm-motion-trigger>${motionTriggers.map((trigger) => `<option value="${escHtml(trigger)}"${trigger === selectedMotionTrigger ? ' selected' : ''}>${escHtml(trigger)}</option>`).join('')}</select><button class="dm-insp__trial" type="button" data-dm-motion-trial>▶ 试用这个触发</button></div><p class="ds-type-caption dm-insp__triggernote" data-dm-motion-trial-note>试用：${escHtml(selectedMotionTrigger)} → ${escHtml(selectedMotionPick.preset)} ${escHtml(selectedMotionMeta.name || '')} · ${escHtml(selectedMotionMeta.timing || '')}</p>`
+      : '';
+    const motionEvidence = entry.motion ? (/静态推断|未核实|未验证|可推断|推断/.test(String(entry.motion)) ? '静态推断' : '采集观察') : '';
+    const motionNote = entry.motion ? `<p class="ds-type-caption dm-insp__motion-note" data-dm-motion-evidence="${motionEvidence}"><span class="dm-insp__source">${motionEvidence}</span> 整卡动效气质：${escHtml(String(entry.motion).replace(/^静态推断[：:]\s*/, ''))}</p>` : '';
+    const motionLegend = family.motions && family.motions.length || entry.motion
+      ? '<p class="ds-type-caption dm-insp__evidencelegend">来源：本站实现＝可在当前组件试用；采集观察／静态推断＝原卡描述的证据等级。</p>'
+      : '';
     const noteItem = (key, label, modifier) => {
       const items = family.notes && family.notes[key] ? family.notes[key] : [];
       if (!items.length) return '';
@@ -1724,8 +1754,10 @@
             </div>
             <p class="ds-type-caption dm-insp__motionnote" data-dm-motion-note></p>
           </div>
+          ${motionTriggerUI}
           <ul class="dm-insp__motion-list">${motionRows || '<li class="ds-type-caption">本块还没有动效预设。</li>'}</ul>
           ${motionNote}
+          ${motionLegend}
         </section>
         <section class="dm-insp__sec" data-dm-insp="notes" aria-labelledby="dm-insp-h-notes">
           <h4 class="dm-insp__title" id="dm-insp-h-notes">事项</h4>
@@ -1798,6 +1830,7 @@
   function selectStudioBlock(familyId, options = {}) {
     const entry = activeStudioEntry ? byId.get(activeStudioEntry) : null;
     if (!entry || !(entry.components || []).includes(familyId)) return;
+    if (activeReplayCleanup) activeReplayCleanup();
     let nextSlot = options.slot || null;
     if (!nextSlot && previewHost) {
       const target = previewHost.querySelector(`[data-dmp-family="${familyId}"]`);
@@ -2036,6 +2069,17 @@
   }
 
   let replayCursor = 0;
+  let activeReplayCleanup = null;
+  let motionTriggerChoice = '';
+
+  function motionTriggersOf(family) {
+    return [...new Set(((family && family.motions) || []).map((item) => item.trigger).filter(Boolean))];
+  }
+
+  function motionPickForTrigger(family, trigger) {
+    const presets = (family && family.motions) || [];
+    return presets.find((item) => item.trigger === trigger) || presets[0] || null;
+  }
 
   function replayBlockMotion(familyId, presetId) {
     if (studioPrefersReducedMotion() || !previewHost) return false;
@@ -2061,6 +2105,7 @@
     else if (presetId === 'MO-14') target = block.querySelector('.dmp-otp__cell.is-on,.dmp-field__placeholder') || block.querySelector('.dmp-block__canvas');
     else target = block.querySelector('.dmp-block__canvas') || block;
     if (!target) return false;
+    if (activeReplayCleanup) activeReplayCleanup();
     const classes = String(preset.motionClass || '').split(/\s+/).filter(Boolean);
     target.classList.remove(...classes, 'is-demo', 'is-playing');
     void target.offsetWidth;
@@ -2073,9 +2118,11 @@
       target.classList.remove(...classes, 'is-demo', 'is-playing');
       target.removeEventListener('animationend', onReplayEnd);
       target.__dmReplayCleanup = null;
+      if (activeReplayCleanup === cleanupReplay) activeReplayCleanup = null;
     };
     const onReplayEnd = (event) => { if (event.target === target) cleanupReplay(); };
     target.__dmReplayCleanup = onReplayEnd;
+    activeReplayCleanup = cleanupReplay;
     target.addEventListener('animationend', onReplayEnd);
     target.__dmReplayTimer = window.setTimeout(cleanupReplay, 1000);
     return true;
@@ -2093,6 +2140,51 @@
     const preset = motionPresetOf(pick.preset);
     if (replayBlockMotion(activeStudioFamily, pick.preset) && studioLive) {
       studioLive.textContent = `重播 ${preset.id} ${preset.name || ''}`;
+    }
+  }
+
+  function nudgeNumberTrialValue() {
+    if (!previewHost) return false;
+    const block = previewHost.querySelector(`[data-dmp-family="number"]`);
+    const valueNode = block && block.querySelector('.dmp-metric__value,.dmp-ring__value,.dmp-summaryring__ring strong,.dmp-summary__card strong');
+    if (!valueNode) return false;
+    const before = String(valueNode.textContent || '').trim();
+    const match = before.match(/-?\d[\d,]*/);
+    if (!match) return false;
+    const next = Number(match[0].replace(/,/g, '')) + 1;
+    if (!Number.isFinite(next)) return false;
+    const formatted = match[0].includes(',') ? next.toLocaleString('en-US') : String(next);
+    valueNode.textContent = before.replace(match[0], formatted);
+    valueNode.dataset.dmNumberChanged = 'true';
+    return valueNode.textContent.trim() !== before;
+  }
+
+  function trialCurrentMotion() {
+    if (!activeStudioFamily || !activeStudioEntry) return;
+    const family = familyOf(activeStudioFamily);
+    const triggers = motionTriggersOf(family);
+    const select = studioInspector && studioInspector.querySelector('[data-dm-motion-trigger]');
+    const trigger = select && triggers.includes(select.value)
+      ? select.value
+      : triggers.includes(motionTriggerChoice) ? motionTriggerChoice : triggers[0];
+    const pick = motionPickForTrigger(family, trigger);
+    if (!pick) return;
+    motionTriggerChoice = trigger || '';
+    const preset = motionPresetOf(pick.preset);
+    const valueChangeTrigger = activeStudioFamily === 'number' && trigger === '数值变化';
+    const valueChanged = valueChangeTrigger ? nudgeNumberTrialValue() : false;
+    if (studioPrefersReducedMotion()) {
+      const block = previewHost && previewHost.querySelector(`[data-dmp-family="${activeStudioFamily}"]`);
+      if (block) block.dataset.dmMotionTrial = `${pick.preset}:${trigger}`;
+      if (studioLive) studioLive.textContent = `减弱动效：${trigger || '触发'} → ${preset.id} 立即呈现最终状态，无动画。`;
+      return;
+    }
+    if (valueChangeTrigger && !valueChanged) {
+      if (studioLive) studioLive.textContent = '数值没有变化：不播放滚动，保留当前值。';
+      return;
+    }
+    if (replayBlockMotion(activeStudioFamily, pick.preset) && studioLive) {
+      studioLive.textContent = `试用触发：${trigger || '直接'} → ${preset.id} ${preset.name || ''} · ${preset.timing || ''}`;
     }
   }
 
@@ -2542,6 +2634,17 @@
       if (!field || !previewHost || !previewHost.contains(field)) return;
       state.sceneDraft = field.value;
     });
+    document.addEventListener('change', (event) => {
+      const triggerSelect = event.target instanceof Element ? event.target.closest('[data-dm-motion-trigger]') : null;
+      if (!triggerSelect || !activeStudioFamily) return;
+      const family = familyOf(activeStudioFamily);
+      if (!motionTriggersOf(family).includes(triggerSelect.value)) return;
+      motionTriggerChoice = triggerSelect.value;
+      const pick = motionPickForTrigger(family, motionTriggerChoice);
+      const meta = motionPresetOf(pick.preset);
+      const note = studioInspector && studioInspector.querySelector('[data-dm-motion-trial-note]');
+      if (note) note.textContent = `试用：${motionTriggerChoice} → ${pick.preset} ${meta.name || ''} · ${meta.timing || ''}`;
+    });
     document.addEventListener('submit', (event) => {
       const form = event.target instanceof Element ? event.target.closest('[data-dmp-task-form]') : null;
       if (!form || !previewHost || !previewHost.contains(form)) return;
@@ -2625,6 +2728,7 @@
       const motionOption = target.closest('[data-dm-motion-level]');
       if (motionOption) { setMotionLevel(motionOption.dataset.dmMotionLevel); return; }
       if (target.closest('[data-dm-motion-replay]')) { replayCurrentMotion(); return; }
+      if (target.closest('[data-dm-motion-trial]')) { trialCurrentMotion(); return; }
       const replayButton = target.closest('[data-dm-replay]');
       if (replayButton && activeStudioFamily) {
         const presetId = replayButton.dataset.dmReplay;

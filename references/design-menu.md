@@ -3,7 +3,7 @@
 A "点菜" layer for frontend design. The human sees pictures, picks a few cards and copies one prompt. The agent resolves only the picked IDs with `menu-lookup.mjs`, then applies the project's own tokens and rules.
 
 - Live page: <https://bufapinglun.github.io/indexed-frontend-design/design-menu.html>
-- Source of truth: `design-menu.manifest.json` (schema `design-menu/1`, v3.3.0, 78 entries)
+- Source of truth: `design-menu.manifest.json` (schema `design-menu/1`, v3.4.0, 78 entries)
 - Human menu: `design-menu.html` + `design-menu.css` + `design-menu.js` + generated `design-menu.data.js`
 - Studio: `design-studio.css` + `design-studio.js` (split live preview, component picker, enlarged details)
 - Component dishes: `design-menu.components.json` (schema `design-menu-components/1`, 20 families, 100 variant styles, 78 recipes)
@@ -195,3 +195,9 @@ Still pending from P1: CP-14 field copy/states, CP-06 sort axes and the complete
 **CP-06** separates move method (拖柄 / 编号 / 无), row appearance (行 / 卡片) and completion column (显示勾选 / 隐藏勾选). Handles and checkboxes can coexist; `number+card+off` is canonical while still retaining the up/down buttons and live region. Legacy handle/numbered/cardlist/checklist map to default tuples through the same `variantMeta` helper; `DM2 v=2.0.0 base=APP-01 set=today.add@CP-14:underline+typing` and `set=today.list@CP-06:number+card` round-trip.
 
 Still pending from P1: motion event trigger model and the remaining truthfulness labels.
+
+### Motion event trial (v3.4)
+
+The inspector's 动效 section keeps 动效强度 (克制 / 标准 / 生动), ↻ 重播当前 and per-preset ↻ 重播, and adds **触发事件** + **▶ 试用这个触发**. The select lists the triggers declared by that family (button: 按下 / 悬停; number: 数值变化; field: 聚焦; etc.); the trial resolves the selected trigger to its MO preset and plays it on the active slot with the preset timing (`MO-06` 100ms, `MO-07` 200ms, `MO-09` 300ms …). The live region announces `试用触发：…`.
+
+Source chips now separate **本站实现** (for trialable MO presets) from **静态推断 / 采集观察** on the card's motion note. The number trial changes the value (¥1,299 → ¥1,300) before MO-09 and skips the roll when nothing changed. Task moves animate only the two swapped rows with FLIP. A new trial / variant / block / scene render cancels the previous replay; rapid switches end on the last state. Under reduced motion replay stays disabled, but the trial still commits a static state (`data-dm-motion-trial`) and announces the reduced-motion outcome without animation.

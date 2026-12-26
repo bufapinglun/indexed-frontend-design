@@ -1,6 +1,6 @@
 {
   "schema": "design-menu-components/1",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "updated": "2026-12-26",
   "source": "Workspace atlas CP-01…CP-20 + design-system.css; recipes classified by subagents.",
   "note": "Component families add a live component sandbox on top of each Design Menu card. Recipes are recommended component sets, not a literal inventory of the source website.",

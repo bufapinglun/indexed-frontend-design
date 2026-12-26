@@ -2,7 +2,7 @@
 name: indexed-frontend-design
 description: Build or review frontend UI with a named design atlas and closed design tokens. Resolves styles, motion, components and layouts by ID, plus Design Menu IDs (WEB/APP/LAY/PAL/TYP/REF) and component dishes (e.g. CP-12:outline), audits raw values, and renders real Playwright screenshots at mobile, tablet and desktop.
 metadata:
-  version: 3.3.0
+  version: 3.4.0
 ---
 
 # Indexed Frontend Design

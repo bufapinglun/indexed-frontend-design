@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.4.0 — 2026-12-26
+
+- **Motion is event-based.** Inspector `动效` now offers a trigger selector (e.g. 按钮: 按下 / 悬停; number: 数值变化) plus a `▶ 试用这个触发` button. The trial resolves the declared trigger to its MO preset and plays it on the current slot; the note shows preset id, name and project timing. Existing replay / strength / reduced-motion controls remain.
+- Motion source chips distinguish **本站实现** (trialable MO presets) from **静态推断 / 采集观察** on the card's motion description. Trigger labels and chips are visible, not invented claims.
+- A number 数值变化 trial actually changes the value (e.g. ¥1,299 → ¥1,300) before `MO-09 Digit Roll`; if the value did not change, no roll runs. A task 上移/下移 animates only the two swapped rows with a FLIP using `--duration-standard` / `--ease-standard`.
+- A new replay, variant, block or scene switch cancels the previous trial. Under `prefers-reduced-motion` replay stays disabled, but the trial commits immediately with a static data mark + live message and no animation.
+- Tests: UI 81 checks, DM2 28 checks; design-check PASS 0 errors / 0 warnings. v3.4.0 public page and offline zip.
+
 ## v3.3.0 — 2026-12-26
 
 - **CP-14 field is style × state, not style × sample copy.** Existing six variants are control styles (方框 / 下划线 / 搜索 / 多行 / 浮动 / 填色); the separate state axis is 空 / 输入中 / 错误 / 禁用. The same scene label "添加一件小事" and typed value stay put when switching style; typing state previews a real task line, error sets `aria-invalid` with an alert, disabled disables input + submit but keeps the value. Typing value and axis focus survive a re-render.
