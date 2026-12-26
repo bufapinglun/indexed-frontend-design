@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.5.0 — 2026-12-26
+
+- **Cross-card borrow now separates variant from source palette.** Borrowed components default to the site's neutral theme (no source palette or source font). Each picked component has a `连来源配色` checkbox; only ticked components receive their source card's palette variables. The flag persists in component state, is included in clear/undo, and restores focus after toggling.
+- DM1 prompt marks `〔连来源配色〕` only on the exact component and lists its entry/atlas scope; otherwise it says 来源配色/字体：不携带. DM2 cannot represent component-cart / palette carry, so it returns an explicit error and the DM1 fallback instead of silently dropping it.
+- **Filtered-origin close.** If filter/search state hides the source card while detail is open, closing no longer focuses hidden content: the origin card briefly fades out, focus moves to the search field, and `applyFilters` restores the filtered hidden state/count. Also handles an empty hidden section during the fade.
+- Tests: UI 90 checks, DM2 28 checks; design-check PASS 0 errors / 0 warnings. v3.5.0 public page and offline zip.
+
 ## v3.4.0 — 2026-12-26
 
 - **Motion is event-based.** Inspector `动效` now offers a trigger selector (e.g. 按钮: 按下 / 悬停; number: 数值变化) plus a `▶ 试用这个触发` button. The trial resolves the declared trigger to its MO preset and plays it on the current slot; the note shows preset id, name and project timing. Existing replay / strength / reduced-motion controls remain.

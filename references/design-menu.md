@@ -3,7 +3,7 @@
 A "点菜" layer for frontend design. The human sees pictures, picks a few cards and copies one prompt. The agent resolves only the picked IDs with `menu-lookup.mjs`, then applies the project's own tokens and rules.
 
 - Live page: <https://bufapinglun.github.io/indexed-frontend-design/design-menu.html>
-- Source of truth: `design-menu.manifest.json` (schema `design-menu/1`, v3.4.0, 78 entries)
+- Source of truth: `design-menu.manifest.json` (schema `design-menu/1`, v3.5.0, 78 entries)
 - Human menu: `design-menu.html` + `design-menu.css` + `design-menu.js` + generated `design-menu.data.js`
 - Studio: `design-studio.css` + `design-studio.js` (split live preview, component picker, enlarged details)
 - Component dishes: `design-menu.components.json` (schema `design-menu-components/1`, 20 families, 100 variant styles, 78 recipes)
@@ -201,3 +201,9 @@ Still pending from P1: motion event trigger model and the remaining truthfulness
 The inspector's 动效 section keeps 动效强度 (克制 / 标准 / 生动), ↻ 重播当前 and per-preset ↻ 重播, and adds **触发事件** + **▶ 试用这个触发**. The select lists the triggers declared by that family (button: 按下 / 悬停; number: 数值变化; field: 聚焦; etc.); the trial resolves the selected trigger to its MO preset and plays it on the active slot with the preset timing (`MO-06` 100ms, `MO-07` 200ms, `MO-09` 300ms …). The live region announces `试用触发：…`.
 
 Source chips now separate **本站实现** (for trialable MO presets) from **静态推断 / 采集观察** on the card's motion note. The number trial changes the value (¥1,299 → ¥1,300) before MO-09 and skips the roll when nothing changed. Task moves animate only the two swapped rows with FLIP. A new trial / variant / block / scene render cancels the previous replay; rapid switches end on the last state. Under reduced motion replay stays disabled, but the trial still commits a static state (`data-dm-motion-trial`) and announces the reduced-motion outcome without animation.
+
+### Cross-card borrow and filtered-origin close (v3.5)
+
+Borrowing a component from another card is **variant-only by default**: its preview uses the site's neutral `.dmp` theme (no source card palette or source font). Each picked component in 我的菜单 has a `连来源配色` checkbox; only checked components get that source card's palette CSS variables. The flag is persisted with the component cart, survives reload, is cleared/restored with 清空/撤销, and does not carry source typography. DM1 marks the exact borrowed item `〔连来源配色〕` and names `entry/CP` scope; otherwise it says `来源配色/字体：不携带`. DM2 currently cannot express component-cart or per-component palette carry, so it returns a specific error and DM1 fallback instead of silently dropping the choice.
+
+Closing a detail while its origin card has been hidden by search/筛选 no longer tries to focus hidden content. The origin card briefly fades out (`data-dm-origin-fade="running"`), focus goes to `#dm-search`, and `applyFilters` restores the filtered hidden state and count after the fade.

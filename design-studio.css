@@ -2722,3 +2722,8 @@ html[data-theme-swapping] #dm-theme-toggle::before { transition: none !important
 .dm-insp__trial:hover { background: var(--color-surface); color: var(--color-accent); }
 .dm-insp__triggernote { margin: 0 0 var(--space-8); }
 .dm-insp__evidencelegend { margin-top: var(--space-8); color: var(--color-text-muted); }
+
+/* Cross-card borrow: variant by default; source palette only on explicit checkbox. */
+.dm-menu-pick__carry { display: inline-flex; align-items: center; gap: var(--space-4); min-height: var(--control-md); padding-inline: var(--space-8); color: var(--color-text-secondary); font-size: var(--font-size-12); line-height: var(--line-height-16); cursor: pointer; }
+.dm-menu-pick__carry input { width: var(--space-16); height: var(--space-16); accent-color: var(--color-accent); }
+.dm-menu-effect__item { min-width: 0; }

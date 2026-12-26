@@ -58,6 +58,7 @@
     componentPicks: {},
     componentCart: [],
     componentCartSlots: {},
+    componentPaletteCarry: [],
     slotPicks: {},
     tuning: { density: 'comfortable', scale: 'standard' },
     sceneTasks: [],
@@ -252,7 +253,7 @@
       if (!entry || !family || !(entry.components || []).includes(familyId)) return null;
       const slotId = state.componentCartSlots[key] || null;
       const variantId = slotId ? getSlotVariant(entryId, familyId, slotId) : getChosenVariant(entryId, familyId);
-      return { key, entry, family, variantId, variant: getVariantObject(family, variantId), slotId };
+      return { key, entry, family, variantId, variant: getVariantObject(family, variantId), slotId, carryPalette: state.componentPaletteCarry.includes(key) };
     }).filter(Boolean);
   }
   function isComponentPicked(entryId, familyId, slotId) {
@@ -330,7 +331,7 @@
   }
   function saveComponentState() {
     try {
-      localStorage.setItem(COMPONENT_STORAGE_KEY, JSON.stringify({ version: 1, picks: state.componentPicks, cart: state.componentCart, cartSlots: state.componentCartSlots }));
+      localStorage.setItem(COMPONENT_STORAGE_KEY, JSON.stringify({ version: 1, picks: state.componentPicks, cart: state.componentCart, cartSlots: state.componentCartSlots, paletteCarry: state.componentPaletteCarry }));
     } catch {}
   }
   function loadComponentState() {
@@ -376,6 +377,7 @@
       }
     }
     state.componentCartSlots = cartSlots;
+    state.componentPaletteCarry = Array.isArray(raw.paletteCarry) ? raw.paletteCarry.filter((key) => cart.includes(key)) : [];
   }
   function saveSlotPicks() {
     try { localStorage.setItem(SLOT_PICKS_STORAGE_KEY, JSON.stringify({ version: 1, picks: state.slotPicks })); } catch {}
@@ -469,6 +471,7 @@
       }
       state.componentCart.splice(i, 1);
       delete state.componentCartSlots[key];
+      state.componentPaletteCarry = state.componentPaletteCarry.filter((carryKey) => carryKey !== key);
       saveComponentState();
       syncUi();
       showToast(`已从点菜移除组件：${family.name_zh}`);
@@ -1380,6 +1383,36 @@
     window.setTimeout(finish, duration + 120);
   }
 
+  function fadeFilteredOriginCard(originId) {
+    if (studioPrefersReducedMotion() || !originId) return false;
+    const card = document.getElementById(`dm-card-${originId}`);
+    if (!card || !card.hidden) return false;
+    const style = getComputedStyle(document.documentElement);
+    const duration = (parseFloat(style.getPropertyValue('--duration-fast')) || 150) * motionTimeScale();
+    const easing = style.getPropertyValue('--ease-exit').trim() || 'ease-in';
+    const section = card.closest('[id^="dm-sec-"]');
+    if (section) section.hidden = false;
+    card.hidden = false;
+    card.classList.add('dm-card--filtered-origin');
+    card.dataset.dmOriginFade = 'running';
+    let finished = false;
+    const animation = card.animate([
+      { opacity: 1, transform: 'translateY(var(--space-0))' },
+      { opacity: 0, transform: 'translateY(var(--space-4))' },
+    ], { duration, easing });
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      try { animation.cancel(); } catch {}
+      delete card.dataset.dmOriginFade;
+      card.classList.remove('dm-card--filtered-origin');
+      applyFilters();
+    };
+    animation.finished.then(finish, finish);
+    window.setTimeout(finish, duration + 120);
+    return true;
+  }
+
   // ── Studio: live preview, component picker and enlarged details ────────
   function renderStudioShots(entry) {
     if (!shotsHost) return;
@@ -2253,17 +2286,23 @@
       const holder = document.createElement('div');
       holder.className = 'dmp dm-menu-effect__single';
       holder.setAttribute('aria-hidden', 'true');
-      const theme = window.DesignStudio.theme(comps[0].entry) || {};
-      for (const [key, value] of Object.entries(theme)) {
-        if (value) holder.style.setProperty(`--dmp-${key.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}`, value);
-      }
-      const type = comps[0].entry.type || {};
-      holder.style.setProperty('--dmp-font-display', type.display || 'var(--font-family-sans)');
-      holder.style.setProperty('--dmp-font-body', type.body || 'var(--font-family-sans)');
-      holder.innerHTML = comps.map((item) => window.DesignStudio.renderFamilyMarkup(item.family, item.variantId)).join('');
+      holder.innerHTML = comps.map((item) => `<div class="dm-menu-effect__item" data-dm-effect-item="${escHtml(item.key)}">${window.DesignStudio.renderFamilyMarkup(item.family, item.variantId)}</div>`).join('');
+      const carried = comps.filter((item) => item.carryPalette);
+      [...holder.children].forEach((node, index) => {
+        const item = comps[index];
+        if (!item || !item.carryPalette) return;
+        const theme = window.DesignStudio.theme(item.entry) || {};
+        for (const [key, value] of Object.entries(theme)) {
+          if (value) node.style.setProperty(`--dmp-${key.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}`, value);
+        }
+        node.dataset.dmPaletteFrom = item.entry.id;
+      });
       menuEffectCanvas.replaceChildren(holder);
-      if (menuEffectMeta) menuEffectMeta.textContent = `只选了组件 · ${comps[0].entry.id} · ${comps.map((item) => item.family.atlas_id).join(' / ')}`;
-      if (menuEffectNote) menuEffectNote.textContent = `先直接看所选组件；它们沿用来源卡 ${comps[0].entry.id} 的配色主题。添加主风格后，会换成完整页面示意。`;
+      const sourceIds = [...new Set(comps.map((item) => item.entry.id))].join(' + ');
+      if (menuEffectMeta) menuEffectMeta.textContent = `只选了组件 · ${sourceIds} · ${comps.map((item) => item.family.atlas_id).join(' / ')}`;
+      if (menuEffectNote) menuEffectNote.textContent = carried.length
+        ? `只选组件：默认只借款式；已显式对 ${carried.length} 个组件连来源配色，其余仍是站点中性主题。勾选「连来源配色」可逐项切换；添加主风格后变成完整页面示意。`
+        : '只选组件：默认只借款式，用当前站点中性主题，不带来源卡的配色或字体。需要时在下面点「连来源配色」；添加主风格后变成完整页面示意。';
       return;
     }
     if (!entry || !window.DesignStudio) {
@@ -2332,7 +2371,8 @@
       if (state.selection.layout.length) nowBits.push(`版式 ${state.selection.layout.join(' + ')}`);
       if (state.selection.palette) nowBits.push(`配色 ${state.selection.palette}`);
       if (state.selection.type) nowBits.push(`字体 ${state.selection.type}`);
-      if (comps.length) nowBits.push(`另点 ${comps.map((item) => `${item.family.name_zh}·${item.variant.label}`).join(' / ')}`);
+      const carriedNow = comps.filter((item) => item.carryPalette).length;
+      if (comps.length) nowBits.push(`另点 ${comps.map((item) => `${item.family.name_zh}·${item.variant.label}`).join(' / ')}${carriedNow ? ` · 连来源配色 ${carriedNow}` : ''}`);
       if (state.selection.reference.length) nowBits.push(`参考 ${state.selection.reference.length} 条`);
       html += `<details class="dm-menu-compare">
         <summary>生成前对照：原始 vs 当前</summary>
@@ -2365,6 +2405,7 @@
         <div class="dm-menu-pick__ctrl">
           <label class="ds-visually-hidden" for="dm-menu-var-${escHtml(item.entry.id)}-${escHtml(item.family.id)}">${escHtml(item.family.name_zh)} 款式</label>
           <select class="dm-menu-pick__select" id="dm-menu-var-${escHtml(item.entry.id)}-${escHtml(item.family.id)}" data-dm-menu-variant="${escHtml(item.key)}" data-dm-menu-slot="${escHtml(item.slotId || '')}">${options}</select>
+          <label class="dm-menu-pick__carry" title="默认只借款式；勾选后才带入 ${escHtml(item.entry.id)} 的配色主题。"><input type="checkbox" data-dm-carry-palette="${escHtml(item.key)}"${item.carryPalette ? ' checked' : ''}><span>连来源配色</span></label>
           <button class="dm-menu-pick__remove" type="button" data-dm-remove-component="${escHtml(item.key)}" aria-label="移除点菜组件 ${escHtml(item.family.name_zh)} · ${escHtml(item.variant.label)}">移除</button>
         </div>
       </li>`;
@@ -2427,7 +2468,7 @@
 
   function componentPromptLines(comps) {
     const out = [];
-    out.push('组件点菜（按 CP 号 : 款式 ID 读取；底风格沿用对应设计卡）：');
+    out.push('组件点菜（按 CP 号 : 款式 ID 读取；默认只借款式）：');
     const groups = new Map();
     for (const item of comps) {
       if (!groups.has(item.entry.id)) groups.set(item.entry.id, []);
@@ -2435,10 +2476,14 @@
     }
     for (const [entryId, group] of groups) {
       const entry = byId.get(entryId);
-      const list = group.map((item) => `${item.family.atlas_id}:${item.variantId} ${item.family.name_zh}·${item.variant.label}`).join('；');
+      const list = group.map((item) => `${item.family.atlas_id}:${item.variantId} ${item.family.name_zh}·${item.variant.label}${item.carryPalette ? '〔连来源配色〕' : ''}`).join('；');
       out.push(`- ${entryId} ${entry.name_zh} → ${list}`);
     }
-    out.push('用 component-lookup.mjs 读取款式说明；只改点菜组件，用对应卡的 palette/type，不新增大组件。');
+    const carried = comps.filter((item) => item.carryPalette);
+    out.push(carried.length
+      ? `显式连来源配色：${carried.map((item) => `${item.entry.id}/${item.family.atlas_id}`).join('、')}。只有这些项额外沿用其来源卡的颜色主题。`
+      : '来源配色/字体：不携带（默认只借款式，用主风格或项目 token）。');
+    out.push('用 component-lookup.mjs 读取款式说明；只改点菜组件，不新增大组件。只有标〔连来源配色〕的项才额外沿用其来源卡的颜色主题；字体仍用主风格或项目。');
     return out;
   }
 
@@ -2477,6 +2522,7 @@
     if (!window.DesignMenuDM2) return { ok: false, error: 'DM2 resolver 尚未加载', fallback: currentPrompt() };
     const stateForDm2 = buildDm2State();
     if (!stateForDm2.base) return { ok: false, error: stateForDm2.error, fallback: currentPrompt() };
+    if (pickedComponents().some((item) => item.carryPalette)) return { ok: false, error: 'DM2 目前只描述整卡槽位，不能表达组件点菜 / 逐项连来源配色；已给 DM1 回退，避免静默丢失。', fallback: currentPrompt() };
     let code = '';
     try { code = window.DesignMenuDM2.serializeState(stateForDm2, { menu: DATA }); }
     catch (error) { return { ok: false, error: error && error.message || String(error), fallback: currentPrompt() }; }
@@ -2505,7 +2551,7 @@
       : '只读以下 ID 的菜单条目（不读未选项/整本）；有 frontend-design Skill 就用 menu-lookup。');
     lines.push('');
     if (primary) lines.push(`主风格：${primary.prompt}`);
-    else if (comps.length) lines.push('主风格：未整卡选择；组件按对应卡的 palette/type 落地。');
+    else if (comps.length) lines.push('主风格：未整卡选择；组件默认只借款式，只有显式标注的项带来源配色。');
     else lines.push('主风格：未指定（按项目 tokens 与所选维度执行）。');
     for (const item of layouts) lines.push(item.prompt);
     if (palette) lines.push(palette.prompt);
@@ -2635,6 +2681,20 @@
       state.sceneDraft = field.value;
     });
     document.addEventListener('change', (event) => {
+      const carryToggle = event.target instanceof Element ? event.target.closest('[data-dm-carry-palette]') : null;
+      if (carryToggle) {
+        const key = carryToggle.dataset.dmCarryPalette;
+        if (!state.componentCart.includes(key)) return;
+        state.componentPaletteCarry = state.componentPaletteCarry.filter((carryKey) => carryKey !== key);
+        if (carryToggle.checked) state.componentPaletteCarry.push(key);
+        saveComponentState();
+        renderMenuGroups();
+        updatePrompt();
+        const again = document.querySelector(`[data-dm-carry-palette="${CSS.escape(key)}"]`);
+        if (again) again.focus({ preventScroll: true });
+        if (copyStatus) copyStatus.textContent = carryToggle.checked ? '这个组件已显式连来源配色。' : '这个组件改为只借款式。';
+        return;
+      }
       const triggerSelect = event.target instanceof Element ? event.target.closest('[data-dm-motion-trigger]') : null;
       if (!triggerSelect || !activeStudioFamily) return;
       const family = familyOf(activeStudioFamily);
@@ -2860,6 +2920,7 @@
         state.componentPicks = clearUndoSnapshot.componentPicks;
         state.slotPicks = clearUndoSnapshot.slotPicks;
         state.componentCartSlots = clearUndoSnapshot.componentCartSlots || {};
+        state.componentPaletteCarry = clearUndoSnapshot.componentPaletteCarry || [];
         clearUndoSnapshot = null;
         window.clearTimeout(clearUndoTimer);
         clearSelection.textContent = '清空我的菜单';
@@ -2878,12 +2939,14 @@
         componentPicks: JSON.parse(JSON.stringify(state.componentPicks)),
         slotPicks: JSON.parse(JSON.stringify(state.slotPicks)),
         componentCartSlots: { ...state.componentCartSlots },
+        componentPaletteCarry: [...state.componentPaletteCarry],
       };
       state.selection = { primary: null, layout: [], palette: null, type: null, reference: [] };
       state.componentCart = [];
       state.componentPicks = {};
       state.slotPicks = {};
       state.componentCartSlots = {};
+      state.componentPaletteCarry = [];
       state.onlySelected = false;
       saveSelection();
       saveComponentState();
@@ -2925,6 +2988,15 @@
                 || promptDialog.querySelector('[data-dm-close]')
                 || promptDialog;
             }
+          }
+          const originId = trigger && (trigger.dataset.dmDetail || trigger.dataset.dmOpenStudio) || '';
+          const originCard = originId ? document.getElementById(`dm-card-${originId}`) : null;
+          const originFiltered = originCard && originCard.hidden && (state.search.trim() || state.onlySelected);
+          if (dialog === detailDialog && !(promptDialog && promptDialog.open) && originFiltered) {
+            fadeFilteredOriginCard(originId);
+            const fallback = $('#dm-search');
+            if (fallback && typeof fallback.focus === 'function') fallback.focus({ preventScroll: true });
+            return;
           }
           if (target && target.isConnected && typeof target.focus === 'function') target.focus();
         }, 60);
