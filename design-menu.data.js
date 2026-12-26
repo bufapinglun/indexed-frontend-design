@@ -2,8 +2,8 @@
 window.DESIGN_MENU = {
   "schema": "design-menu/1",
   "name": "Design Menu / 设计菜单",
-  "version": "3.2.0",
-  "skill_version": "3.2.0",
+  "version": "3.3.0",
+  "skill_version": "3.3.0",
   "generated_at": "2026-12-25",
   "prompt_format": "DM1",
   "page": "design-menu.html",
@@ -6289,7 +6289,7 @@ window.DESIGN_MENU = {
   ],
   "component_system": {
     "schema": "design-menu-components/1",
-    "version": "3.2.0",
+    "version": "3.3.0",
     "updated": "2026-12-26",
     "source": "Workspace atlas CP-01…CP-20 + design-system.css; recipes classified by subagents.",
     "note": "Component families add a live component sandbox on top of each Design Menu card. Recipes are recommended component sets, not a literal inventory of the source website.",
@@ -6572,7 +6572,94 @@ window.DESIGN_MENU = {
             "preset": "MO-14",
             "trigger": "聚焦"
           }
-        ]
+        ],
+        "axes": {
+          "legacy": {
+            "boxed": [
+              "boxed",
+              "empty"
+            ],
+            "underline": [
+              "underline",
+              "empty"
+            ],
+            "search": [
+              "search",
+              "empty"
+            ],
+            "area": [
+              "area",
+              "empty"
+            ],
+            "floating": [
+              "floating",
+              "empty"
+            ],
+            "filled": [
+              "filled",
+              "empty"
+            ]
+          },
+          "groups": [
+            {
+              "key": "control",
+              "label": "控件样式",
+              "default": "boxed",
+              "options": [
+                [
+                  "boxed",
+                  "方框"
+                ],
+                [
+                  "underline",
+                  "下划线"
+                ],
+                [
+                  "search",
+                  "搜索"
+                ],
+                [
+                  "area",
+                  "多行"
+                ],
+                [
+                  "floating",
+                  "浮动"
+                ],
+                [
+                  "filled",
+                  "填色"
+                ]
+              ]
+            },
+            {
+              "key": "state",
+              "label": "输入状态",
+              "default": "empty",
+              "options": [
+                [
+                  "empty",
+                  "空"
+                ],
+                [
+                  "typing",
+                  "输入中"
+                ],
+                [
+                  "error",
+                  "错误"
+                ],
+                [
+                  "disabled",
+                  "禁用"
+                ]
+              ]
+            }
+          ],
+          "label_all": true,
+          "ui_caption": "控件样式 × 输入状态 · 场景标签与输入内容不变。",
+          "ui_note": "只改当前字段的控件样式或输入状态；场景标签与输入值保持稳定。"
+        }
       },
       {
         "id": "card",
@@ -7652,7 +7739,84 @@ window.DESIGN_MENU = {
             "preset": "MO-11",
             "trigger": "拖动"
           }
-        ]
+        ],
+        "axes": {
+          "legacy": {
+            "handle": [
+              "grip",
+              "plain",
+              "on"
+            ],
+            "numbered": [
+              "number",
+              "plain",
+              "on"
+            ],
+            "cardlist": [
+              "grip",
+              "card",
+              "on"
+            ],
+            "checklist": [
+              "none",
+              "plain",
+              "on"
+            ]
+          },
+          "groups": [
+            {
+              "key": "move",
+              "label": "移动方式",
+              "default": "grip",
+              "options": [
+                [
+                  "grip",
+                  "拖柄"
+                ],
+                [
+                  "number",
+                  "编号"
+                ],
+                [
+                  "none",
+                  "无"
+                ]
+              ]
+            },
+            {
+              "key": "appearance",
+              "label": "行外观",
+              "default": "plain",
+              "options": [
+                [
+                  "plain",
+                  "行"
+                ],
+                [
+                  "card",
+                  "卡片"
+                ]
+              ]
+            },
+            {
+              "key": "completion",
+              "label": "完成列",
+              "default": "on",
+              "options": [
+                [
+                  "on",
+                  "显示勾选"
+                ],
+                [
+                  "off",
+                  "隐藏勾选"
+                ]
+              ]
+            }
+          ],
+          "ui_caption": "移动方式 × 行外观 × 完成列 · 手柄与勾选可共存。",
+          "ui_note": "只改当前列表的移动方式、行外观或完成列；上移下移与结果播报保留。"
+        }
       },
       {
         "id": "popover",

@@ -84,6 +84,18 @@ check('CP-04 meaning-first compatibility accepts valid combos, hot-aliases and r
   assert.equal(D.variantMeta(n, 'amount+ring'), null);
   assert.equal(D.variantMeta(n, 'ratio').hint.includes('总量 100%'), true);
 });
+check('CP-14 field and CP-06 sortable axes validate and canonicalise legacy tuples', () => {
+  const f = menu.component_system.families.find((x) => x.id === 'field');
+  const s = menu.component_system.families.find((x) => x.id === 'sortable');
+  assert.equal(D.variantMeta(f, 'boxed').axes.state, 'empty');
+  assert.equal(D.variantMeta(f, 'underline+typing').label, '下划线 · 输入中');
+  assert.equal(D.variantMeta(s, 'cardlist').axes.completion, 'on');
+  assert.equal(D.variantMeta(s, 'number+card').axes.move, 'number');
+  assert.equal(D.variantMeta(s, 'number+card+off').axes.completion, 'off');
+  assert.equal(ok('DM2 v=2.0.0 base=APP-01 set=today.add@CP-14:underline+typing').ok, true);
+  assert.equal(ok('DM2 v=2.0.0 base=APP-01 set=today.list@CP-06:number+card').ok, true);
+  assert.equal(ok('DM2 v=2.0.0 base=APP-01 set=today.list@CP-06:grip+card').changedSlots[0].value, 'cardlist');
+});
 check('family-level component pick is honored only under a slot-specific override', () => {
   const r = D.resolveState({ base: 'WEB-01', slotPicks: { 'WEB-01': { 'hero.buy': 'soft' } }, componentPicks: { 'WEB-01': { button: 'outline' } } }, opts);
   assert.equal(r.ok, true);

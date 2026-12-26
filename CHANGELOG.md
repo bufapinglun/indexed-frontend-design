@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.3.0 — 2026-12-26
+
+- **CP-14 field is style × state, not style × sample copy.** Existing six variants are control styles (方框 / 下划线 / 搜索 / 多行 / 浮动 / 填色); the separate state axis is 空 / 输入中 / 错误 / 禁用. The same scene label "添加一件小事" and typed value stay put when switching style; typing state previews a real task line, error sets `aria-invalid` with an alert, disabled disables input + submit but keeps the value. Typing value and axis focus survive a re-render.
+- **CP-06 sortable separates three axes.** Move method (拖柄 / 编号 / 无), row appearance (行 / 卡片), and completion column (显示勾选 / 隐藏勾选) can combine: `number+card+off` hides checkboxes while numbered handles and up/down buttons remain. Handle/number + checkbox coexist. Existing 4 legacy ids remain default-tuple aliases; up/down and `aria-live` result announcements still work.
+- Shared `variantMeta` renders readable labels/hints; DM2 accepts combos and rejects unknown ones. Tests: UI 71 checks, DM2 28 checks; design-check PASS 0 errors / 0 warnings.
+
 ## v3.2.0 — 2026-12-26
 
 - **CP-04 numbers are meaning-first.** Pick 数据含义 (金额 / 计数 / 比例) before views. Compatibility is explicit: 金额 → 单值 / 趋势; 计数 → 单值 / 三栏 / 柱列; 比例 → 单值 / 环形 / 进度. Legacy ids map to the default meaning tuple; invalid pairs such as `amount+ring` fail with a field error.

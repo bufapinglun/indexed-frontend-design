@@ -353,7 +353,7 @@
     const classes = groups.filter((g) => axes[g.key] !== g.default).map((g) => classMap[g.key + '.' + axes[g.key]]).filter(Boolean);
     let hint = classes.length
       ? '组合只改当前槽位：' + classes.join(' ') + '。沿用同一套 tokens / class，不新增大组件。'
-      : (literal ? literal.hint : '沿用旧款式的默认轴组合。');
+      : (family.axes && family.axes.ui_note ? family.axes.ui_note : (literal ? literal.hint : '沿用旧款式的默认轴组合。'));
     const meaningNote = family.axes && family.axes.notes && family.axes.notes[axes[axisMeaningKey(family)]];
     if (meaningNote) hint = meaningNote + ' ' + hint;
     if (family.axes && family.axes.compatible) {

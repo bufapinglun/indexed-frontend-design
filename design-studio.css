@@ -2686,3 +2686,29 @@ html[data-theme-swapping] #dm-theme-toggle::before { transition: none !important
 .dmp-bars .dmp-metric__value,
 .dmp-progress .dmp-metric__value { font-variant-numeric: tabular-nums lining-nums; font-feature-settings: "tnum" 1; }
 .dmp-stage__price .dmp-metric__value { display: inline-block; min-inline-size: var(--space-96); }
+
+/* CP-14 field controls: style × copy state (same scene label/input value) */
+.dmp-app-add--underline { padding-inline: var(--space-0); border-color: transparent; border-bottom: var(--border-hairline) solid var(--dmp-line); border-radius: var(--radius-none); background: transparent; }
+.dmp-app-add--underline .dmp-app-add__input { border-color: transparent; border-radius: 0; background: transparent; padding-inline: var(--space-0); }
+.dmp-app-add--search { border-radius: var(--radius-full); background: var(--dmp-bg); }
+.dmp-app-add--search .dmp-app-add__row { align-items: center; }
+.dmp-app-add--search .dmp-app-add__leading { color: var(--dmp-muted); font-size: var(--font-size-22); line-height: var(--line-height-30); }
+.dmp-app-add--filled { border-color: transparent; background: var(--dmp-soft); }
+.dmp-app-add--filled .dmp-app-add__input { border-color: transparent; background: var(--dmp-surface); }
+.dmp-app-add--floating .dmp-app-add__label { color: var(--dmp-accent-text); font-weight: var(--font-weight-semibold); }
+.dmp-app-add--area .dmp-app-add__textarea { min-height: var(--control-xl); resize: vertical; }
+.dmp-app-add__textarea { width: 100%; font: inherit; font-size: var(--font-size-16); line-height: var(--line-height-26); }
+.dmp-app-add--state-typing .dmp-app-add__input { border-color: var(--dmp-accent); }
+.dmp-app-add--state-error { border-color: var(--color-danger); }
+.dmp-app-add--state-error .dmp-app-add__input { border-color: var(--color-danger); }
+.dmp-app-add__error, .dmp-app-add__hint { margin: 0; color: var(--color-danger); font-size: var(--font-size-12); line-height: var(--line-height-16); }
+.dmp-app-add__hint { color: var(--dmp-muted); }
+.dmp-app-add--state-disabled .dmp-app-add__input, .dmp-app-add--state-disabled .dmp-app-add__submit { background: var(--color-disabled-bg); color: var(--color-disabled-text); border-color: var(--color-border); cursor: not-allowed; }
+
+/* CP-06 sortable: move handle/number × row appearance × completion checkbox visibility */
+.dmp-app-task { display: flex; align-items: center; }
+.dmp-app-task__text { flex: 1 1 auto; min-width: 0; }
+.dmp-app-task__handle { display: grid; place-items: center; flex: 0 0 auto; min-width: var(--space-16); color: var(--dmp-muted); font-size: var(--font-size-14); line-height: var(--line-height-22); }
+.dmp-app-task__handle--num { font-variant-numeric: tabular-nums; font-weight: var(--font-weight-semibold); }
+.dmp-app-task--card { margin-block: var(--space-4); padding: var(--space-4) var(--space-8); border: var(--border-hairline) solid var(--dmp-line); border-radius: var(--radius-md); background: var(--dmp-surface); }
+.dmp-app-task--card:last-child { border-bottom: var(--border-hairline) solid var(--dmp-line); }

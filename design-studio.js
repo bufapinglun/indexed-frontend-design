@@ -982,16 +982,24 @@
     return root;
   }
 
-  function taskGroupDom(tasks, group, state) {
+  function taskGroupDom(tasks, group, state, sortAxes) {
     const groupTasks = tasks.filter((task) => task.group === group);
     if (!groupTasks.length) return '';
+    const move = sortAxes && sortAxes.move ? sortAxes.move : 'grip';
+    const appearance = sortAxes && sortAxes.appearance ? sortAxes.appearance : 'plain';
+    const completion = sortAxes && sortAxes.completion ? sortAxes.completion : 'on';
     return `<div class="dmp-app-group">
       <div class="dmp-app-group__head"><h3>${esc(group)}</h3><span>${groupTasks.length}</span></div>
-      <ul class="dmp-app-tasks" data-dmp-task-group="${esc(group)}">
-        ${groupTasks.map((task) => {
+      <ul class="dmp-app-tasks" data-dmp-task-group="${esc(group)}" data-dmp-task-sort-move="${esc(move)}" data-dmp-task-sort-appearance="${esc(appearance)}" data-dmp-task-sort-completion="${esc(completion)}">
+        ${groupTasks.map((task, index) => {
           const id = esc(task.id);
-          return `<li class="dmp-app-task${task.done ? ' is-done' : ''}" data-dmp-task-id="${id}">
-            <button class="dmp-app-task__check" type="button" data-dmp-task-toggle="${id}" aria-pressed="${task.done}" aria-label="${task.done ? '标记为未完成' : '标记为完成'}：${esc(task.text)}"><span aria-hidden="true">${task.done ? '✓' : ''}</span></button>
+          const handle = move === 'number'
+            ? `<span class="dmp-app-task__handle dmp-app-task__handle--num" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>`
+            : move === 'grip' ? '<span class="dmp-app-task__handle" aria-hidden="true">⠿</span>' : '';
+          const check = completion === 'off' ? '' : `<button class="dmp-app-task__check" type="button" data-dmp-task-toggle="${id}" aria-pressed="${task.done}" aria-label="${task.done ? '标记为未完成' : '标记为完成'}：${esc(task.text)}"><span aria-hidden="true">${task.done ? '✓' : ''}</span></button>`;
+          return `<li class="dmp-app-task${task.done ? ' is-done' : ''}${appearance === 'card' ? ' dmp-app-task--card' : ''}" data-dmp-task-id="${id}">
+            ${handle}
+            ${check}
             <span class="dmp-app-task__text">${esc(task.text)}</span>
             <span class="dmp-app-task__moves">
               <button type="button" data-dmp-task-move="up" data-dmp-task-target="${id}" aria-label="上移：${esc(task.text)}">↑</button>
@@ -1019,19 +1027,35 @@
     const toastFamily = FAMILIES.get('toast');
     const fieldVariant = sceneVariant(fieldFamily, getVariant, 'today.add');
     const sortVariant = sceneVariant(sortFamily, getVariant, 'today.list');
+    const sortMeta = sceneVariantMeta(sortFamily, sortVariant);
+    const sortAxes = (sortMeta && sortMeta.axes) || { move: 'grip', appearance: 'plain', completion: 'on' };
     const popoverVariant = sceneVariant(popoverFamily, getVariant, 'task.menu');
     const toastVariant = sceneVariant(toastFamily, getVariant, 'add.toast');
-    const fieldBody = `<form class="dmp-app-add" data-dmp-task-form>
+    const fieldMeta = sceneVariantMeta(fieldFamily, fieldVariant);
+    const fieldAxes = (fieldMeta && fieldMeta.axes) || { control: fieldVariant || 'boxed', state: 'empty' };
+    const fieldControl = fieldAxes.control || 'boxed';
+    const fieldState = fieldAxes.state || 'empty';
+    const draftValue = state.draft || '';
+    const fieldValue = draftValue || (fieldState === 'typing' ? '给妈妈打个电话' : fieldState === 'error' ? '预约周末的展览' : fieldState === 'disabled' ? '周末预约展览' : '');
+    const fieldDisabled = fieldState === 'disabled' ? ' disabled' : '';
+    const fieldInvalid = fieldState === 'error' ? ' aria-invalid="true" aria-describedby="dmp-app-add-error"' : '';
+    const fieldInput = fieldControl === 'area'
+      ? `<textarea class="dmp-app-add__input dmp-app-add__textarea" id="dmp-app-task-input" data-dmp-task-input name="task" rows="2" autocomplete="off" placeholder="写下一件小事…"${fieldDisabled}${fieldInvalid}>${esc(fieldValue)}</textarea>`
+      : `<input class="dmp-app-add__input" id="dmp-app-task-input" data-dmp-task-input name="task" type="text" autocomplete="off" placeholder="写下一件小事…" value="${esc(fieldValue)}"${fieldDisabled}${fieldInvalid}>`;
+    const fieldBody = `<form class="dmp-app-add dmp-app-add--${esc(fieldControl)} dmp-app-add--state-${esc(fieldState)}" data-dmp-task-form data-dmp-field-control="${esc(fieldControl)}" data-dmp-field-state="${esc(fieldState)}">
       <label class="dmp-app-add__label" for="dmp-app-task-input">添加一件小事</label>
       <div class="dmp-app-add__row">
-        <input class="dmp-app-add__input" id="dmp-app-task-input" data-dmp-task-input name="task" type="text" autocomplete="off" placeholder="写下一件小事…" value="${esc(state.draft || '')}">
-        <button class="dmp-app-add__submit" type="submit" data-dmp-action="add-task">添加</button>
+        ${fieldControl === 'search' ? '<span class="dmp-app-add__leading" aria-hidden="true">⌕</span>' : ''}
+        ${fieldInput}
+        <button class="dmp-app-add__submit" type="submit" data-dmp-action="add-task"${fieldDisabled}>添加</button>
       </div>
+      ${fieldState === 'error' ? '<p class="dmp-app-add__error" id="dmp-app-add-error" role="alert">先写下一件小事，再点添加。</p>' : ''}
+      ${fieldState === 'disabled' ? '<p class="dmp-app-add__hint">这一项暂时禁用，任务与输入值仍保留。</p>' : ''}
     </form>`;
     const sortableBody = `<div class="dmp-app-board">
       <div class="dmp-app-board__summary"><span class="dmp-app-board__date">12 月 26 日 · 周六</span><span class="dmp-app-board__left"><strong data-dmp-app-count>${undone}</strong> 件未完成</span></div>
-      ${taskGroupDom(tasks, '今天', state)}
-      ${taskGroupDom(tasks, '稍后', state)}
+      ${taskGroupDom(tasks, '今天', state, sortAxes)}
+      ${taskGroupDom(tasks, '稍后', state, sortAxes)}
       <p class="dmp-app-board__empty" data-dmp-app-empty${tasks.length ? ' hidden' : ''}>今天空了。去喝杯水，也很好。</p>
       <p class="dmp-app-live" role="status" aria-live="polite" data-dmp-task-live></p>
     </div>`;

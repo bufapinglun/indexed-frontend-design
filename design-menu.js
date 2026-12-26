@@ -1577,7 +1577,7 @@
       const blockedTotals = (family.axes.requires_total || []).filter((view) => !(allowedViews || []).includes(view));
       compatNote = `当前数据含义：${meaningOption ? meaningOption.label : currentMeaning}。先选含义，再给兼容视图；可用：${allowedLabels}。${blockedTotals.length ? (family.axes.missing_total_reason || '') : ''}`;
     }
-    const axisCaption = family.id === 'number' ? '数据含义 × 视图 · 先选含义，再选兼容视图。' : '组合轴 · 点任意一轴即应用到当前槽位；旧 ID 仍是同一轴的别名。';
+    const axisCaption = (family.axes && family.axes.ui_caption) ? family.axes.ui_caption : '组合轴 · 点任意一轴即应用到当前槽位；旧 ID 仍是同一轴的别名。';
     const more = hasMore ? `<details class="dm-variant-more" data-dm-variant-more${variantMoreOpen ? ' open' : ''}>
       <summary>更多${axisMeta ? (family.id === 'number' ? ' · 含义与视图' : ' · 组合轴') : ''} <span aria-hidden="true">＋</span></summary>
       <div class="dm-variant-more__body">

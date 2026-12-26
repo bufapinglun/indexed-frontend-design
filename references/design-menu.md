@@ -3,7 +3,7 @@
 A "点菜" layer for frontend design. The human sees pictures, picks a few cards and copies one prompt. The agent resolves only the picked IDs with `menu-lookup.mjs`, then applies the project's own tokens and rules.
 
 - Live page: <https://bufapinglun.github.io/indexed-frontend-design/design-menu.html>
-- Source of truth: `design-menu.manifest.json` (schema `design-menu/1`, v3.2.0, 78 entries)
+- Source of truth: `design-menu.manifest.json` (schema `design-menu/1`, v3.3.0, 78 entries)
 - Human menu: `design-menu.html` + `design-menu.css` + `design-menu.js` + generated `design-menu.data.js`
 - Studio: `design-studio.css` + `design-studio.js` (split live preview, component picker, enlarged details)
 - Component dishes: `design-menu.components.json` (schema `design-menu-components/1`, 20 families, 100 variant styles, 78 recipes)
@@ -187,3 +187,11 @@ A number slot asks for data meaning before a view: **金额** → `single`, `tre
 In Inspect, only views compatible with the current meaning are shown as the representative samples. `更多 · 含义与视图` lists meaning first and marks view buttons that need a total as disabled, with the visible reason (缺总量 / 分母 / 目标). Choosing a meaning keeps the existing view if compatible, otherwise falls back to a compatible single. The preview uses count data (`2,480`, trio `128 / 2,480 / 18,204`, bars) and ratio data (`72%` ring/progress). Numeric displays use tabular numerals plus a reserved inline width. `DM2 v=2.0.0 base=WEB-01 set=hero.price@CP-04:ratio+ring` round-trips as `ring`.
 
 Still pending from P1: CP-14 field copy/states, CP-06 sort axes and the complete motion event model.
+
+### CP-14 fields and CP-06 sort (v3.3)
+
+**CP-14** separates control style (boxed / underline / search / area / floating / filled) from copy state (empty / typing / error / disabled). The scene label “添加一件小事” and the same typed value are reused in every preview; `typing` falls back to a real task line only when the input is empty. `error` sets `aria-invalid` + a role=alert message, `disabled` disables input and submit while keeping the text. Changing an axis re-renders only the field, the draft value is kept in scene state, and focus returns to the clicked axis button. Legacy field ids map to control + empty.
+
+**CP-06** separates move method (拖柄 / 编号 / 无), row appearance (行 / 卡片) and completion column (显示勾选 / 隐藏勾选). Handles and checkboxes can coexist; `number+card+off` is canonical while still retaining the up/down buttons and live region. Legacy handle/numbered/cardlist/checklist map to default tuples through the same `variantMeta` helper; `DM2 v=2.0.0 base=APP-01 set=today.add@CP-14:underline+typing` and `set=today.list@CP-06:number+card` round-trip.
+
+Still pending from P1: motion event trigger model and the remaining truthfulness labels.
