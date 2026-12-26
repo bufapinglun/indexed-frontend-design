@@ -844,7 +844,7 @@
     name: 'Morrow One',
     kicker: 'MORROW ONE · 轻量降噪耳机',
     title: ['让专注，', '轻一点。'],
-    lead: '把喧闹留在外面。40 小时续航，轻至 168 克。',
+    lead: '把喧闹留在外面。40 小时续航，轻至 168\u00a0克。',
     price: '¥1,299',
     cta: '购买 Morrow One',
   });
@@ -903,15 +903,57 @@
 
   function sceneArt() {
     return `<div class="dmp-product-art" aria-hidden="true">
-      <span class="dmp-product-art__glow"></span>
-      <span class="dmp-product-art__disc"></span>
-      <svg class="dmp-product-art__phones" viewBox="0 0 240 240" focusable="false">
-        <path class="dmp-product-art__band" d="M54 143V113a66 66 0 0 1 132 0v30"/>
-        <rect class="dmp-product-art__cup" x="28" y="117" width="52" height="90" rx="26"/>
-        <rect class="dmp-product-art__cup" x="160" y="117" width="52" height="90" rx="26"/>
-        <path class="dmp-product-art__glint" d="M52 139c7-37 30-62 61-67"/>
-      </svg>
+      ${headphoneArt('hero')}
     </div>`;
+  }
+
+  // One original layered headphone drawing, reused for the hero and for the
+  // three below-the-fold narrative crops (matched to the stable item ids):
+  //   quiet    → ear-cup seal   endurance → charging port   light → headband arc
+  const HEADPHONE_VIEWBOX = Object.freeze({
+    hero: '0 0 360 280',
+    quiet: '26 110 120 154',
+    endurance: '44 200 126 78',
+    light: '56 2 266 136',
+  });
+  const HEADPHONE_PARTS = `
+    <path class="dmp-hp__band-shadow" d="M84 146C78 74 128 18 200 18s122 56 110 124"/>
+    <path class="dmp-hp__band" d="M88 146C83 78 132 26 199 26s117 54 105 118"/>
+    <path class="dmp-hp__bandhi" d="M124 96c16-31 43-50 72-54"/>
+    <rect class="dmp-hp__joint" x="70" y="112" width="36" height="34" rx="11" transform="rotate(-12 88 129)"/>
+    <rect class="dmp-hp__joint" x="288" y="100" width="32" height="32" rx="10" transform="rotate(12 304 116)"/>
+    <circle class="dmp-hp__pin" cx="88" cy="129" r="4"/>
+    <circle class="dmp-hp__pin" cx="304" cy="116" r="4"/>
+    <g class="dmp-hp__cup dmp-hp__cup--far" transform="rotate(9 296 178)">
+      <rect class="dmp-hp__shell" x="260" y="120" width="68" height="112" rx="31"/>
+      <rect class="dmp-hp__cushion" x="274" y="136" width="44" height="82" rx="22"/>
+      <ellipse class="dmp-hp__mesh" cx="296" cy="177" rx="12" ry="26"/>
+      <path class="dmp-hp__hi" d="M313 148c6 13 8 28 6 43"/>
+    </g>
+    <g class="dmp-hp__cup dmp-hp__cup--near" transform="rotate(-8 82 192)">
+      <rect class="dmp-hp__shell" x="44" y="128" width="78" height="128" rx="34"/>
+      <rect class="dmp-hp__cushion" x="59" y="145" width="48" height="94" rx="24"/>
+      <ellipse class="dmp-hp__mesh" cx="83" cy="191" rx="13" ry="29"/>
+      <path class="dmp-hp__seam" d="M51 150c-3 24-3 58 0 82"/>
+      <path class="dmp-hp__hi" d="M53 160c0-10 6-18 14-21"/>
+      <path class="dmp-hp__hi dmp-hp__hi--soft" d="M113 154c6 22 6 55 0 78"/>
+      <rect class="dmp-hp__port" x="71" y="246" width="24" height="8" rx="4"/>
+      <rect class="dmp-hp__portpin" x="77" y="249" width="12" height="2" rx="1"/>
+    </g>`;
+
+  function headphoneArt(kind) {
+    const isHero = kind === 'hero';
+    const viewBox = HEADPHONE_VIEWBOX[kind] || HEADPHONE_VIEWBOX.hero;
+    const silhouette = `${isHero ? '<ellipse class="dmp-hp__shadow" cx="182" cy="268" rx="104" ry="9"/>' : ''}${HEADPHONE_PARTS}`;
+    if (isHero) {
+      return `<svg class="dmp-hp dmp-hp--hero" viewBox="${viewBox}" preserveAspectRatio="xMidYMid meet" focusable="false" aria-hidden="true">${silhouette}</svg>`;
+    }
+    // `<meet>` keeps the detail undistorted; a clip to the viewBox turns the
+    // shared silhouette into a real crop (cup seal / charge port / band arc).
+    const [vx, vy, vw, vh] = viewBox.split(' ');
+    const clipId = `dmp-hp-clip-${esc(kind)}`;
+    const clip = `<defs><clipPath id="${clipId}"><rect x="${vx}" y="${vy}" width="${vw}" height="${vh}"/></clipPath></defs>`;
+    return `<svg class="dmp-hp dmp-hp--${esc(kind)}" viewBox="${viewBox}" preserveAspectRatio="xMidYMid meet" focusable="false" aria-hidden="true">${clip}<g clip-path="url(#${clipId})">${silhouette}</g></svg>`;
   }
 
   function sceneBuyButton(variant) {
@@ -944,7 +986,7 @@
     }
     if (view === 'trio') {
       return `<div class="dmp-metrics dmp-metrics--trio dmp-stage__price" data-dmp-number-view="trio" data-dmp-meaning="amount">
-        <div class="dmp-metric"><span class="dmp-metric__value">¥1,299</span><span class="dmp-metric__label">到手价 · 免运费</span></div>
+        <div class="dmp-metric"><span class="dmp-metric__value">¥1,299</span><span class="dmp-metric__label">到手价 · 含税</span></div>
         <div class="dmp-metric"><span class="dmp-metric__value">40<small>h</small></span><span class="dmp-metric__label">安静续航</span></div>
         <div class="dmp-metric"><span class="dmp-metric__value">168<small>g</small></span><span class="dmp-metric__label">轻量机身</span></div>
       </div>`;
@@ -970,7 +1012,7 @@
     </div>`;
     if (view === 'progress' && meaning === 'ratio') return RENDER_EXTRA.number.progress();
     const value = isCount ? '2,480' : meaning === 'ratio' ? '72%' : esc(PRODUCT.price);
-    const label = isCount ? '本周已售 · 实时计数' : meaning === 'ratio' ? '本周目标完成度' : '含税 · 免费配送';
+    const label = isCount ? '本周已售 · 实时计数' : meaning === 'ratio' ? '本周目标完成度' : '含税';
     return `<div class="dmp-metric dmp-metric--single dmp-stage__price" data-dmp-number-view="single" data-dmp-meaning="${meaning}">
       <span class="dmp-metric__value">${value}</span>
       <span class="dmp-metric__label">${esc(label)}</span>
@@ -986,7 +1028,7 @@
   const CAROUSEL_ITEMS = Object.freeze([
     { id: 'quiet', num: '01', title: '安静模式', copy: '一键隔开世界的噪音。' },
     { id: 'endurance', num: '02', title: '四十小时', copy: '从周一听到周五。' },
-    { id: 'light', num: '03', title: '轻到忘记', copy: '168 克，挂在耳边。' },
+    { id: 'light', num: '03', title: '轻到忘记', copy: '168\u00a0克，挂在耳边。' },
   ]);
   const CAROUSEL_LEGACY_AXES = Object.freeze({
     peek: { layout: 'peek', navigation: 'snap', media: 'below' },
@@ -1033,7 +1075,7 @@
   }
 
   function carouselArt(item) {
-    return `<div class="dmp-tile__art dmp-tile__art--${esc(item.id)}" aria-hidden="true"></div>`;
+    return `<div class="dmp-tile__art dmp-tile__art--${esc(item.id)} dmp-hp-art" aria-hidden="true">${headphoneArt(item.id)}</div>`;
   }
 
   // Non-current slides stay in the DOM (hidden, aria-hidden) so every layout
@@ -1126,7 +1168,7 @@
     const index = carouselIndexOf(items, currentId);
     const slides = items.map((item, i) => item.id === currentId
       ? `<figure class="dmp-coverd dmp-coverd--scene" data-dmp-carousel-item="${esc(item.id)}" data-dmp-item-id="${esc(item.id)}" aria-current="true" aria-roledescription="slide" aria-label="${esc(carouselSlideLabel(item, i, items.length))}">
-          <div class="dmp-coverd__art dmp-coverd__art--${esc(item.id)}" aria-hidden="true"></div>
+          <div class="dmp-coverd__art dmp-coverd__art--${esc(item.id)}" aria-hidden="true">${headphoneArt(item.id)}</div>
           <figcaption class="dmp-coverd__copy">
             <span class="dmp-coverd__num">${esc(item.num)} / ${String(items.length).padStart(2, '0')}</span>
             <h3>${esc(item.title)}</h3>
@@ -1152,7 +1194,7 @@
     return `${slides}
       <div class="dmp-thumbs" role="group" aria-label="缩略图换项">
         ${items.map((it, i) => `<button type="button" class="dmp-thumb${it.id === currentId ? ' is-on' : ''}" data-dmp-carousel-go="${esc(it.id)}" aria-pressed="${it.id === currentId}" aria-label="${esc(carouselSlideLabel(it, i, items.length))}">
-          <span class="dmp-thumb__art dmp-thumb__art--${esc(it.id)}" aria-hidden="true"></span>
+          <span class="dmp-thumb__art dmp-thumb__art--${esc(it.id)}" aria-hidden="true">${headphoneArt(it.id)}</span>
           <span class="dmp-thumb__num">${esc(it.num)}</span>
         </button>`).join('')}
       </div>`;
@@ -1643,7 +1685,7 @@
       ${fieldState === 'disabled' ? '<p class="dmp-app-add__hint">这一项暂时禁用，任务与输入值仍保留。</p>' : ''}
     </form>`;
     const sortableBody = `<div class="dmp-app-board">
-      <div class="dmp-app-board__summary"><span class="dmp-app-board__date">12 月 26 日 · 周六</span><span class="dmp-app-board__left"><strong data-dmp-app-count>${undone}</strong> 件未完成</span></div>
+      <div class="dmp-app-board__summary"><span class="dmp-app-board__left"><strong data-dmp-app-count>${undone}</strong> 件未完成</span></div>
       ${taskGroupDom(tasks, '今天', state, sortAxes)}
       ${taskGroupDom(tasks, '稍后', state, sortAxes)}
       <p class="dmp-app-board__empty" data-dmp-app-empty${tasks.length ? ' hidden' : ''}>今天空了。去喝杯水，也很好。</p>
@@ -1654,6 +1696,8 @@
       <span class="dmp-app-pop__title">安排「${esc(menuTask ? menuTask.text : '这件小事')}」</span>
       <button type="button" data-dmp-task-action="today">放到今天 <span>1</span></button>
       <button type="button" data-dmp-task-action="later">移到稍后 <span>2</span></button>
+      <button type="button" data-dmp-task-menu-move="up" data-dmp-task-menu-id="${esc(menuTask ? menuTask.id : '')}">上移 <span aria-hidden="true">↑</span></button>
+      <button type="button" data-dmp-task-menu-move="down" data-dmp-task-menu-id="${esc(menuTask ? menuTask.id : '')}">下移 <span aria-hidden="true">↓</span></button>
       <button type="button" data-dmp-task-action="delete">删除任务 <span>⌫</span></button>
       <button type="button" data-dmp-task-action="close" class="dmp-app-pop__close">收起菜单</button>
     </div>`;
@@ -1693,12 +1737,13 @@
       ${popoverBlock}`;
     root.setAttribute('aria-label', `APP-01 任务清单：今天有 ${undone} 件未完成。可勾选、移动、添加任务并打开行菜单。`);
     ensureToastDelegation();
+    ensureTaskMenuDelegation();
+    queueMicrotask(() => syncTaskRowSeparators(root));
     const keepTasks = root.querySelector('[data-dmp-slot="today.list"]');
     queueMicrotask(() => {
       if (keepTasks && keepTasks.isConnected) lastTaskArray = tasks;
     });
     if (popoverBlock) {
-      ensureTaskMenuDelegation();
       queueMicrotask(() => {
         layoutTaskMenu(root);
         wireTaskMenuDialog(root.closest('dialog'));
@@ -1853,11 +1898,58 @@
     });
   }
 
+  let taskSeparatorFrame = 0;
+
+  function syncTaskRowSeparators(root) {
+    for (const row of root.querySelectorAll('.dmp-app-task')) {
+      const text = row.querySelector('.dmp-app-task__text');
+      if (!text) continue;
+      let rule = row.querySelector(':scope > .dmp-app-task__rule');
+      if (!rule) {
+        rule = document.createElement('span');
+        rule.className = 'dmp-app-task__rule';
+        rule.setAttribute('aria-hidden', 'true');
+        row.appendChild(rule);
+      }
+      rule.style.left = Math.round(text.offsetLeft) + 'px';
+    }
+  }
+
+  function scheduleTaskRowSeparators() {
+    if (taskSeparatorFrame) return;
+    taskSeparatorFrame = requestAnimationFrame(() => {
+      taskSeparatorFrame = 0;
+      for (const root of document.querySelectorAll('#dm-studio-preview .dmp--scene-app')) syncTaskRowSeparators(root);
+    });
+  }
+
+  function onTaskMenuMoveClick(event) {
+    const btn = event.target instanceof Element ? event.target.closest('[data-dmp-task-menu-move]') : null;
+    if (!btn) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const root = btn.closest('.dmp--scene-app');
+    const id = btn.getAttribute('data-dmp-task-menu-id') || '';
+    const direction = btn.getAttribute('data-dmp-task-menu-move') || '';
+    if (!root || !id || !direction) return;
+    // The row menu has no handle on design-menu's closure: reuse the real
+    // move button, which already owns state, announcement and focus policy.
+    const move = root.querySelector(`[data-dmp-task-move="${CSS.escape(direction)}"][data-dmp-task-target="${CSS.escape(id)}"]`);
+    if (move) move.click();
+    requestAnimationFrame(() => {
+      // A boundary no-op leaves the menu open; keep focus on the menu item.
+      if (document.querySelector('#dm-studio-preview [data-dmp-task-menu-layer]')) return;
+      const trigger = document.querySelector(`#dm-studio-preview [data-dmp-task-menu="${CSS.escape(id)}"]`);
+      if (trigger) trigger.focus({ preventScroll: true });
+    });
+  }
+
   function ensureTaskMenuDelegation() {
     if (taskMenuDelegated || typeof window === 'undefined') return;
     taskMenuDelegated = true;
-    window.addEventListener('resize', scheduleTaskMenuLayout);
+    window.addEventListener('resize', () => { scheduleTaskMenuLayout(); scheduleTaskRowSeparators(); });
     document.addEventListener('scroll', scheduleTaskMenuLayout, true);
+    document.addEventListener('click', onTaskMenuMoveClick, true);
     if (typeof MutationObserver !== 'undefined') {
       const observer = new MutationObserver((records) => {
         for (const record of records) {
@@ -1973,7 +2065,7 @@
           <p class="dmp-stage__kicker">${esc(PRODUCT.kicker)}</p>
           <p class="dmp-split__title"><span>${esc(PRODUCT.title[0])}</span><span>${esc(PRODUCT.title[1])}</span></p>
           <p class="dmp-split__lead">${esc(PRODUCT.lead)}</p>
-          <p class="dmp-split__price">${esc(PRODUCT.price)} <span>含税 · 免费配送</span></p>
+          <p class="dmp-split__price">${esc(PRODUCT.price)} <span>含税</span></p>
           ${buttonBlock}
           <p class="dmp-split__trust">免费配送 · 30 天试听 · 两年保修</p>
         </div>
@@ -2491,6 +2583,11 @@
       </li>`;
     }).join('');
 
+    const todayOpen = tasks.filter((task) => task.group === '今天' && !task.done).length;
+    const laterOpen = tasks.filter((task) => task.group === '稍后' && !task.done).length;
+    const wbSummary = tasks.length
+      ? `待处理 ${undone} 件 · 今天到期 ${todayOpen} 件 · 稍后 ${laterOpen} 件`
+      : '没有待处理任务。';
     const previewTask = tasks.length ? tasks[0] : null;
     const previewTitle = previewTask ? previewTask.text : '没有匹配的任务';
     const previewMeta = previewTask ? `${previewTask.group} · ${workbenchStatus(previewTask).label}` : '换个关键词，或清除筛选。';
@@ -2560,8 +2657,8 @@
           <div class="dmp-wb__headline">
             <div class="dmp-wb__copy">
               <p class="dmp-wb__eyebrow">12 月 26 日 · 周六</p>
-              <h2 class="dmp-wb__title">今天</h2>
-              <p class="dmp-wb__lead">把今天过成想要的样子。</p>
+              <h2 class="dmp-wb__title">任务工作台</h2>
+              <p class="dmp-wb__lead">${esc(wbSummary)}</p>
             </div>
             <div class="dmp-wb__actionwrap">${actionBlock}</div>
           </div>
@@ -2570,7 +2667,7 @@
           <p class="dmp-wb__live" role="status" aria-live="polite" data-dmp-wb-live></p>
         </div>
       </div>`;
-    root.setAttribute('aria-label', `WEB-03 暗色工作台：今天 ${undone} 件未完成。⌘K 打开命令面板，输入筛选，回车定位任务。`);
+    root.setAttribute('aria-label', `WEB-03 任务工作台：待处理 ${undone} 件。⌘K 打开命令面板，输入筛选，回车定位任务。`);
     root.dataset.dmpWbPlacement = commandAxes.placement;
     root.dataset.dmpWbInvoke = commandAxes.invoke;
     root.dataset.dmpWbView = commandAxes.view;
@@ -2589,7 +2686,29 @@
       if (!root.isConnected) return;
       wireWorkbenchDialog(root.closest('dialog'));
     });
+    queueMicrotask(() => annotateWorkbenchCounts(root, entry));
     return root;
+  }
+
+  // The tab pill is a recipe count (6) while the scene only exposes 3
+  // editable objects. Show both, and say which is which next to the note.
+  function annotateWorkbenchCounts(root, entry) {
+    if (!root.isConnected || !root.closest('#dm-studio-preview')) return;
+    const dialog = root.closest('dialog');
+    if (!dialog || !dialog.open) return;
+    const editable = root.querySelectorAll('[data-dmp-slot]').length;
+    const recipe = (entry.components || []).length;
+    const count = dialog.querySelector('#dm-studio-comp-count');
+    if (count) {
+      count.textContent = `${editable} / ${recipe}`;
+      count.setAttribute('aria-label', `当前可编辑 ${editable} 个对象，参考配方 ${recipe} 个组件`);
+      count.setAttribute('title', `当前可编辑 ${editable} 个对象 · 参考配方 ${recipe} 个组件`);
+    }
+    const note = dialog.querySelector('#dm-studio-component-note');
+    if (note) {
+      note.textContent = `当前可编辑 ${editable} 个对象 · 参考配方 ${recipe} 个组件 · ${entry.component_note || ''}`;
+      note.hidden = false;
+    }
   }
 
   function renderScene(entry, getVariant, options, kind) {

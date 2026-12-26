@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.8.0 — 2026-12-27
+
+- **WEB-01 original headphone narrative.** Replaced the app-icon-like disc/glyph with one layered original SVG: headband shadow, band, highlight, joint pins, far/near cups, cushion ring, mesh, seam, port. Hero is a full 3/4 silhouette; the three below cards are viewBox crops of the same object (ear-cup seal / charging port / headband arc) for 降噪 / 续航 / 轻量. Art backgrounds are neutral.
+- **Product hierarchy.** Two-line title; price one tier lower and centered with buy; 免费配送 appears once; NBSP keeps 168 克 together; top/nav padding trimmed; hero art enlarged 208→303px at 375 and 208→344px at 1440; buy stays above the sheetbar at 375.
+- **APP-01 reading.** Duplicate date removed; 44px check target with a 24px visible circle; separators start at the text column; mobile default row is 勾选 / 任务 / ⋯ with move actions in the row menu; arrows show on desktop hover/focus; 写周报的开头 is one line at 375.
+- **WEB-03 reading.** Title 任务工作台; computed 待处理 · 今天到期 · 稍后 summary; tabular dates; quieter status pills; no ⌘K hint below 600; tab count 3 / 6 with aria-label 当前可编辑 3 个对象，参考配方 6 个组件.
+- Tests: DM2 59, Studio 94, P0 27, toast/command 45, review-3 201/201, design-check PASS 0/0.
+
 ## v3.7.0 — 2026-12-27
 
 - **CP-05 carousel is now six real variants.** `peek` scroll-snap with next edge, `grid` multi-read, `full` single large item + pager, `stack` layered front/back (only current focusable), `cover` one image with in-frame caption + contrast fallback, `thumbs` main image with real button thumbnails. Keyboard Left/Right/Home/End and touch/click change items, boundary is a no-op, and the current item is preserved by stable itemId across variant changes. Browsing position stays transient and is not exported.
