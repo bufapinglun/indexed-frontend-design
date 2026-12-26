@@ -756,7 +756,42 @@
     </div>`,
   };
 
+  function commandAxisValues(variant) {
+    const family = FAMILIES.get('command');
+    const meta = family ? sceneVariantMeta(family, variant) : null;
+    const axes = (meta && meta.axes) || {};
+    return {
+      placement: axes.placement === 'inline' || axes.placement === 'sheet' ? axes.placement : 'popover',
+      invoke: axes.invoke === 'key' || axes.invoke === 'button' ? axes.invoke : 'both',
+      state: axes.state === 'open' ? 'open' : 'hidden',
+      view: axes.view === 'twopane' || axes.view === 'hero' ? axes.view : 'list',
+    };
+  }
+
+  function toastFamilyMarkup(variant) {
+    const axes = toastAxisValues(variant);
+    const title = axes.semantics === 'error' ? '上传失败，请重试' : axes.action === 'undo' ? '已移到回收站' : '已保存到草稿';
+    const meta = axes.semantics === 'error' ? '网络连接中断' : axes.action === 'undo' ? '5 秒内可撤销' : '刚刚';
+    return sceneToastBody(title, variant, {
+      errorText: '上传失败，请重试',
+      errorMeta: '网络连接中断',
+      meta,
+      sourceText: title,
+    });
+  }
+
+  function commandFamilyMarkup(variant) {
+    const axes = commandAxisValues(variant);
+    if (axes.view === 'hero') return RENDER_EXTRA.command.hero();
+    if (axes.view === 'twopane') return RENDER_EXTRA.command.twopane();
+    if (axes.placement === 'sheet') return RENDER_EXTRA.command.sheet();
+    if (axes.placement === 'inline') return RENDER.command('inline');
+    return RENDER.command('overlay');
+  }
+
   function renderFamilyMarkup(family, variant) {
+    if (family.id === 'toast') return toastFamilyMarkup(variant);
+    if (family.id === 'command') return commandFamilyMarkup(variant);
     const extra = RENDER_EXTRA[family.id] && RENDER_EXTRA[family.id][variant];
     if (extra) return extra();
     return RENDER[family.id] ? RENDER[family.id](variant) : '';
@@ -942,27 +977,529 @@
     </div>`;
   }
 
-  function sceneCarouselBody(variant) {
-    const items = [
-      ['01', '安静模式', '一键隔开世界的噪音。'],
-      ['02', '四十小时', '从周一听到周五。'],
-      ['03', '轻到忘记', '168 克，挂在耳边。'],
-    ];
-    return `<div class="dmp-carousel dmp-carousel--${esc(variant)} dmp-stage__carousel">
-      <div class="dmp-carousel__track">
-        ${items.map(([n, t, d]) => `<article class="dmp-tile"><span class="dmp-tile__num">${n}</span><div class="dmp-tile__art"></div><h3>${esc(t)}</h3><p>${esc(d)}</p></article>`).join('')}
-      </div>
-      <div class="dmp-cdots" aria-hidden="true"><span class="is-on"></span><span></span><span></span></div>
+  // ── CP-05 · carousel scene ────────────────────────────────────────────
+  // Every legacy id now means a different composition, not a class rename:
+  //   排布 layout   peek | grid | full | stack | cover | thumbs
+  //   导航 navigation  snap | pick | pager | stack | pager | thumbs
+  //   图文关系 media  below (or overlay for cover)
+  // `item.id` is the source of truth; it is never derived from DOM index.
+  const CAROUSEL_ITEMS = Object.freeze([
+    { id: 'quiet', num: '01', title: '安静模式', copy: '一键隔开世界的噪音。' },
+    { id: 'endurance', num: '02', title: '四十小时', copy: '从周一听到周五。' },
+    { id: 'light', num: '03', title: '轻到忘记', copy: '168 克，挂在耳边。' },
+  ]);
+  const CAROUSEL_LEGACY_AXES = Object.freeze({
+    peek: { layout: 'peek', navigation: 'snap', media: 'below' },
+    grid: { layout: 'grid', navigation: 'pick', media: 'below' },
+    full: { layout: 'full', navigation: 'pager', media: 'below' },
+    stack: { layout: 'stack', navigation: 'stack', media: 'below' },
+    cover: { layout: 'cover', navigation: 'pager', media: 'overlay' },
+    thumbs: { layout: 'thumbs', navigation: 'thumbs', media: 'below' },
+  });
+  const carouselItemsByEntry = new Map();
+  const carouselCurrentByEntry = new Map();
+  let carouselDelegated = false;
+  let carouselObserver = null;
+
+  function carouselItemsFor(state) {
+    const given = state && Array.isArray(state.carouselItems) ? state.carouselItems : null;
+    if (!given || !given.length) return CAROUSEL_ITEMS;
+    return given.map((raw, index) => {
+      const at = index + 1;
+      if (typeof raw === 'string') return { id: raw, num: String(at).padStart(2, '0'), title: raw, copy: '' };
+      const id = String(raw && raw.id != null ? raw.id : 'item-' + at);
+      return {
+        id,
+        num: raw && raw.num ? String(raw.num) : String(at).padStart(2, '0'),
+        title: raw && raw.title ? String(raw.title) : id,
+        copy: raw && raw.copy ? String(raw.copy) : '',
+      };
+    });
+  }
+
+  function carouselIndexOf(items, itemId) {
+    const at = items.findIndex((item) => item.id === itemId);
+    return at < 0 ? 0 : at;
+  }
+
+  function carouselSlideLabel(item, index, total) {
+    return `第 ${index + 1} 张，共 ${total} 张：${item.title}`;
+  }
+
+  function carouselAria(items, currentId) {
+    const index = carouselIndexOf(items, currentId);
+    const item = items[index];
+    return `细节轮播：第 ${index + 1} 张，共 ${items.length} 张：${item ? item.title : ''}。左右方向键换项，Home / End 到首尾。`;
+  }
+
+  function carouselArt(item) {
+    return `<div class="dmp-tile__art dmp-tile__art--${esc(item.id)}" aria-hidden="true"></div>`;
+  }
+
+  // Non-current slides stay in the DOM (hidden, aria-hidden) so every layout
+  // still carries the same three stable item ids and the same title order.
+  function carouselGhost(item) {
+    return `<div class="dmp-carousel__ghost" data-dmp-carousel-item="${esc(item.id)}" data-dmp-item-id="${esc(item.id)}" hidden aria-hidden="true"><h3>${esc(item.title)}</h3></div>`;
+  }
+
+  function carouselRail(items, index) {
+    if (items.length < 2) return '';
+    return `<div class="dmp-carousel__rail">
+      <button class="dmp-carousel__btn" type="button" data-dmp-carousel-prev aria-label="上一张"><span aria-hidden="true">←</span></button>
+      <span class="dmp-carousel__count" data-dmp-carousel-count>${String(index + 1).padStart(2, '0')} / ${String(items.length).padStart(2, '0')}</span>
+      <button class="dmp-carousel__btn" type="button" data-dmp-carousel-next aria-label="下一张"><span aria-hidden="true">→</span></button>
     </div>`;
   }
 
-  function sceneToastBody(text, variant) {
-    const icon = variant === 'error' ? '!' : variant === 'action' ? '↺' : '✓';
-    const tone = variant === 'error' ? 'error' : variant === 'action' ? 'action' : 'success';
-    return `<div class="dmp-toastrow"><div class="dmp-toast dmp-toast--${tone}">
-      <span class="dmp-toast__icon" aria-hidden="true">${icon}</span>
-      <div class="dmp-toast__copy"><span class="dmp-toast__title">${esc(text)}</span><span class="dmp-toast__meta">本地演示 · 刚刚</span></div>
-      <span class="dmp-toast__close" aria-hidden="true">×</span>
+  function carouselDots(items, currentId) {
+    if (items.length < 2) return '';
+    return `<div class="dmp-cnums" role="group" aria-label="选择轮播页码">
+      ${items.map((item, i) => `<button type="button" class="dmp-cdot" data-dmp-carousel-go="${esc(item.id)}" aria-pressed="${item.id === currentId}" aria-label="第 ${i + 1} 张：${esc(item.title)}">${String(i + 1).padStart(2, '0')}</button>`).join('')}
+    </div>`;
+  }
+
+  function carouselPeekInner(items, currentId) {
+    return `<div class="dmp-carousel__track" data-dmp-carousel-track>
+        ${items.map((item, i) => `<article class="dmp-tile dmp-carousel__slide${item.id === currentId ? ' is-current' : ''}" data-dmp-carousel-item="${esc(item.id)}" data-dmp-item-id="${esc(item.id)}"${item.id === currentId ? ' aria-current="true"' : ''} aria-roledescription="slide" aria-label="${esc(carouselSlideLabel(item, i, items.length))}"${item.id === currentId ? '' : ` data-dmp-carousel-go="${esc(item.id)}"`}>
+          <span class="dmp-tile__num">${esc(item.num)}</span>
+          ${carouselArt(item)}
+          <h3>${esc(item.title)}</h3><p>${esc(item.copy)}</p>
+        </article>`).join('')}
+      </div>
+      ${carouselRail(items, carouselIndexOf(items, currentId))}
+      <p class="dmp-carousel__hint">当前图完整露出，右边是下一张。左右滑动或按方向键换项。</p>`;
+  }
+
+  function carouselGridInner(items, currentId) {
+    return `<div class="dmp-carousel__grid" role="group" aria-label="选择要查看的细节">
+      ${items.map((item) => {
+        const on = item.id === currentId;
+        return `<article class="dmp-tile dmp-tile--grid${on ? ' is-current' : ''}" data-dmp-carousel-item="${esc(item.id)}" data-dmp-item-id="${esc(item.id)}"${on ? ' aria-current="true"' : ''} data-dmp-carousel-go="${esc(item.id)}">
+          <div class="dmp-tile--grid__head"><span class="dmp-tile__num">${esc(item.num)}</span><span class="dmp-tile__marker">${on ? '✓ 当前' : '可切换'}</span></div>
+          ${carouselArt(item)}
+          <h3>${esc(item.title)}</h3><p>${esc(item.copy)}</p>
+          <button class="dmp-tile__pick" type="button" data-dmp-carousel-go="${esc(item.id)}" aria-pressed="${on}">${on ? '当前展示' : '看这一张'}</button>
+        </article>`;
+      }).join('')}
+    </div>`;
+  }
+
+  function carouselFullInner(items, currentId) {
+    const index = carouselIndexOf(items, currentId);
+    const slides = items.map((item, i) => item.id === currentId
+      ? `<article class="dmp-tile dmp-tile--full" data-dmp-carousel-item="${esc(item.id)}" data-dmp-item-id="${esc(item.id)}" aria-current="true" aria-roledescription="slide" aria-label="${esc(carouselSlideLabel(item, i, items.length))}">
+          ${carouselArt(item)}
+          <div class="dmp-full__copy"><span class="dmp-tile__num">${esc(item.num)} / ${String(items.length).padStart(2, '0')}</span><h3>${esc(item.title)}</h3><p>${esc(item.copy)}</p></div>
+        </article>`
+      : carouselGhost(item)).join('');
+    return `${slides}
+      ${carouselRail(items, index)}
+      ${carouselDots(items, currentId)}`;
+  }
+
+  function carouselStackInner(items, currentId) {
+    const index = carouselIndexOf(items, currentId);
+    let backAt = 0;
+    const layers = items.map((item, i) => {
+      if (item.id === currentId) {
+        return `<article class="dmp-tile dmp-stackitem dmp-stackitem--front" data-dmp-carousel-item="${esc(item.id)}" data-dmp-item-id="${esc(item.id)}" aria-current="true" aria-roledescription="slide" aria-label="${esc(carouselSlideLabel(item, i, items.length))}" data-dmp-carousel-next>
+          <span class="dmp-tile__num">${esc(item.num)} / ${String(items.length).padStart(2, '0')}</span>
+          ${carouselArt(item)}
+          <h3>${esc(item.title)}</h3><p>${esc(item.copy)}</p>
+          <span class="dmp-stackitem__cue" aria-hidden="true">点前片，下一张接替 →</span>
+        </article>`;
+      }
+      backAt += 1;
+      return `<div class="dmp-tile dmp-stackitem dmp-stackitem--back dmp-stackitem--back${backAt}" data-dmp-carousel-item="${esc(item.id)}" data-dmp-item-id="${esc(item.id)}" aria-hidden="true">
+          <span class="dmp-tile__num">${esc(item.num)}</span>
+          ${carouselArt(item)}
+          <h3>${esc(item.title)}</h3><p>${esc(item.copy)}</p>
+        </div>`;
+    }).join('');
+    return `<div class="dmp-stack">
+        ${layers}
+      </div>
+      ${carouselRail(items, index)}`;
+  }
+
+  function carouselCoverInner(items, currentId) {
+    const index = carouselIndexOf(items, currentId);
+    const slides = items.map((item, i) => item.id === currentId
+      ? `<figure class="dmp-coverd dmp-coverd--scene" data-dmp-carousel-item="${esc(item.id)}" data-dmp-item-id="${esc(item.id)}" aria-current="true" aria-roledescription="slide" aria-label="${esc(carouselSlideLabel(item, i, items.length))}">
+          <div class="dmp-coverd__art dmp-coverd__art--${esc(item.id)}" aria-hidden="true"></div>
+          <figcaption class="dmp-coverd__copy">
+            <span class="dmp-coverd__num">${esc(item.num)} / ${String(items.length).padStart(2, '0')}</span>
+            <h3>${esc(item.title)}</h3>
+            <p>${esc(item.copy)}</p>
+          </figcaption>
+        </figure>`
+      : carouselGhost(item)).join('');
+    return `${slides}
+      ${carouselRail(items, index)}
+      <p class="dmp-carousel__hint">标题与说明叠在同一画面；对比不足时改为图下标题。</p>`;
+  }
+
+  function carouselThumbsInner(items, currentId) {
+    const index = carouselIndexOf(items, currentId);
+    const item = items[index];
+    const slides = items.map((it, i) => it.id === currentId
+      ? `<article class="dmp-tile dmp-tile--hero" data-dmp-carousel-item="${esc(it.id)}" data-dmp-item-id="${esc(it.id)}" aria-current="true" aria-roledescription="slide" aria-label="${esc(carouselSlideLabel(it, i, items.length))}">
+          <span class="dmp-tile__num">${esc(it.num)}</span>
+          ${carouselArt(it)}
+          <h3>${esc(it.title)}</h3><p>${esc(it.copy)}</p>
+        </article>`
+      : carouselGhost(it)).join('');
+    return `${slides}
+      <div class="dmp-thumbs" role="group" aria-label="缩略图换项">
+        ${items.map((it, i) => `<button type="button" class="dmp-thumb${it.id === currentId ? ' is-on' : ''}" data-dmp-carousel-go="${esc(it.id)}" aria-pressed="${it.id === currentId}" aria-label="${esc(carouselSlideLabel(it, i, items.length))}">
+          <span class="dmp-thumb__art dmp-thumb__art--${esc(it.id)}" aria-hidden="true"></span>
+          <span class="dmp-thumb__num">${esc(it.num)}</span>
+        </button>`).join('')}
+      </div>`;
+  }
+
+  const CAROUSEL_LAYOUTS = {
+    peek: carouselPeekInner,
+    grid: carouselGridInner,
+    full: carouselFullInner,
+    stack: carouselStackInner,
+    cover: carouselCoverInner,
+    thumbs: carouselThumbsInner,
+  };
+
+  function carouselLayoutOf(variant) {
+    const id = String(variant || '');
+    if (CAROUSEL_LAYOUTS[id]) return id;
+    const token = id.split('+').find((part) => CAROUSEL_LAYOUTS[part]);
+    return token || 'peek';
+  }
+
+  function carouselInnerMarkup(variant, items, currentId) {
+    const layout = carouselLayoutOf(variant);
+    return (CAROUSEL_LAYOUTS[layout] || carouselPeekInner)(items, currentId);
+  }
+
+  function sceneCarouselBody(variant, entryId, state) {
+    ensureCarouselDelegation();
+    const items = carouselItemsFor(state);
+    const saved = carouselCurrentByEntry.get(entryId);
+    const currentId = items.some((item) => item.id === saved) ? saved : (items[0] ? items[0].id : '');
+    carouselItemsByEntry.set(entryId, items);
+    if (currentId) carouselCurrentByEntry.set(entryId, currentId);
+    queueCarouselSync();
+    return `<div class="dmp-carousel dmp-carousel--${esc(variant)} dmp-stage__carousel" data-dmp-carousel data-dmp-carousel-variant="${esc(variant)}" data-dmp-carousel-entry="${esc(entryId)}" data-dmp-carousel-current="${esc(currentId)}" data-dmp-carousel-count="${items.length}" role="region" aria-roledescription="carousel" aria-label="${esc(carouselAria(items, currentId))}" tabindex="0">
+      ${carouselInnerMarkup(variant, items, currentId)}
+      <p class="dmp-carousel__live" data-dmp-carousel-live role="status" aria-live="polite" aria-atomic="true"></p>
+    </div>`;
+  }
+
+  function carouselStateOf(root) {
+    const entryId = root.dataset.dmpCarouselEntry || '';
+    const items = carouselItemsByEntry.get(entryId) || CAROUSEL_ITEMS;
+    const currentId = root.dataset.dmpCarouselCurrent || (items[0] ? items[0].id : '');
+    return { entryId, items, currentId, index: carouselIndexOf(items, currentId) };
+  }
+
+  function carouselAnnounce(root, text) {
+    const live = root.querySelector('[data-dmp-carousel-live]');
+    if (live) live.textContent = text;
+  }
+
+  function carouselUpdateChrome(root, items, currentId) {
+    const index = carouselIndexOf(items, currentId);
+    root.dataset.dmpCarouselCurrent = currentId;
+    root.dataset.dmpCarouselCount = String(items.length);
+    root.setAttribute('aria-label', carouselAria(items, currentId));
+    const count = root.querySelector('[data-dmp-carousel-count]');
+    if (count) count.textContent = `${String(index + 1).padStart(2, '0')} / ${String(items.length).padStart(2, '0')}`;
+    for (const node of root.querySelectorAll('[data-dmp-carousel-item]')) {
+      const on = node.dataset.dmpCarouselItem === currentId;
+      node.classList.toggle('is-current', on);
+      if (on) node.setAttribute('aria-current', 'true');
+      else node.removeAttribute('aria-current');
+    }
+    for (const node of root.querySelectorAll('.dmp-thumb')) {
+      const on = node.dataset.dmpCarouselGo === currentId;
+      node.classList.toggle('is-on', on);
+      node.setAttribute('aria-pressed', String(on));
+    }
+    for (const node of root.querySelectorAll('.dmp-cdot')) {
+      node.setAttribute('aria-pressed', String(node.dataset.dmpCarouselGo === currentId));
+    }
+    for (const node of root.querySelectorAll('.dmp-tile__pick')) {
+      const on = node.dataset.dmpCarouselGo === currentId;
+      node.setAttribute('aria-pressed', String(on));
+      node.textContent = on ? '当前展示' : '看这一张';
+    }
+    for (const node of root.querySelectorAll('.dmp-tile__marker')) {
+      const card = node.closest('[data-dmp-carousel-item]');
+      node.textContent = card && card.dataset.dmpCarouselItem === currentId ? '✓ 当前' : '可切换';
+    }
+    // Peek: only a non-current slide is a click target, so the current
+    // slide still lets a normal block click reach inspect in try mode.
+    for (const node of root.querySelectorAll('.dmp-carousel__slide')) {
+      const on = node.dataset.dmpCarouselItem === currentId;
+      if (on) node.removeAttribute('data-dmp-carousel-go');
+      else node.setAttribute('data-dmp-carousel-go', node.dataset.dmpCarouselItem);
+    }
+  }
+
+  function carouselScrollToCurrent(root) {
+    const track = root.querySelector('[data-dmp-carousel-track]');
+    if (!track) return;
+    const { items, currentId, index } = carouselStateOf(root);
+    const target = track.querySelector(`[data-dmp-carousel-item="${CSS.escape(currentId)}"]`) || track.querySelectorAll('[data-dmp-carousel-item]')[index];
+    if (!target) return;
+    const delta = target.getBoundingClientRect().left - track.getBoundingClientRect().left;
+    if (Math.abs(delta) < 1 && index === 0) return;
+    if (Math.abs(delta) > 1) track.scrollLeft += delta;
+  }
+
+  function carouselCoverContrast(root) {
+    if (!root.classList.contains('dmp-carousel--cover')) return;
+    const style = getComputedStyle(root);
+    const ink = parseHex(style.getPropertyValue('--dmp-ink').trim());
+    const bg = parseHex(style.getPropertyValue('--dmp-bg').trim());
+    const a = parseHex(style.getPropertyValue('--dmp-accent2').trim());
+    const b = parseHex(style.getPropertyValue('--dmp-soft').trim());
+    let ok = true;
+    if (ink && bg && a && b) {
+      ok = [a, b].every((art) => contrast(bg, mix(ink, art, 0.28)) >= 4.5);
+    }
+    root.dataset.dmpCoverContrast = ok ? 'overlay' : 'fallback';
+  }
+
+  function syncCarousel(root) {
+    if (!root || !root.isConnected) return;
+    carouselCoverContrast(root);
+    carouselScrollToCurrent(root);
+    // Inspect mode still lets the carousel be inspected *and* operated:
+    // design-menu.js neutralizes every canvas control, so put the carousel's
+    // own focusables back after that pass (they are the interactive sample).
+    const view = root.closest('.dmp');
+    if (view && view.dataset.dmpView === 'inspect') {
+      if (root.tabIndex < 0 && root.hasAttribute('tabindex')) root.setAttribute('tabindex', '0');
+      for (const el of root.querySelectorAll('button,[tabindex]')) {
+        if (el === root) continue;
+        if (el.getAttribute('tabindex') === '-1') el.removeAttribute('tabindex');
+      }
+    }
+  }
+
+  function syncAllCarousels() {
+    for (const root of document.querySelectorAll('[data-dmp-carousel]')) syncCarousel(root);
+  }
+
+  let carouselSyncQueued = false;
+  function queueCarouselSync() {
+    if (carouselSyncQueued) return;
+    carouselSyncQueued = true;
+    queueMicrotask(() => {
+      carouselSyncQueued = false;
+      syncAllCarousels();
+    });
+  }
+
+  function carouselFocusAnchor(node) {
+    if (!node || !node.hasAttribute) return '';
+    if (node.hasAttribute('data-dmp-carousel-prev')) return 'prev';
+    if (node.hasAttribute('data-dmp-carousel-next')) return 'next';
+    if (node.hasAttribute('data-dmp-carousel-go')) return 'go:' + node.getAttribute('data-dmp-carousel-go');
+    return '';
+  }
+
+  function carouselSetCurrent(root, itemId, options) {
+    const { entryId, items, currentId } = carouselStateOf(root);
+    if (!items.length) return;
+    const index = carouselIndexOf(items, itemId);
+    const nextId = items[index].id;
+    if (nextId === currentId) {
+      if (options && options.boundary) carouselAnnounce(root, options.boundary);
+      return;
+    }
+    const active = document.activeElement;
+    const anchor = active && root.contains(active) ? carouselFocusAnchor(active) : '';
+    carouselCurrentByEntry.set(entryId, nextId);
+    // Repaint only this carousel; the surrounding scene state (task list,
+    // bag, toast) is owned by design-menu.js and stays untouched.
+    root.innerHTML = carouselInnerMarkup(root.dataset.dmpCarouselVariant || 'peek', items, nextId) +
+      '<p class="dmp-carousel__live" data-dmp-carousel-live role="status" aria-live="polite" aria-atomic="true"></p>';
+    carouselUpdateChrome(root, items, nextId);
+    carouselAnnounce(root, `第 ${index + 1} 张，共 ${items.length} 张：${items[index].title}`);
+    carouselCoverContrast(root);
+    carouselScrollToCurrent(root);
+    let again = null;
+    if (anchor === 'prev') again = root.querySelector('button[data-dmp-carousel-prev]') || root.querySelector('[data-dmp-carousel-prev]');
+    else if (anchor === 'next') again = root.querySelector('button[data-dmp-carousel-next]') || root.querySelector('[data-dmp-carousel-next]');
+    else if (anchor.indexOf('go:') === 0) {
+      const id = anchor.slice(3);
+      again = root.querySelector(`button[data-dmp-carousel-go="${CSS.escape(id)}"]`) || root.querySelector(`[data-dmp-carousel-go="${CSS.escape(id)}"]`);
+    }
+    if (again && (again.tabIndex >= 0 || again.hasAttribute('tabindex'))) again.focus({ preventScroll: true });
+    else if (anchor || (active && root.contains(active)) || (options && options.focus)) root.focus({ preventScroll: true });
+    queueCarouselSync();
+  }
+
+  function carouselKeyboardAction(root, key) {
+    const { items, currentId, index } = carouselStateOf(root);
+    if (key === 'ArrowLeft') return index > 0 ? { id: items[index - 1].id } : { boundary: '已经是第一张。' };
+    if (key === 'ArrowRight') return index < items.length - 1 ? { id: items[index + 1].id } : { boundary: '已经是最后一张。' };
+    if (key === 'Home') return index > 0 ? { id: items[0].id } : { boundary: '已经是第一张。' };
+    if (key === 'End') return index < items.length - 1 ? { id: items[items.length - 1].id } : { boundary: '已经是最后一张。' };
+    return null;
+  }
+
+  function onCarouselClick(event) {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    const root = target.closest('[data-dmp-carousel]');
+    if (!root) return;
+    const control = target.closest('[data-dmp-carousel-prev],[data-dmp-carousel-next],[data-dmp-carousel-go]');
+    if (!control) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const { items, index } = carouselStateOf(root);
+    if (control.hasAttribute('data-dmp-carousel-prev')) {
+      if (index <= 0) { carouselAnnounce(root, '已经是第一张。'); return; }
+      carouselSetCurrent(root, items[index - 1].id);
+      return;
+    }
+    if (control.hasAttribute('data-dmp-carousel-next')) {
+      if (index >= items.length - 1) { carouselAnnounce(root, '已经是最后一张。'); return; }
+      carouselSetCurrent(root, items[index + 1].id);
+      return;
+    }
+    const id = control.getAttribute('data-dmp-carousel-go');
+    if (id) carouselSetCurrent(root, id);
+  }
+
+  function onCarouselKeydown(event) {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    const root = target.closest('[data-dmp-carousel]');
+    if (!root) return;
+    const action = carouselKeyboardAction(root, event.key);
+    if (!action) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (action.boundary) { carouselAnnounce(root, action.boundary); return; }
+    carouselSetCurrent(root, action.id);
+  }
+
+  function onCarouselScroll(event) {
+    const track = event.target instanceof Element ? event.target.closest('[data-dmp-carousel-track]') : null;
+    if (!track) return;
+    const root = track.closest('[data-dmp-carousel]');
+    if (!root) return;
+    const { entryId, items, currentId } = carouselStateOf(root);
+    const slides = Array.from(track.querySelectorAll('[data-dmp-carousel-item]'));
+    if (!slides.length) return;
+    const origin = track.getBoundingClientRect().left;
+    let at = 0;
+    let best = Infinity;
+    for (let i = 0; i < slides.length; i++) {
+      const diff = Math.abs(slides[i].getBoundingClientRect().left - origin);
+      if (diff < best) { best = diff; at = i; }
+    }
+    const nextId = slides[at].dataset.dmpCarouselItem;
+    if (!nextId || nextId === currentId) return;
+    carouselCurrentByEntry.set(entryId, nextId);
+    carouselUpdateChrome(root, items, nextId);
+    carouselAnnounce(root, `第 ${at + 1} 张，共 ${items.length} 张：${items[at].title}`);
+  }
+
+  function ensureCarouselDelegation() {
+    if (carouselDelegated || typeof document === 'undefined') return;
+    carouselDelegated = true;
+    document.addEventListener('click', onCarouselClick, true);
+    document.addEventListener('keydown', onCarouselKeydown, true);
+    document.addEventListener('scroll', onCarouselScroll, true);
+    if (typeof MutationObserver !== 'undefined') {
+      carouselObserver = new MutationObserver((records) => {
+        for (const record of records) {
+          const target = record.target;
+          if (record.type === 'attributes' && target instanceof Element && target.classList.contains('dmp')) {
+            for (const root of target.querySelectorAll('[data-dmp-carousel]')) syncCarousel(root);
+          }
+        }
+      });
+      carouselObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-dmp-view'], subtree: true });
+    }
+  }
+
+  // ── CP-01 · toast axes: semantics × display × action × repeat ─────────
+  // The old six toast variants are aliases of these four axes (see
+  // design-menu.components.json#toast.axes). Everything below reads the
+  // shared variantMeta() axes, so DM2 and the Inspector agree.
+  const TOAST_AXIS_DEFAULT = { semantics: 'success', display: 'standard', action: 'close', repeat: 'single' };
+  // A dismissed toast is only memory until the next trigger: design-menu owns
+  // state.sceneToast (a primitive), so a same-text re-render is suppressed and
+  // a genuinely new trigger (different text, or an interaction we saw) revives it.
+  const lastClosedToast = new Map();
+  let toastDelegated = false;
+  let pendingTaskUndo = null;   // { entryId, snapshot, focusTaskId }
+  let lastTaskArray = null;     // live reference to state.sceneTasks after a connected render
+
+  function toastAxisValues(variant) {
+    const family = FAMILIES.get('toast');
+    const meta = family ? sceneVariantMeta(family, variant) : null;
+    const axes = (meta && meta.axes) || TOAST_AXIS_DEFAULT;
+    return {
+      semantics: axes.semantics === 'error' ? 'error' : 'success',
+      display: axes.display === 'pill' || axes.display === 'stack' || axes.display === 'frosted' ? axes.display : 'standard',
+      action: axes.action === 'none' || axes.action === 'undo' ? axes.action : 'close',
+      repeat: axes.repeat === 'merged' ? 'merged' : 'single',
+    };
+  }
+
+  function toastActionsMarkup(action, context) {
+    if (action === 'none') return '';
+    const undo = action === 'undo'
+      ? `<button class="dmp-toast__undo" type="button" data-dmp-toast-undo${context && context.taskId ? ` data-dmp-task-id="${esc(context.taskId)}"` : ''}><span aria-hidden="true">↺</span>撤销</button>`
+      : '';
+    const close = `<button class="dmp-toast__close" type="button" data-dmp-toast-close aria-label="关闭消息"><span aria-hidden="true">×</span></button>`;
+    return `<div class="dmp-toast__actions">${undo}${close}</div>`;
+  }
+
+  function sceneToastBody(text, variant, context) {
+    context = context || {};
+    const axes = toastAxisValues(variant);
+    const error = axes.semantics === 'error';
+    // Failure must never reuse the success sentence ("已成功"/"已加入…").
+    const title = error ? (context.errorText || '操作未完成，请重试') : text;
+    const meta = error ? (context.errorMeta || '没有保存任何改动 · 请重试') : (context.meta || '本地演示 · 刚刚');
+    const count = Number(context.count) || 0;
+    const merged = axes.repeat === 'merged' ? (count > 0 ? count : 3) : 0;
+    const icon = error ? '!' : axes.action === 'undo' ? '↺' : '✓';
+    const classes = `dmp-toast dmp-toast--${axes.semantics} dmp-toast--${axes.display === 'standard' ? 'standard' : axes.display} dmp-toast--action-${axes.action}${axes.repeat === 'merged' ? ' dmp-toast--merged' : ''}`;
+    const sourceText = context.sourceText || text;
+    const common = `data-dmp-toast data-dmp-toast-source="${esc(sourceText)}" data-dmp-toast-semantics="${axes.semantics}" data-dmp-toast-display="${axes.display}" data-dmp-toast-action="${axes.action}" data-dmp-toast-repeat="${axes.repeat}"${count > 0 ? ` data-dmp-toast-count="${count}"` : ''}`;
+    const role = error ? 'alert' : 'status';
+    const live = error ? 'assertive' : 'polite';
+    const actions = toastActionsMarkup(axes.action, context);
+    const iconMarkup = `<span class="dmp-toast__icon" aria-hidden="true">${icon}</span>`;
+    const titleMarkup = `<span class="dmp-toast__title">${esc(title)}</span>`;
+    const metaMarkup = `<span class="dmp-toast__meta">${esc(meta)}</span>`;
+    const mergedMarkup = merged ? `<span class="dmp-toast__count" aria-label="已合并 ${merged} 次触发">×${merged}</span>` : '';
+
+    if (axes.display === 'pill') {
+      return `<div class="dmp-toastrow"><div class="${classes}" role="${role}" aria-live="${live}" ${common}>
+        ${iconMarkup}${titleMarkup}${metaMarkup}${mergedMarkup}${actions}
+        <span class="dmp-toast__line" aria-hidden="true"></span>
+      </div></div>`;
+    }
+    if (axes.display === 'stack') {
+      return `<div class="dmp-toaststack" role="group" aria-label="消息堆叠">
+        <span class="dmp-toaststack__ghost dmp-toaststack__ghost--far" aria-hidden="true"></span>
+        <span class="dmp-toaststack__ghost" aria-hidden="true"></span>
+        <div class="${classes}" role="${role}" aria-live="${live}" ${common}>
+          ${iconMarkup}<div class="dmp-toast__copy">${titleMarkup}${metaMarkup}</div>${mergedMarkup}${actions}
+        </div>
+      </div>`;
+    }
+    return `<div class="dmp-toastrow"><div class="${classes}" role="${role}" aria-live="${live}" ${common}>
+      ${iconMarkup}<div class="dmp-toast__copy">${titleMarkup}${metaMarkup}</div>${mergedMarkup}${actions}
     </div></div>`;
   }
 
@@ -997,13 +1534,18 @@
       ? sceneBlock(entry, buttonFamily, buyVariant, sceneBuyButton(buyVariant), { slot: 'hero.buy', className: 'dmp-scene-block--buy', interactive: true })
       : '';
     const carouselBlock = carouselFamily
-      ? sceneBlock(entry, carouselFamily, carouselVariant, sceneCarouselBody(carouselVariant), { slot: 'below.carousel', className: 'dmp-scene-block--carousel', interactive: true })
+      ? sceneBlock(entry, carouselFamily, carouselVariant, sceneCarouselBody(carouselVariant, entry.id, state), { slot: 'below.carousel', className: 'dmp-scene-block--carousel', interactive: true })
       : '';
     const footerBuyBlock = buttonFamily
       ? sceneBlock(entry, buttonFamily, footerBuyVariant, sceneBuyButton(footerBuyVariant), { slot: 'footer.buy', className: 'dmp-scene-block--footer-buy', interactive: true })
       : '';
-    const toastBlock = toastFamily && state.toast
-      ? sceneBlock(entry, toastFamily, toastVariant, sceneToastBody(state.toast, toastVariant), { slot: 'buy.toast', className: 'dmp-scene-block--toast', interactive: true })
+    if (!state.toast) lastClosedToast.delete(entry.id);
+    const toastBlock = toastFamily && state.toast && lastClosedToast.get(entry.id) !== state.toast
+      ? sceneBlock(entry, toastFamily, toastVariant, sceneToastBody(state.toast, toastVariant, {
+        errorText: '支付未完成，请再试一次',
+        errorMeta: '没有扣款 · 网络连接中断',
+        count: bag,
+      }), { slot: 'buy.toast', className: 'dmp-scene-block--toast', interactive: true })
       : '';
     root.innerHTML = `
       <header class="dmp-stage__top">
@@ -1026,6 +1568,7 @@
       </div>
       ${toastBlock}`;
     root.setAttribute('aria-label', `WEB-01 × LAY-03 产品舞台：${PRODUCT.name} 的商品页场景。购买按钮与价格相邻；轮播位于下屏。`);
+    ensureToastDelegation();
     return root;
   }
 
@@ -1106,14 +1649,20 @@
       <p class="dmp-app-board__empty" data-dmp-app-empty${tasks.length ? ' hidden' : ''}>今天空了。去喝杯水，也很好。</p>
       <p class="dmp-app-live" role="status" aria-live="polite" data-dmp-task-live></p>
     </div>`;
-    const popoverBody = `<div class="dmp-app-pop">
-      <span class="dmp-app-pop__title">安排这件小事</span>
+    const menuTask = state.openMenu ? tasks.find((task) => task.id === state.openMenu) : null;
+    const popoverBody = `<div class="dmp-app-pop" role="group" aria-label="任务操作：${esc(menuTask ? menuTask.text : '任务')}">
+      <span class="dmp-app-pop__title">安排「${esc(menuTask ? menuTask.text : '这件小事')}」</span>
       <button type="button" data-dmp-task-action="today">放到今天 <span>1</span></button>
       <button type="button" data-dmp-task-action="later">移到稍后 <span>2</span></button>
       <button type="button" data-dmp-task-action="delete">删除任务 <span>⌫</span></button>
       <button type="button" data-dmp-task-action="close" class="dmp-app-pop__close">收起菜单</button>
     </div>`;
-    const toastBody = sceneToastBody(state.toast || '已添加一件小事', toastVariant);
+    if (!state.toast) lastClosedToast.delete(entry.id);
+    const toastBody = sceneToastBody(state.toast || '已添加一件小事', toastVariant, {
+      errorText: '没有保存成功，请再试一次',
+      errorMeta: '任务没有改动 · 请重试',
+      count: 0,
+    });
     const sortableBlock = sortFamily
       ? sceneBlock(entry, sortFamily, sortVariant, sortableBody, { slot: 'today.list', className: 'dmp-app-block dmp-app-block--list', interactive: true })
       : '';
@@ -1121,9 +1670,14 @@
       ? sceneBlock(entry, fieldFamily, fieldVariant, fieldBody, { slot: 'today.add', className: 'dmp-app-block dmp-app-block--field', interactive: true })
       : '';
     const popoverBlock = state.openMenu && popoverFamily
-      ? sceneBlock(entry, popoverFamily, popoverVariant, popoverBody, { slot: 'task.menu', className: 'dmp-app-block dmp-app-block--menu', interactive: true })
+      ? sceneBlock(entry, popoverFamily, popoverVariant, popoverBody, {
+        slot: 'task.menu',
+        className: 'dmp-app-block dmp-app-block--menu',
+        interactive: true,
+        attrs: `data-dmp-task-menu-layer data-dmp-task-menu-for="${esc(state.openMenu)}"`,
+      })
       : '';
-    const toastBlock = state.toast && toastFamily
+    const toastBlock = state.toast && toastFamily && lastClosedToast.get(entry.id) !== state.toast
       ? sceneBlock(entry, toastFamily, toastVariant, toastBody, { slot: 'add.toast', className: 'dmp-app-block dmp-app-block--toast', interactive: true })
       : '';
     root.innerHTML = `
@@ -1134,11 +1688,269 @@
       <p class="dmp-app-sub">把今天过成想要的样子。</p>
       ${sortableBlock}
       ${fieldBlock}
-      ${popoverBlock}
       ${toastBlock}
-      <nav class="dmp-app-nav" aria-hidden="true"><span class="is-on">今天</span><span>计划</span><span>全部</span><span>我的</span></nav>`;
+      <nav class="dmp-app-nav" aria-hidden="true"><span class="is-on">今天</span><span>计划</span><span>全部</span><span>我的</span></nav>
+      ${popoverBlock}`;
     root.setAttribute('aria-label', `APP-01 任务清单：今天有 ${undone} 件未完成。可勾选、移动、添加任务并打开行菜单。`);
+    ensureToastDelegation();
+    const keepTasks = root.querySelector('[data-dmp-slot="today.list"]');
+    queueMicrotask(() => {
+      if (keepTasks && keepTasks.isConnected) lastTaskArray = tasks;
+    });
+    if (popoverBlock) {
+      ensureTaskMenuDelegation();
+      queueMicrotask(() => {
+        layoutTaskMenu(root);
+        wireTaskMenuDialog(root.closest('dialog'));
+      });
+    }
     return root;
+  }
+
+  // ── CP-01 toast actions · real close button + task undo ───────────────
+  // design-menu.js owns state.sceneTasks/sceneToast. We never touch that
+  // closure; undo restores the live tasks array by reference (the object it
+  // hands to renderPreview) and repaints only the task groups.
+  function toastSourceText(block) {
+    const source = block && block.querySelector('[data-dmp-toast-source]');
+    if (source) return source.getAttribute('data-dmp-toast-source') || '';
+    const title = block && block.querySelector('.dmp-toast__title');
+    return title ? title.textContent : '';
+  }
+
+  function dismissToastBlock(block) {
+    if (!block) return;
+    const root = block.closest('.dmp');
+    if (root && root.dataset.dmpEntry) lastClosedToast.set(root.dataset.dmpEntry, toastSourceText(block));
+    block.hidden = true;
+    block.setAttribute('data-dmp-toast-dismissed', 'true');
+  }
+
+  function rememberTaskUndo(root, target) {
+    if (!root || root.dataset.dmpView === 'inspect' || !Array.isArray(lastTaskArray)) return;
+    let focusTaskId = null;
+    const layer = target && target.closest ? target.closest('[data-dmp-task-menu-layer]') : null;
+    if (layer) focusTaskId = layer.getAttribute('data-dmp-task-menu-for');
+    else if (target && target.closest) {
+      const row = target.closest('[data-dmp-task-id]');
+      if (row) focusTaskId = row.dataset.dmpTaskId;
+    }
+    pendingTaskUndo = {
+      entryId: root.dataset.dmpEntry,
+      snapshot: lastTaskArray.map((task) => ({ id: task.id, text: task.text, group: task.group, done: !!task.done })),
+      focusTaskId,
+    };
+  }
+
+  function applyTaskUndo(root) {
+    if (!pendingTaskUndo || !root || pendingTaskUndo.entryId !== root.dataset.dmpEntry) return false;
+    if (!Array.isArray(lastTaskArray)) return false;
+    lastTaskArray.splice(0, lastTaskArray.length, ...pendingTaskUndo.snapshot.map((task) => ({ ...task })));
+    const board = root.querySelector('.dmp-app-board');
+    if (!board) return false;
+    const firstGroup = board.querySelector('.dmp-app-tasks');
+    const sortAxes = firstGroup ? {
+      move: firstGroup.dataset.dmpTaskSortMove,
+      appearance: firstGroup.dataset.dmpTaskSortAppearance,
+      completion: firstGroup.dataset.dmpTaskSortCompletion,
+    } : { move: 'grip', appearance: 'plain', completion: 'on' };
+    for (const group of Array.from(board.querySelectorAll('.dmp-app-group'))) group.remove();
+    const holder = document.createElement('div');
+    holder.innerHTML = taskGroupDom(lastTaskArray, '今天', null, sortAxes) + taskGroupDom(lastTaskArray, '稍后', null, sortAxes);
+    const empty = board.querySelector('[data-dmp-app-empty]');
+    for (const node of Array.from(holder.children)) board.insertBefore(node, empty);
+    const undone = lastTaskArray.filter((task) => !task.done).length;
+    const count = board.querySelector('[data-dmp-app-count]');
+    if (count) count.textContent = String(undone);
+    if (empty) empty.hidden = lastTaskArray.length > 0;
+    const live = board.querySelector('[data-dmp-task-live]');
+    if (live) live.textContent = '已撤销：任务回到原来的分组和位置。';
+    const focusId = pendingTaskUndo.focusTaskId;
+    const row = focusId ? board.querySelector(`[data-dmp-task-id="${CSS.escape(focusId)}"]`) : null;
+    const focusEl = (row && (row.querySelector('[data-dmp-task-toggle]') || row.querySelector('[data-dmp-task-menu]')))
+      || board.querySelector('[data-dmp-task-input]');
+    if (focusEl) focusEl.focus({ preventScroll: true });
+    return true;
+  }
+
+  function onToastDelegatedClick(event) {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    const closeBtn = target.closest('[data-dmp-toast-close]');
+    const undoBtn = target.closest('[data-dmp-toast-undo]');
+    if (closeBtn || undoBtn) {
+      const block = target.closest('.dmp-block');
+      if (!block) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const root = block.closest('.dmp');
+      if (closeBtn) { dismissToastBlock(block); return; }
+      if (root && root.classList.contains('dmp--scene-app')) {
+        if (applyTaskUndo(root)) {
+          dismissToastBlock(block);
+          pendingTaskUndo = null;
+        } else {
+          const live = root.querySelector('[data-dmp-task-live]');
+          if (live) live.textContent = '这条消息没有可撤销的操作。';
+        }
+        return;
+      }
+      // Purchase undo needs design-menu's bag arithmetic (state.sceneBag is a
+      // number, not a shared reference). Emit the hook and mark the pending state.
+      block.setAttribute('data-dmp-toast-undo-state', 'awaiting-scene-hook');
+      const toastMeta = block.querySelector('.dmp-toast__meta');
+      if (toastMeta) toastMeta.textContent = '撤销入口 · 等待购物袋状态 hook';
+      try {
+        document.dispatchEvent(new CustomEvent('dmp:toast-undo', {
+          detail: { entryId: root ? root.dataset.dmpEntry : null, scene: 'product', kind: 'purchase' },
+        }));
+      } catch (e) { /* CustomEvent unavailable: the visible state still explains */ }
+      return;
+    }
+    const root = target.closest('.dmp--scene-app');
+    if (root && root.dataset.dmpView !== 'inspect') {
+      const mutate = target.closest('[data-dmp-task-toggle], [data-dmp-task-move], [data-dmp-task-action="today"], [data-dmp-task-action="later"], [data-dmp-task-action="delete"], [data-dmp-action="add-task"]');
+      if (mutate) {
+        rememberTaskUndo(root, target);
+        lastClosedToast.delete(root.dataset.dmpEntry);
+      }
+    }
+    const product = target.closest('.dmp--scene-product');
+    if (product && product.dataset.dmpView !== 'inspect' && target.closest('[data-dmp-action="buy"]')) {
+      lastClosedToast.delete(product.dataset.dmpEntry);
+    }
+  }
+
+  function onToastDelegatedSubmit(event) {
+    const form = event.target instanceof Element ? event.target.closest('[data-dmp-task-form]') : null;
+    if (!form) return;
+    const root = form.closest('.dmp--scene-app');
+    if (!root || root.dataset.dmpView === 'inspect') return;
+    rememberTaskUndo(root, form);
+    lastClosedToast.delete(root.dataset.dmpEntry);
+  }
+
+  function ensureToastDelegation() {
+    if (toastDelegated || typeof document === 'undefined') return;
+    toastDelegated = true;
+    document.addEventListener('click', onToastDelegatedClick, true);
+    document.addEventListener('submit', onToastDelegatedSubmit, true);
+  }
+
+  // ── APP-01 · task menu: anchored popover over the fixed mobile sheetbar ──
+  let taskMenuDelegated = false;
+  let taskMenuLayoutFrame = 0;
+  const TASK_MENU_BOUND_DIALOGS = new WeakSet();
+
+  function scheduleTaskMenuLayout() {
+    if (taskMenuLayoutFrame) return;
+    taskMenuLayoutFrame = requestAnimationFrame(() => {
+      taskMenuLayoutFrame = 0;
+      for (const layer of document.querySelectorAll('[data-dmp-task-menu-layer]')) {
+        const root = layer.closest('.dmp--scene-app');
+        if (root) layoutTaskMenu(root);
+      }
+    });
+  }
+
+  function ensureTaskMenuDelegation() {
+    if (taskMenuDelegated || typeof window === 'undefined') return;
+    taskMenuDelegated = true;
+    window.addEventListener('resize', scheduleTaskMenuLayout);
+    document.addEventListener('scroll', scheduleTaskMenuLayout, true);
+    if (typeof MutationObserver !== 'undefined') {
+      const observer = new MutationObserver((records) => {
+        for (const record of records) {
+          if (record.type !== 'attributes' || record.attributeName !== 'data-dmp-view') continue;
+          const target = record.target;
+          if (!(target instanceof Element) || target.getAttribute('data-dmp-view') !== 'inspect') continue;
+          for (const layer of target.querySelectorAll('[data-dmp-task-menu-layer]')) {
+            const close = layer.querySelector('[data-dmp-task-action="close"]');
+            if (close) close.click();
+          }
+        }
+      });
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-dmp-view'], subtree: true });
+    }
+  }
+
+  function taskMenuTriggerOf(root, layer) {
+    const id = layer.getAttribute('data-dmp-task-menu-for') || '';
+    if (!id) return null;
+    return root.querySelector(`[data-dmp-task-menu="${CSS.escape(id)}"]`);
+  }
+
+  function layoutTaskMenu(root) {
+    const layer = root.querySelector('[data-dmp-task-menu-layer]');
+    if (!layer || !layer.isConnected) return;
+    const trigger = taskMenuTriggerOf(root, layer);
+    if (!trigger) return;
+    const tr = trigger.getBoundingClientRect();
+    if (!tr.width || !tr.height) return;
+
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const viewport = root.closest('.dm-studio__viewport');
+    const vr = viewport ? viewport.getBoundingClientRect() : { top: 0, bottom: vh };
+    const topLimit = Math.max(vr.top, 0);
+    let bottomLimit = Math.min(vr.bottom, vh);
+    const shell = root.closest('.dm-studio__shell');
+    const bar = shell ? shell.querySelector('.dm-sheetbar') : null;
+    if (bar) {
+      const br = bar.getBoundingClientRect();
+      if (br.height > 0 && br.top < bottomLimit) bottomLimit = Math.min(bottomLimit, br.top);
+    }
+    const gap = 8;
+
+    layer.style.left = '0px';
+    layer.style.top = '0px';
+    layer.style.maxHeight = '';
+    layer.style.overflowY = '';
+    layer.style.width = '';
+    layer.dataset.dmpTaskPopover = 'down';
+    const box = layer.getBoundingClientRect();
+    const width = Math.min(box.width || 320, vw - gap * 2);
+    const height = box.height;
+
+    let mode = 'down';
+    let top = tr.bottom + gap;
+    if (bottomLimit - tr.bottom - gap < height) {
+      if (tr.top - topLimit - gap >= height) {
+        mode = 'up';
+        top = tr.top - height - gap;
+      } else {
+        mode = 'sheet';
+      }
+    }
+    let left = tr.right - width;
+    left = Math.max(gap, Math.min(vw - width - gap, left));
+    layer.dataset.dmpTaskPopover = mode;
+    layer.style.left = Math.round(left) + 'px';
+    layer.style.width = Math.round(width) + 'px';
+    if (mode === 'sheet') {
+      layer.style.top = Math.round(topLimit + gap) + 'px';
+      layer.style.maxHeight = Math.round(bottomLimit - topLimit - gap * 2) + 'px';
+      layer.style.overflowY = 'auto';
+      layer.style.width = Math.round(vw - gap * 2) + 'px';
+      layer.style.left = Math.round(gap) + 'px';
+    } else {
+      layer.style.top = Math.round(top) + 'px';
+    }
+  }
+
+  function wireTaskMenuDialog(dialog) {
+    if (!dialog || TASK_MENU_BOUND_DIALOGS.has(dialog)) return;
+    TASK_MENU_BOUND_DIALOGS.add(dialog);
+    // Capture so the first Esc only dismisses the row menu (through the
+    // existing close action) and the next Esc closes the Studio.
+    dialog.addEventListener('cancel', (event) => {
+      const layer = dialog.querySelector('#dm-studio-preview [data-dmp-task-menu-layer]');
+      if (!layer) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const close = layer.querySelector('[data-dmp-task-action="close"]');
+      if (close) close.click();
+    }, true);
   }
 
   function renderSplitStage(entry, getVariant, options) {
@@ -1176,6 +1988,7 @@
   let workbenchSeq = 0;
   let workbenchDelegated = false;
   const WORKBENCH_BOUND_DIALOGS = new WeakSet();
+  const workbenchViewHistory = new WeakMap();
 
   function workbenchStatus(task) {
     if (task && task.done) return { key: 'done', label: '已完成' };
@@ -1198,11 +2011,56 @@
     return dialog && dialog.open ? root : null;
   }
 
+  // ── CP-02 · command session: query / active result / focus ─────────────
+  // design-menu.js re-renders a block by replacing its DOM (patchStudioBlock),
+  // and inspect mode re-renders the whole scene. The panel's live operation
+  // state lives in the DOM, so keep a tiny per-entry memory to restore it
+  // after those re-renders (change of placement, enter/leave inspect).
+  const workbenchSessions = new Map();
+
+  function workbenchSession(root) {
+    const id = root && root.dataset.dmpEntry;
+    if (!id) return null;
+    let session = workbenchSessions.get(id);
+    if (!session) {
+      session = { open: false, query: '', activeId: null, focus: null };
+      workbenchSessions.set(id, session);
+    }
+    return session;
+  }
+
+  function captureWorkbenchSession(root) {
+    const session = workbenchSession(root);
+    if (!session) return;
+    const palette = root.querySelector('[data-dmp-wb-palette]');
+    const query = root.querySelector('[data-dmp-wb-query]');
+    const active = root.querySelector('[data-dmp-wb-result][aria-selected="true"]');
+    session.open = !!(palette && !palette.hidden);
+    session.query = query ? query.value : '';
+    session.activeId = active ? active.dataset.dmpTaskId : null;
+    const a = document.activeElement;
+    session.focus = a && root.contains(a)
+      ? (a.matches('[data-dmp-wb-query]') ? 'query' : a.matches('[data-dmp-wb-close]') ? 'close' : a.matches('[data-dmp-wb-clear]') ? 'clear' : a.matches('[data-dmp-wb-result]') ? 'result' : 'other')
+      : null;
+  }
+
+  function updateWorkbenchPreview(root, item) {
+    const title = root.querySelector('[data-dmp-wb-previewtitle]');
+    const meta = root.querySelector('[data-dmp-wb-previewmeta]');
+    if (!title || !meta) return;
+    if (!item) { title.textContent = '没有匹配的任务'; meta.textContent = '换个关键词，或清除筛选。'; return; }
+    const sourceTitle = item.querySelector('.dmp-wb__resulttitle');
+    const sourceMeta = item.querySelector('.dmp-wb__resultmeta');
+    title.textContent = sourceTitle ? sourceTitle.textContent : '';
+    meta.textContent = sourceMeta ? sourceMeta.textContent : '';
+  }
+
   function setWorkbenchActive(root, item) {
     const query = root.querySelector('[data-dmp-wb-query]');
     for (const option of root.querySelectorAll('[data-dmp-wb-result]')) {
       option.setAttribute('aria-selected', String(option === item));
     }
+    updateWorkbenchPreview(root, item);
     if (!query) return;
     if (item) query.setAttribute('aria-activedescendant', item.id);
     else query.removeAttribute('aria-activedescendant');
@@ -1246,9 +2104,12 @@
     root.dataset.dmpWbState = 'open';
     const trigger = root.querySelector('[data-dmp-wb-open]');
     if (trigger) trigger.setAttribute('aria-expanded', 'true');
+    const block = root.querySelector('.dmp-wb__commandblock');
+    if (block) block.setAttribute('data-dmp-command-visible', 'true');
     if (query) query.value = '';
     filterWorkbench(root);
     if (query) query.focus({ preventScroll: true });
+    captureWorkbenchSession(root);
     return true;
   }
 
@@ -1259,8 +2120,78 @@
     root.dataset.dmpWbState = 'closed';
     const trigger = root.querySelector('[data-dmp-wb-open]');
     if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    const block = root.querySelector('.dmp-wb__commandblock');
+    if (block) block.removeAttribute('data-dmp-command-visible');
+    if (!options || !options.keepSession) {
+      const session = workbenchSession(root);
+      if (session) session.open = false;
+    }
     if (options && options.restoreFocus && trigger) trigger.focus({ preventScroll: true });
     return true;
+  }
+
+  function showWorkbenchFromVariant(root) {
+    const palette = root.querySelector('[data-dmp-wb-palette]');
+    if (!palette || !palette.hidden) return false;
+    palette.hidden = false;
+    root.dataset.dmpWbState = 'open';
+    const trigger = root.querySelector('[data-dmp-wb-open]');
+    if (trigger) trigger.setAttribute('aria-expanded', 'true');
+    const block = root.querySelector('.dmp-wb__commandblock');
+    if (block) block.setAttribute('data-dmp-command-visible', 'true');
+    filterWorkbench(root);
+    const query = root.querySelector('[data-dmp-wb-query]');
+    if (query) query.focus({ preventScroll: true });
+    return true;
+  }
+
+  function restoreWorkbenchSession(root) {
+    const session = workbenchSessions.get(root.dataset.dmpEntry);
+    if (!session || !session.open) return false;
+    const palette = root.querySelector('[data-dmp-wb-palette]');
+    const query = root.querySelector('[data-dmp-wb-query]');
+    if (!palette || !query) return false;
+    if (palette.hidden) {
+      palette.hidden = false;
+      root.dataset.dmpWbState = 'open';
+      const trigger = root.querySelector('[data-dmp-wb-open]');
+      if (trigger) trigger.setAttribute('aria-expanded', 'true');
+      const block = root.querySelector('.dmp-wb__commandblock');
+      if (block) block.setAttribute('data-dmp-command-visible', 'true');
+    }
+    query.value = session.query || '';
+    filterWorkbench(root);
+    const active = session.activeId
+      ? Array.from(root.querySelectorAll('[data-dmp-wb-result]')).find((item) => item.dataset.dmpTaskId === session.activeId && !item.hidden)
+      : null;
+    if (active) setWorkbenchActive(root, active);
+    if (session.focus === 'query') query.focus({ preventScroll: true });
+    else if (session.focus === 'close') { const b = root.querySelector('[data-dmp-wb-close]'); if (b) b.focus({ preventScroll: true }); }
+    else if (session.focus === 'clear') { const b = root.querySelector('[data-dmp-wb-clear]'); if (b) b.focus({ preventScroll: true }); }
+    return true;
+  }
+
+  // Called in a microtask after a render so design-menu's view attribute is set.
+  function settleWorkbenchState(root, axes) {
+    if (!root) return;
+    // patchStudioBlock() only swaps the command block into the old scene root,
+    // so the root-level axis mirror has to be refreshed here too.
+    root.dataset.dmpWbPlacement = axes.placement;
+    root.dataset.dmpWbInvoke = axes.invoke;
+    root.dataset.dmpWbView = axes.view;
+    root.dataset.dmpWbStateAxis = axes.state;
+    if (root.dataset.dmpView === 'inspect') {
+      // Inside 检查 the chosen state axis is the preview: hidden stays hidden,
+      // open shows the panel. Leaving inspect restores the session instead.
+      if (axes.state === 'open') {
+        const session = workbenchSessions.get(root.dataset.dmpEntry);
+        if (!(session && session.open && restoreWorkbenchSession(root))) showWorkbenchFromVariant(root);
+      }
+      return;
+    }
+    const session = workbenchSessions.get(root.dataset.dmpEntry);
+    if (session && session.open) { restoreWorkbenchSession(root); return; }
+    if (axes.state === 'open') showWorkbenchFromVariant(root);
   }
 
   function locateWorkbenchTask(root, taskId) {
@@ -1291,6 +2222,63 @@
     }
     const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     row.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+    ensureWorkbenchRowRevealed(root, row);
+    if (!reduced) {
+      // scrollIntoView ignores the Studio's mobile sheetbar; after the smooth
+      // scroll settles, nudge again so the whole row sits in the clear band.
+      const scroller = root.closest('.dm-studio__viewport');
+      if (scroller) {
+        let done = false;
+        const settle = () => {
+          if (done || !row.isConnected) return;
+          done = true;
+          window.clearTimeout(timer);
+          scroller.removeEventListener('scrollend', settle);
+          ensureWorkbenchRowRevealed(root, row);
+        };
+        const timer = window.setTimeout(settle, 380);
+        scroller.addEventListener('scrollend', settle, { once: true });
+      }
+    }
+  }
+
+  function workbenchVisibleBand(root) {
+    const scroller = root.closest('.dm-studio__viewport');
+    if (!scroller) return null;
+    const box = scroller.getBoundingClientRect();
+    const cs = getComputedStyle(scroller);
+    const gap = parseFloat(cs.paddingTop) || 0;
+    let top = box.top + gap;
+    let bottom = box.bottom - gap;
+    const shell = root.closest('.dm-studio__shell');
+    const bar = shell ? shell.querySelector('.dm-sheetbar') : null;
+    if (bar) {
+      const br = bar.getBoundingClientRect();
+      if (br.height > 0 && br.top >= box.top && br.top < box.bottom) bottom = Math.min(bottom, br.top - gap);
+    }
+    return { scroller, top, bottom };
+  }
+
+  function ensureWorkbenchRowRevealed(root, row) {
+    const band = workbenchVisibleBand(root);
+    if (!band || !row.isConnected) return;
+    const rect = row.getBoundingClientRect();
+    if (rect.top >= band.top && rect.bottom <= band.bottom) return;
+    if (rect.top < band.top) band.scroller.scrollTop += rect.top - band.top - 4;
+    else band.scroller.scrollTop += rect.bottom - band.bottom + 4;
+  }
+
+  function closeWorkbenchPaletteOnInspect(dmp) {
+    if (!(dmp instanceof Element) || dmp.getAttribute('data-dmp-view') !== 'inspect') return;
+    const roots = dmp.matches('.dmp--scene-workbench') ? [dmp] : Array.from(dmp.querySelectorAll('.dmp--scene-workbench'));
+    for (const root of roots) {
+      const palette = root.querySelector('[data-dmp-wb-palette]');
+      if (palette && !palette.hidden) {
+        closeWorkbench(root, { restoreFocus: false, keepSession: true });
+        const live = root.querySelector('[data-dmp-wb-live]');
+        if (live && !live.textContent) live.textContent = '已定位并收起搜索面板，可继续检查对象。';
+      }
+    }
   }
 
   function moveWorkbenchActive(root, step) {
@@ -1310,12 +2298,18 @@
     if (target.closest('[data-dmp-wb-open]')) {
       event.preventDefault();
       event.stopPropagation();
+      if (root.dataset.dmpWbInvoke === 'key') {
+        const live = root.querySelector('[data-dmp-wb-live]');
+        if (live) live.textContent = '这款命令面板只由 ⌘K 呼出。';
+        return;
+      }
       const palette = root.querySelector('[data-dmp-wb-palette]');
       if (palette && palette.hidden) openWorkbench(root);
       else {
         const query = root.querySelector('[data-dmp-wb-query]');
         if (query) query.focus({ preventScroll: true });
       }
+      captureWorkbenchSession(root);
       return;
     }
     if (!target.closest('[data-dmp-wb-palette]')) return;
@@ -1324,6 +2318,7 @@
       event.preventDefault();
       event.stopPropagation();
       closeWorkbench(root, { restoreFocus: true });
+      captureWorkbenchSession(root);
       return;
     }
     const clear = target.closest('[data-dmp-wb-clear]');
@@ -1336,6 +2331,7 @@
         filterWorkbench(root);
         query.focus({ preventScroll: true });
       }
+      captureWorkbenchSession(root);
       return;
     }
     const result = target.closest('[data-dmp-wb-result]');
@@ -1343,6 +2339,7 @@
       event.preventDefault();
       event.stopPropagation();
       locateWorkbenchTask(root, result.dataset.dmpTaskId);
+      captureWorkbenchSession(root);
     }
   }
 
@@ -1350,7 +2347,10 @@
     const target = event.target;
     if (!(target instanceof Element) || !target.matches('[data-dmp-wb-query]')) return;
     const root = target.closest('.dmp--scene-workbench');
-    if (root) filterWorkbench(root);
+    if (root) {
+      filterWorkbench(root);
+      captureWorkbenchSession(root);
+    }
   }
 
   function onWorkbenchKeydown(event) {
@@ -1360,6 +2360,7 @@
     const root = dialog.querySelector('.dmp--scene-workbench');
     if (!root || root.dataset.dmpView === 'inspect') return;
     if ((event.metaKey || event.ctrlKey) && !event.altKey && String(event.key).toLowerCase() === 'k') {
+      if (root.dataset.dmpWbInvoke === 'button') return;
       event.preventDefault();
       event.stopPropagation();
       const palette = root.querySelector('[data-dmp-wb-palette]');
@@ -1374,12 +2375,14 @@
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       moveWorkbenchActive(root, event.key === 'ArrowDown' ? 1 : -1);
+      captureWorkbenchSession(root);
       return;
     }
     if (event.key === 'Enter') {
       event.preventDefault();
       const active = root.querySelector('[data-dmp-wb-result][aria-selected="true"]');
       if (active && !active.hidden) locateWorkbenchTask(root, active.dataset.dmpTaskId);
+      captureWorkbenchSession(root);
     }
   }
 
@@ -1407,6 +2410,31 @@
     document.addEventListener('click', onWorkbenchClick, true);
     document.addEventListener('input', onWorkbenchInput);
     document.addEventListener('keydown', onWorkbenchKeydown, true);
+    document.addEventListener('focusin', (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      const root = target.closest('.dmp--scene-workbench');
+      if (root && workbenchRootOf(target)) captureWorkbenchSession(root);
+    });
+    // Entering 检查 must clear the (now non-selected) command palette so the
+    // block-level 检查 button under it is hit-testable. design-menu.js flips
+    // data-dmp-view after setStudioInspect(); we follow that attribute.
+    if (typeof MutationObserver !== 'undefined') {
+      const observer = new MutationObserver((records) => {
+        for (const record of records) {
+          if (record.type !== 'attributes' || record.attributeName !== 'data-dmp-view') continue;
+          // applyPreviewViewMode() rewrites the same value after every block
+          // patch; only a real transition into 检查 should close the palette,
+          // otherwise it would immediately undo an inspect-time state restore.
+          const next = record.target.getAttribute('data-dmp-view');
+          const previous = workbenchViewHistory.get(record.target);
+          if (previous === next) continue;
+          workbenchViewHistory.set(record.target, next);
+          if (next === 'inspect') closeWorkbenchPaletteOnInspect(record.target);
+        }
+      });
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-dmp-view'], subtree: true });
+    }
   }
 
   function renderWorkbench(entry, getVariant, options) {
@@ -1423,8 +2451,11 @@
 
     const buttonFamily = FAMILIES.get('button');
     const tableFamily = FAMILIES.get('table');
+    const commandFamily = FAMILIES.get('command');
     const actionVariant = sceneVariant(buttonFamily, getVariant, 'workbench.action');
     const listVariant = sceneVariant(tableFamily, getVariant, 'workbench.list');
+    const commandVariant = sceneVariant(commandFamily, getVariant, 'workbench.command');
+    const commandAxes = commandAxisValues(commandVariant);
     const actionMeta = sceneVariantMeta(buttonFamily, actionVariant);
     const loading = !!(actionMeta && actionMeta.axes && actionMeta.axes.state === 'loading');
     const actionClassList = window.DesignMenuDM2 && window.DesignMenuDM2.variantClassList
@@ -1460,14 +2491,25 @@
       </li>`;
     }).join('');
 
-    const palette = `<div class="dmp-wb__palette" id="${uid}-palette" data-dmp-wb-palette role="dialog" aria-label="任务命令面板" hidden>
+    const previewTask = tasks.length ? tasks[0] : null;
+    const previewTitle = previewTask ? previewTask.text : '没有匹配的任务';
+    const previewMeta = previewTask ? `${previewTask.group} · ${workbenchStatus(previewTask).label}` : '换个关键词，或清除筛选。';
+    const palette = `<div class="dmp-wb__palette dmp-wb__palette--${esc(commandAxes.view)}" id="${uid}-palette" data-dmp-wb-palette data-dmp-wb-placement="${esc(commandAxes.placement)}" data-dmp-wb-view="${esc(commandAxes.view)}" role="dialog" aria-label="任务命令面板" hidden>
       <div class="dmp-wb__querybar">
         <span class="dmp-wb__qicon" aria-hidden="true">⌕</span>
         <input class="dmp-wb__query" id="${uid}-query" data-dmp-wb-query type="text" role="combobox" aria-label="搜索任务" aria-expanded="true" aria-controls="${uid}-results" aria-autocomplete="list" aria-activedescendant="${tasks.length ? uid + '-opt-0' : ''}" autocomplete="off" spellcheck="false" placeholder="搜索任务…">
         <button class="dmp-wb__close" type="button" data-dmp-wb-close aria-label="关闭命令面板"><span aria-hidden="true">×</span></button>
       </div>
       <p class="dmp-wb__count" data-dmp-wb-count aria-live="polite">${tasks.length} 项任务</p>
-      <ul class="dmp-wb__results" id="${uid}-results" role="listbox" aria-label="任务结果">${resultItems}</ul>
+      <div class="dmp-wb__panes">
+        <ul class="dmp-wb__results" id="${uid}-results" role="listbox" aria-label="任务结果">${resultItems}</ul>
+        <div class="dmp-wb__preview" data-dmp-wb-preview aria-live="polite">
+          <span class="dmp-wb__previewlabel">当前结果</span>
+          <strong class="dmp-wb__previewtitle" data-dmp-wb-previewtitle>${esc(previewTitle)}</strong>
+          <span class="dmp-wb__previewmeta" data-dmp-wb-previewmeta>${esc(previewMeta)}</span>
+          <p class="dmp-wb__previewhint">按 ↵ 定位到列表中的这一行。</p>
+        </div>
+      </div>
       <div class="dmp-wb__noresult" data-dmp-wb-empty hidden>
         <p class="dmp-wb__noresult-title">没有匹配的任务</p>
         <p class="dmp-wb__noresult-text">换个关键词，或清除筛选。</p>
@@ -1499,6 +2541,14 @@
     const listBlock = tableFamily
       ? sceneBlock(entry, tableFamily, listVariant, listBody, { slot: 'workbench.list', className: 'dmp-wb__listblock', interactive: true })
       : '';
+    const commandBlock = commandFamily
+      ? sceneBlock(entry, commandFamily, commandVariant, palette, {
+        slot: 'workbench.command',
+        className: 'dmp-wb__commandblock',
+        interactive: true,
+        attrs: `data-dmp-placement="${esc(commandAxes.placement)}" data-dmp-invoke="${esc(commandAxes.invoke)}" data-dmp-command-state="${esc(commandAxes.state)}" data-dmp-viewstyle="${esc(commandAxes.view)}"`,
+      })
+      : '';
 
     root.innerHTML = `
       <div class="dmp-wb">
@@ -1514,16 +2564,27 @@
               <p class="dmp-wb__lead">把今天过成想要的样子。</p>
             </div>
             <div class="dmp-wb__actionwrap">${actionBlock}</div>
-            ${palette}
           </div>
+          ${commandBlock}
           ${listBlock}
           <p class="dmp-wb__live" role="status" aria-live="polite" data-dmp-wb-live></p>
         </div>
       </div>`;
     root.setAttribute('aria-label', `WEB-03 暗色工作台：今天 ${undone} 件未完成。⌘K 打开命令面板，输入筛选，回车定位任务。`);
+    root.dataset.dmpWbPlacement = commandAxes.placement;
+    root.dataset.dmpWbInvoke = commandAxes.invoke;
+    root.dataset.dmpWbView = commandAxes.view;
+    root.dataset.dmpWbStateAxis = commandAxes.state;
 
     filterWorkbench(root);
     ensureWorkbenchDelegation();
+    ensureToastDelegation();
+    const commandBlockRef = commandBlock ? root.querySelector('[data-dmp-slot="workbench.command"]') : null;
+    queueMicrotask(() => {
+      if (!commandBlockRef || !commandBlockRef.isConnected) return;
+      const liveRoot = commandBlockRef.closest('.dmp--scene-workbench');
+      if (liveRoot) settleWorkbenchState(liveRoot, commandAxes);
+    });
     queueMicrotask(() => {
       if (!root.isConnected) return;
       wireWorkbenchDialog(root.closest('dialog'));
@@ -1545,7 +2606,8 @@
     const variantLabel = (variantMeta && variantMeta.label) || variant;
     const bodyId = `dmp-block-${entry.id}-${slot ? slot.replace(/[^a-z0-9-]+/gi, '-') : family.id}`;
     const safeIndex = index >= 0 ? index : 0;
-    return `<section class="dmp-block dmp-block--${family.id}${slotClass}" id="${esc(bodyId)}" data-dmp-family="${esc(family.id)}"${slot ? ` data-dmp-slot="${esc(slot)}"` : ''} data-dmp-variant="${esc(variant)}" data-dmp-index="${safeIndex}" data-dmp-select="${esc(family.id)}">
+    const extraAttrs = options.attrs ? ' ' + options.attrs : '';
+    return `<section class="dmp-block dmp-block--${family.id}${slotClass}" id="${esc(bodyId)}" data-dmp-family="${esc(family.id)}"${slot ? ` data-dmp-slot="${esc(slot)}"` : ''} data-dmp-variant="${esc(variant)}" data-dmp-index="${safeIndex}" data-dmp-select="${esc(family.id)}"${extraAttrs}>
       <div class="dmp-block__meta">
         <span class="dmp-block__num">${String(safeIndex + 1).padStart(2, '0')}</span>
         <span class="dmp-block__heading">${esc(family.name_zh)}</span>
@@ -1569,7 +2631,13 @@
     recipe.forEach((family, index) => {
       const chosen = typeof getVariant === 'function' ? getVariant(family.id) : null;
       const vs = family.variants || [];
-      const variant = vs.some((v) => v.id === chosen) ? chosen : family.default_variant;
+      let variant = vs.some((v) => v.id === chosen) ? chosen : family.default_variant;
+      // Axis combinations are valid variant ids too (toast / command / button
+      // renderers understand them); do not silently fall back to the default.
+      if (!vs.some((v) => v.id === chosen) && (family.id === 'toast' || family.id === 'command' || family.id === 'button')) {
+        const comboMeta = sceneVariantMeta(family, chosen);
+        if (comboMeta) variant = comboMeta.id;
+      }
       const body = renderFamilyMarkup(family, variant);
       if (!body) return;
       parts.push(block(entry, family, index, variant, body));

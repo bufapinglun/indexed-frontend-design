@@ -1,0 +1,486 @@
+/* design-compare.css — 一维对照工具。
+   Only tokens; live previews live in iframes styled by design-studio.css. */
+
+/* ── Header & intro ───────────────────────────────────────────────────── */
+.dc-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+/* Keep long copy at the system's 42em reading measure. */
+main p,
+.ds-footer p {
+  max-width: var(--prose-max);
+}
+
+.dc-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-32);
+  min-width: 0;
+}
+
+.dc-title {
+  margin-top: var(--space-16);
+  word-break: keep-all;
+}
+
+.dc-lead {
+  margin-top: var(--space-24);
+}
+
+.dc-intro__note {
+  margin-top: var(--space-16);
+  color: var(--color-text-secondary);
+}
+
+.dc-locks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin-top: var(--space-24);
+}
+
+.dc-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: var(--space-32);
+  padding: var(--space-4) var(--space-12);
+  border: var(--border-hairline) solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-13);
+  line-height: var(--line-height-20);
+}
+
+.dc-lock__key {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-accent);
+}
+
+/* ── Controls ─────────────────────────────────────────────────────────── */
+.dc-controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+}
+
+.dc-controls__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-16);
+}
+
+.dc-controls__heading {
+  min-width: 0;
+}
+
+.dc-controls__hint {
+  max-width: var(--prose-max);
+  color: var(--color-text-secondary);
+}
+
+.dc-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.dc-tab,
+.dc-anchor,
+.dc-ab__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  min-height: var(--control-md);
+  padding-inline: var(--space-16);
+  border: var(--border-hairline) solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-14);
+  line-height: var(--line-height-22);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+
+.dc-tab:not([aria-selected="true"]):hover,
+.dc-anchor:not([aria-pressed="true"]):hover,
+.dc-ab__btn:not([aria-pressed="true"]):hover {
+  background: var(--color-surface-muted);
+}
+
+.dc-tab[aria-selected="true"],
+.dc-anchor[aria-pressed="true"],
+.dc-ab__btn[aria-pressed="true"] {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.dc-tab[aria-selected="true"]:hover,
+.dc-anchor[aria-pressed="true"]:hover,
+.dc-ab__btn[aria-pressed="true"]:hover {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+  color: var(--color-on-accent);
+}
+
+.dc-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+  min-width: 0;
+  padding-top: var(--space-24);
+  border-top: var(--border-hairline) solid var(--color-border);
+}
+
+.dc-pickgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-16);
+}
+
+.dc-slotfield {
+  min-width: 0;
+}
+
+.dc-diff {
+  padding: var(--space-16);
+  border: var(--border-hairline) solid var(--color-border);
+  border-left: var(--border-accent) solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  color: var(--color-on-accent-soft);
+}
+
+.dc-diff .ds-type-overline,
+.dc-diff .ds-type-body-sm,
+.dc-diff .ds-type-caption {
+  color: inherit;
+}
+
+.dc-diff__lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  margin-top: var(--space-8);
+}
+
+.dc-diff .ds-badge {
+  background: var(--color-surface);
+  color: var(--color-on-accent-soft);
+  border: var(--border-hairline) solid var(--color-border);
+}
+
+.dc-diff__title {
+  font-weight: var(--font-weight-semibold);
+}
+
+.dc-diff__text {
+  margin-top: var(--space-8);
+}
+
+.dc-diff__foot {
+  margin-top: 0;
+}
+
+/* ── State cards ──────────────────────────────────────────────────────── */
+.dc-states {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-16);
+}
+
+.dc-state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.dc-state__value {
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+/* ── Stage ────────────────────────────────────────────────────────────── */
+.dc-stage {
+  min-width: 0;
+  padding-top: var(--space-32);
+  border-top: var(--border-hairline) solid var(--color-border);
+}
+
+.dc-stage__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-16);
+}
+
+.dc-stage__heading {
+  min-width: 0;
+}
+
+.dc-stage__badge {
+  white-space: normal;
+  text-align: left;
+}
+
+.dc-stage__lead {
+  margin-top: var(--space-16);
+  color: var(--color-text-secondary);
+}
+
+.dc-stage__width {
+  margin-top: var(--space-8);
+  font-family: var(--font-family-mono);
+}
+
+.dc-anchorbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12);
+  margin-top: var(--space-24);
+}
+
+.dc-anchors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.dc-anchorbar .ds-type-caption {
+  min-width: 0;
+}
+
+/* Mobile in-place A/B switch. Hidden when the two previews can sit side by side. */
+.dc-mobilebar {
+  position: sticky;
+  top: var(--space-8);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin-top: var(--space-24);
+  padding: var(--space-12);
+  border: var(--border-hairline) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.dc-ab {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-8);
+}
+
+.dc-ab__btn {
+  width: 100%;
+  min-height: var(--control-lg);
+  padding-inline: var(--space-8);
+  font-weight: var(--font-weight-medium);
+}
+
+.dc-ab__letter {
+  font-family: var(--font-family-mono);
+  font-weight: var(--font-weight-bold);
+}
+
+.dc-trialbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+  margin-top: var(--space-16);
+  padding: var(--space-16);
+  border: var(--border-hairline) solid var(--color-border);
+  border-left: var(--border-accent) solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  color: var(--color-on-accent-soft);
+}
+
+.dc-trialbar__copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.dc-trialbar__copy p {
+  color: inherit;
+}
+
+.dc-trialbar .ds-btn {
+  border-color: var(--color-border-strong);
+}
+
+.dc-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-24);
+  align-items: start;
+  margin-top: var(--space-24);
+}
+
+.dc-cand {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  min-width: 0;
+  padding: var(--space-16);
+}
+
+/* Mobile: JS + data-active keep only the current candidate in flow. */
+.dc-grid[data-active="a"] .dc-cand--b,
+.dc-grid[data-active="b"] .dc-cand--a {
+  display: none;
+}
+
+/* Trial: one candidate, one wider live frame. */
+.dc-grid[data-trial="a"] .dc-cand--b,
+.dc-grid[data-trial="b"] .dc-cand--a {
+  display: none;
+}
+
+.dc-cand__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-12);
+  min-width: 0;
+}
+
+.dc-cand__ident {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.dc-cand__ident h3 {
+  overflow-wrap: anywhere;
+}
+
+.dc-preview {
+  position: relative;
+  min-width: 0;
+  border: var(--border-hairline) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  overflow: hidden;
+}
+
+.dc-preview iframe {
+  display: block;
+  width: 100%;
+  height: calc(var(--space-160) * 4);
+  border: 0;
+  background: var(--color-bg);
+}
+
+/* LAY-02's split stage is short. Give the layout comparison enough scroll
+   travel that the shared "buy" anchor lands at the top of both frames. */
+.dc-stage[data-dim="layout"] .dc-preview iframe {
+  height: calc(var(--space-160) * 2.4);
+}
+
+.dc-preview iframe:focus-visible {
+  outline: var(--border-focus) solid var(--color-focus);
+  outline-offset: calc(var(--border-focus) * -1);
+}
+
+.dc-cand__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  min-width: 0;
+}
+
+.dc-cand__foot .ds-type-caption {
+  min-width: 0;
+}
+
+.dc-empty {
+  margin-top: var(--space-16);
+}
+
+.dc-stage__foot {
+  margin-top: var(--space-16);
+  color: var(--color-text-muted);
+}
+
+/* ── Notes ────────────────────────────────────────────────────────────── */
+.dc-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  padding: var(--space-24);
+  border: var(--border-hairline) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-muted);
+}
+
+.dc-notes p {
+  color: var(--color-text-secondary);
+}
+
+.dc-fatal[hidden] {
+  display: none;
+}
+
+/* ── Responsive layout (mobile first) ─────────────────────────────────── */
+@media (min-width: 600px) {
+  .dc-pickgrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 840px) {
+  .dc-states {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .dc-mobilebar {
+    display: none;
+  }
+
+  .dc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dc-grid[data-active] .dc-cand--a,
+  .dc-grid[data-active] .dc-cand--b {
+    display: flex;
+  }
+
+  .dc-grid[data-trial="a"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dc-grid[data-trial="b"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dc-grid[data-trial="a"] .dc-cand--a,
+  .dc-grid[data-trial="b"] .dc-cand--b {
+    display: flex;
+  }
+}

@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="设计菜单一维对照工具：把 WEB-01 产品舞台的内容、数据、图像和滚动锚点锁死，只比较配色、字体、版式或槽位中的一个维度。">
+  <title>一维对照 · Design Compare</title>
+  <link rel="stylesheet" href="design-tokens.css">
+  <link rel="stylesheet" href="design-system.css">
+  <link rel="stylesheet" href="design-compare.css">
+  <script>
+    (() => {
+      const q = new URLSearchParams(location.search).get('theme');
+      document.documentElement.dataset.theme = q === 'ink' ? 'ink' : 'paper';
+    })();
+  </script>
+</head>
+<body>
+  <a class="ds-skip-link" href="#main">跳到主要内容</a>
+
+  <header class="ds-site-header">
+    <div class="ds-container ds-header-inner">
+      <div class="ds-brand">
+        <span class="ds-brand-mark" aria-hidden="true">对</span>
+        <div class="ds-brand-text">
+          <span class="ds-brand-name">一维对照</span>
+          <span class="ds-type-caption">DESIGN COMPARE · 同页只变一维</span>
+        </div>
+      </div>
+      <div class="dc-header-actions">
+        <a class="ds-chip-link" href="design-menu.html">去设计菜单</a>
+        <button class="ds-chip-link" type="button" id="dc-theme-toggle" aria-label="切换到墨夜主题">墨夜</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="ds-section" aria-labelledby="dc-title">
+      <div class="ds-container dc-stack">
+
+        <header class="dc-intro">
+          <p class="ds-type-overline">DESIGN COMPARE · 锁住其余，只比一件事</p>
+          <h1 class="ds-type-display dc-title" id="dc-title">同一页，<wbr>只比一件事。</h1>
+          <p class="ds-type-lead dc-lead">把 WEB-01 的产品舞台锁成同一份内容、数据、图像和滚动锚点，只放开一个维度。桌面左右并排，手机原地切换 A/B；换候选，不换你正在看的位置。</p>
+          <p class="ds-type-body-sm dc-intro__note">每一侧都是 <span class="ds-type-code">design-studio.js</span> 的 <span class="ds-type-code">renderPreview</span> 现场生成的页面，不是截图，也不是另写一套样张。</p>
+          <ul class="dc-locks" aria-label="锁定的条件">
+            <li class="dc-lock"><span class="dc-lock__key">内容</span><span>Morrow One 商品文案</span></li>
+            <li class="dc-lock"><span class="dc-lock__key">数据</span><span>¥1,299 · 40 h · 168 g</span></li>
+            <li class="dc-lock"><span class="dc-lock__key">图像</span><span>同一枚耳机 SVG</span></li>
+            <li class="dc-lock"><span class="dc-lock__key">锚点</span><span>同一语义滚动位置</span></li>
+            <li class="dc-lock"><span class="dc-lock__key">范围</span><span>静态同屏，不比较动效</span></li>
+          </ul>
+        </header>
+
+        <div class="ds-alert ds-alert--danger dc-fatal" id="dc-fatal" role="alert" hidden>
+          <div>
+            <p class="ds-alert__title">页面依赖没有载入</p>
+            <p class="ds-alert__text">没有读到 <span class="ds-type-code">design-menu.data.js</span>、<span class="ds-type-code">design-studio.js</span> 或 WEB-01 场景。这个工具不会用占位图假装还有预览。</p>
+          </div>
+        </div>
+
+        <div class="ds-card dc-controls" aria-labelledby="dc-controls-title" id="dc-controls">
+          <div class="dc-controls__top">
+            <div class="dc-controls__heading">
+              <p class="ds-type-overline">01 · 选维度</p>
+              <h2 class="ds-type-headline" id="dc-controls-title">只放开一个维度。</h2>
+            </div>
+            <p class="ds-type-body-sm dc-controls__hint">切换维度会重新现场渲染。两侧始终共用 WEB-01 的文案、商品数据、耳机图与滚动锚点，其余维度保持原样。</p>
+          </div>
+
+          <div class="dc-tabs" role="tablist" aria-label="对照维度" aria-orientation="horizontal">
+            <button class="dc-tab" type="button" role="tab" id="dc-tab-palette" data-dim="palette" aria-controls="dc-panel" aria-selected="true" tabindex="0">配色</button>
+            <button class="dc-tab" type="button" role="tab" id="dc-tab-type" data-dim="type" aria-controls="dc-panel" aria-selected="false" tabindex="-1">字体</button>
+            <button class="dc-tab" type="button" role="tab" id="dc-tab-layout" data-dim="layout" aria-controls="dc-panel" aria-selected="false" tabindex="-1">版式</button>
+            <button class="dc-tab" type="button" role="tab" id="dc-tab-slot" data-dim="slot" aria-controls="dc-panel" aria-selected="false" tabindex="-1">槽位</button>
+          </div>
+
+          <div class="dc-panel" id="dc-panel" role="tabpanel" aria-labelledby="dc-tab-palette" tabindex="0">
+            <div class="dc-pickgrid">
+              <div class="ds-field">
+                <label class="ds-field__label" for="dc-cand-a">候选 A</label>
+                <select class="ds-select" id="dc-cand-a" aria-describedby="dc-a-hint"></select>
+                <p class="ds-field__hint" id="dc-a-hint">正在读取候选…</p>
+              </div>
+              <div class="ds-field">
+                <label class="ds-field__label" for="dc-cand-b">候选 B</label>
+                <select class="ds-select" id="dc-cand-b" aria-describedby="dc-b-hint"></select>
+                <p class="ds-field__hint" id="dc-b-hint">正在读取候选…</p>
+              </div>
+            </div>
+
+            <div class="ds-field dc-slotfield" id="dc-slotfield" hidden>
+              <label class="ds-field__label" for="dc-slot">要比较的槽位</label>
+              <select class="ds-select" id="dc-slot" aria-describedby="dc-slot-hint"></select>
+              <p class="ds-field__hint" id="dc-slot-hint">只换这个槽位的款式；其余槽位沿用 WEB-01 的默认。</p>
+            </div>
+
+            <div class="dc-diff" id="dc-diff">
+              <p class="ds-type-overline">这一维改了什么</p>
+              <div class="dc-diff__lead">
+                <span class="ds-badge" id="dc-diff-badge">只变 1 维</span>
+                <p class="ds-type-title-sm dc-diff__title" id="dc-diff-title">配色</p>
+              </div>
+              <p class="ds-type-body-sm dc-diff__text" id="dc-diff-text">正在设置对照。</p>
+            </div>
+
+            <p class="ds-type-caption dc-diff__foot" id="dc-diff-foot">锁定 内容 · 数据 · 图像 · 滚动锚点；除当前维度外的语义保持不变。</p>
+          </div>
+        </div>
+
+        <div class="dc-states" aria-label="状态说明">
+          <div class="ds-card ds-card--flat dc-state">
+            <p class="ds-type-overline">已固定对照</p>
+            <p class="ds-type-title-sm dc-state__value" id="dc-fixed-state">默认示例</p>
+            <p class="ds-type-caption">选候选会写进本页 URL 的对照参数；可分享、可回退。</p>
+          </div>
+          <div class="ds-card ds-card--flat dc-state">
+            <p class="ds-type-overline">试一下</p>
+            <p class="ds-type-title-sm dc-state__value" id="dc-trial-state">未开始</p>
+            <p class="ds-type-caption">只临时放大单个候选；不改 URL，也不写 design-menu-v1。</p>
+          </div>
+          <div class="ds-card ds-card--flat dc-state">
+            <p class="ds-type-overline">设计菜单已提交</p>
+            <p class="ds-type-title-sm dc-state__value" id="dc-menu-state">正在读取…</p>
+            <p class="ds-type-caption">只从 design-menu-v1 读取；本页从不写入这个键。</p>
+          </div>
+        </div>
+
+        <section class="dc-stage" aria-labelledby="dc-stage-title">
+          <div class="dc-stage__head">
+            <div class="dc-stage__heading">
+              <p class="ds-type-overline">02 · 现场渲染</p>
+              <h2 class="ds-type-headline" id="dc-stage-title">同一锚点，现场对照。</h2>
+            </div>
+            <p class="ds-badge dc-stage__badge" id="dc-stage-badge">只变 1 维 · 配色</p>
+          </div>
+          <p class="ds-type-body-sm dc-stage__lead" id="dc-stage-lead">两侧显示同一个 WEB-01 舞台的实时 DOM；读屏摘要描述差异，具体画面请在预览中查看。</p>
+          <p class="ds-type-caption dc-stage__width" id="dc-colwidth" hidden></p>
+
+          <div class="dc-anchorbar" id="dc-anchorbar" role="group" aria-labelledby="dc-anchor-label">
+            <span class="ds-type-label" id="dc-anchor-label">滚动锚点</span>
+            <div class="dc-anchors">
+              <button class="dc-anchor" type="button" data-anchor="top" aria-pressed="true">首屏</button>
+              <button class="dc-anchor" type="button" data-anchor="buy" aria-pressed="false">购买区</button>
+              <button class="dc-anchor" type="button" data-anchor="details" aria-pressed="false">细节轮播</button>
+              <button class="dc-anchor" type="button" data-anchor="footer" aria-pressed="false">页脚购买</button>
+            </div>
+            <p class="ds-type-caption">同一语义位置对齐；桌面手动滚动任一侧，另一侧按同一比例跟随。</p>
+          </div>
+
+          <div class="dc-mobilebar" id="dc-mobilebar">
+            <p class="ds-type-label" id="dc-mobile-label">手机 · 原地换候选</p>
+            <div class="dc-ab" role="group" aria-labelledby="dc-mobile-label">
+              <button class="dc-ab__btn" type="button" data-ab="a" aria-pressed="true"><span class="dc-ab__letter">A</span><span id="dc-ab-a">候选 A</span></button>
+              <button class="dc-ab__btn" type="button" data-ab="b" aria-pressed="false"><span class="dc-ab__letter">B</span><span id="dc-ab-b">候选 B</span></button>
+            </div>
+            <p class="ds-type-caption">切换时保持页面与预览内的滚动位置；不会改变窗口滚动。</p>
+          </div>
+
+          <div class="dc-trialbar" id="dc-trialbar" role="status" hidden>
+            <div class="dc-trialbar__copy">
+              <p class="ds-type-title-sm" id="dc-trial-title">试一下 · 临时预览</p>
+              <p class="ds-type-body-sm" id="dc-trial-text">只放大候选 A。未写入 URL，未写入 design-menu-v1，不占设计菜单名额。</p>
+            </div>
+            <button class="ds-btn ds-btn--secondary" type="button" id="dc-trial-exit">退出试一下</button>
+          </div>
+
+          <div class="dc-grid" id="dc-grid" data-active="a">
+            <article class="ds-card dc-cand dc-cand--a" id="dc-card-a" data-cand="a" aria-labelledby="dc-name-a">
+              <header class="dc-cand__head">
+                <span class="ds-brand-mark" aria-hidden="true">A</span>
+                <div class="dc-cand__ident">
+                  <p class="ds-type-overline">候选 A</p>
+                  <h3 class="ds-type-title-sm" id="dc-name-a">候选 A</h3>
+                  <p class="ds-type-caption" id="dc-sub-a">—</p>
+                </div>
+              </header>
+              <div class="dc-preview" id="dc-preview-a"></div>
+              <footer class="dc-cand__foot">
+                <p class="ds-type-caption" id="dc-role-a">只变：—</p>
+                <button class="ds-btn ds-btn--secondary dc-try" type="button" data-try="a">试一下 A</button>
+              </footer>
+            </article>
+
+            <article class="ds-card dc-cand dc-cand--b" id="dc-card-b" data-cand="b" aria-labelledby="dc-name-b">
+              <header class="dc-cand__head">
+                <span class="ds-brand-mark" aria-hidden="true">B</span>
+                <div class="dc-cand__ident">
+                  <p class="ds-type-overline">候选 B</p>
+                  <h3 class="ds-type-title-sm" id="dc-name-b">候选 B</h3>
+                  <p class="ds-type-caption" id="dc-sub-b">—</p>
+                </div>
+              </header>
+              <div class="dc-preview" id="dc-preview-b"></div>
+              <footer class="dc-cand__foot">
+                <p class="ds-type-caption" id="dc-role-b">只变：—</p>
+                <button class="ds-btn ds-btn--secondary dc-try" type="button" data-try="b">试一下 B</button>
+              </footer>
+            </article>
+          </div>
+
+          <div class="ds-alert ds-alert--warning dc-empty" id="dc-empty" role="status" hidden>
+            <div>
+              <p class="ds-alert__title" id="dc-empty-title">没有可比较的差异</p>
+              <p class="ds-alert__text" id="dc-empty-text">候选 A 与候选 B 是同一个选择，没有可比较的差异。换一个 B，或换一个维度。</p>
+            </div>
+          </div>
+
+          <p class="ds-type-caption dc-stage__foot">预览在各自的 iframe 里按它分到的宽度实时排版（并排时两侧宽度一致）。预览只能滚动，内部控件已停用；读数不会改任何选择。</p>
+        </section>
+
+        <div class="dc-notes" aria-labelledby="dc-notes-title">
+          <h2 class="ds-type-title" id="dc-notes-title">边界与复用</h2>
+          <p class="ds-type-body-sm">当前 <span class="ds-type-code">renderPreview</span> 的数据模型里，WEB-01 只有 <span class="ds-type-code">LAY-03</span> 与 <span class="ds-type-code">LAY-02</span> 两套真实可渲染的整页骨架。所以「版式」只提供这一对；不会把别的版式卡硬套到这份内容上，也不会改文案来凑差异。</p>
+          <p class="ds-type-body-sm">这是一件可复用的工具：URL 参数 <span class="ds-type-code">?dim=palette&amp;a=PAL-01&amp;b=PAL-03</span>、<span class="ds-type-code">?dim=type&amp;a=TYP-01&amp;b=TYP-04</span>、<span class="ds-type-code">?dim=layout&amp;a=LAY-03&amp;b=LAY-02</span>，以及 <span class="ds-type-code">?dim=slot&amp;slot=hero.buy&amp;a=pill&amp;b=outline</span> 都能直接打开同一对照。加上 <span class="ds-type-code">&amp;anchor=details</span> 可以指定同一个滚动锚点。</p>
+          <p class="ds-type-body-sm">本页不比较动效：静态同屏看不出时长、缓动和触发，拿静帧冒充动效证据会误导。需要动效对照时应另起一个能播放、能重播的播放器，而不是复用这个画面对照。</p>
+          <p class="ds-type-body-sm">如果 A 与 B 是同一个候选，本页会直接说「没有可比较的差异」，不会摆两份一样的画面充数。</p>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <footer class="ds-footer">
+    <div class="ds-container">
+      <p class="ds-type-caption">一维对照 · 数据来自 design-menu.data.js（WEB-01、PAL/TYP/LAY 与 component_system）；选择不落盘：本页不调用 localStorage.setItem。</p>
+    </div>
+  </footer>
+
+  <p class="ds-visually-hidden" id="dc-live" role="status" aria-live="polite"></p>
+
+  <script src="design-menu.data.js"></script>
+  <script src="design-studio.js"></script>
+  <script src="scripts/design-menu-dm2.js"></script>
+  <script src="design-compare.js"></script>
+</body>
+</html>

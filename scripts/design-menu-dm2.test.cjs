@@ -1,9 +1,21 @@
 const assert = require('assert');
+const fs = require('fs');
 const path = require('path');
 const D = require('./design-menu-dm2.js');
 const root = path.resolve(__dirname, '..');
 const menu = D.loadDataFromDisk(root);
 const opts = { menu };
+const studioSource = fs.readFileSync(path.join(root, 'design-studio.js'), 'utf8');
+// Slice a top-level studio function so the rendererRef test can prove the
+// reported symbol really builds the slot literal (not just that a name exists).
+function studioFunctionSource(name) {
+  const marker = '\n  function ' + name + '(';
+  const start = studioSource.indexOf(marker);
+  assert.ok(start >= 0, 'design-studio.js has function ' + name);
+  const rest = studioSource.slice(start + 1);
+  const next = /\n  function [A-Za-z0-9_$]+\(/.exec(rest);
+  return next ? rest.slice(0, next.index) : rest;
+}
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('ok', name); }
 function ok(code) { return D.resolveDM2(code, opts); }
@@ -303,6 +315,241 @@ check('page-level carry exposes per-component source palette tokens as well as k
   assert.equal(r.componentTokenMap.length, 1); assert.equal(r.componentTokenMap[0].to, 'hero.buy');
   assert.equal(r.componentTokenMap[0].colors['--dmp-accent'].toLowerCase(), '#0071e3');
   assert.equal(r.tokenMap.colors['--dmp-accent'].toUpperCase(), '#5E6AD2');
+});
+
+check('v2.2 local motion round-trips and leaves other slots inheriting the family default', () => {
+  const code = 'DM2 v=2.2.0 base=WEB-01 mot=footer.buy@hover:MO-07';
+  const r = ok(code);
+  assert.equal(r.ok, true);
+  assert.equal(r.protocolVersion, '2.2.0');
+  assert.deepEqual(r.normalized.mot, [{ slot: 'footer.buy', trigger: 'hover', preset: 'MO-07' }]);
+  assert.equal(r.localMotion.length, 1);
+  assert.equal(r.localMotion[0].slot, 'footer.buy');
+  assert.equal(r.localMotion[0].triggerLabel, '悬停');
+  assert.equal(r.localMotion[0].presetName, 'Hover Lift 悬停浮起');
+  assert.equal(r.canonical, code);
+  assert.equal(ok(r.canonical).canonical, code);
+  const footer = r.slots.find((s) => s.slot === 'footer.buy');
+  const hero = r.slots.find((s) => s.slot === 'hero.buy');
+  assert.equal(footer.motion.local, true); assert.equal(footer.motion.inherited, false);
+  assert.equal(footer.motion.trigger, 'hover'); assert.equal(footer.motion.preset, 'MO-07');
+  assert.equal(hero.motion.local, false); assert.equal(hero.motion.inherited, true);
+  assert.equal(hero.motion.trigger, 'press'); assert.equal(hero.motion.preset, 'MO-06');
+});
+
+check('v2.2 documented mot example: a pair equal to the family default is inherit and is omitted', () => {
+  const r = ok('DM2 v=2.2.0 base=WEB-01 mot=footer.buy@hover:MO-07,hero.buy@press:MO-06');
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.normalized.mot, [{ slot: 'footer.buy', trigger: 'hover', preset: 'MO-07' }]);
+  assert.equal(r.localMotion.length, 1);
+  assert.equal(r.canonical, 'DM2 v=2.2.0 base=WEB-01 mot=footer.buy@hover:MO-07');
+  assert.equal(ok(r.canonical).canonical, r.canonical);
+  // The explicitly inherited hero.buy is still resolved as the family default.
+  assert.equal(r.slots.find((s) => s.slot === 'hero.buy').motion.inherited, true);
+});
+
+check('v2.2 mot is local motion, separate from the global motion= strength and from variant sets', () => {
+  const code = 'DM2 v=2.2.0 base=WEB-01 motion=expressive density=compact mot=footer.buy@hover:MO-07';
+  const r = ok(code);
+  assert.equal(r.ok, true);
+  assert.equal(r.normalized.motion, 'expressive');
+  assert.equal(r.normalized.density, 'compact');
+  assert.equal(r.normalized.mot.length, 1);
+  assert.equal(r.canonical, 'DM2 v=2.2.0 base=WEB-01 density=compact motion=expressive mot=footer.buy@hover:MO-07');
+  assert.equal(ok(r.canonical).normalized.motion, 'expressive');
+});
+
+check('v2.2 mot is gated: v2.0/v2.1 reject it and existing older short codes stay readable', () => {
+  for (const version of ['2.0.0', '2.1.0']) {
+    const r = badCode(`DM2 v=${version} base=WEB-01 mot=footer.buy@hover:MO-07`);
+    assert.ok(r.errors.some((e) => e.field === 'v' && e.message.includes('2.2.0')));
+  }
+  assert.equal(ok(example).ok, true);
+  assert.equal(ok('DM2 v=2.1.0 base=WEB-01 motion=expressive').ok, true);
+  assert.equal(ok('DM2 v=2.1.0 scope=component from=WEB-01 pick=CP-12:outline').ok, true);
+});
+
+check('v2.2 mot rejects unknown slots, undeclared triggers, unknown presets and pair mismatches with field errors', () => {
+  const slot = badCode('DM2 v=2.2.0 base=WEB-01 mot=hero.buyy@hover:MO-07');
+  assert.equal(slot.errors[0].field, 'mot[0].slot');
+  assert.ok(slot.errors[0].expected.includes('hero.buy'));
+  const trigger = badCode('DM2 v=2.2.0 base=WEB-01 mot=hero.buy@open:MO-12');
+  assert.equal(trigger.errors[0].field, 'mot[0].trigger');
+  assert.deepEqual(trigger.errors[0].expected, ['press', 'hover']);
+  const pair = badCode('DM2 v=2.2.0 base=WEB-01 mot=hero.buy@hover:MO-06');
+  assert.equal(pair.errors[0].field, 'mot[0].preset');
+  assert.deepEqual(pair.errors[0].expected, ['MO-07']);
+  const unknown = badCode('DM2 v=2.2.0 base=WEB-01 mot=hero.buy@hover:MO-99');
+  assert.equal(unknown.errors[0].field, 'mot[0].preset');
+  assert.ok(unknown.errors[0].message.includes('unknown motion preset'));
+  const wrongFamily = badCode('DM2 v=2.2.0 base=WEB-01 mot=hero.buy@hover:MO-08');
+  assert.equal(wrongFamily.errors[0].field, 'mot[0].preset');
+});
+
+check('v2.2 mot accepts repeated tokens, dedupes exact repeats and reports conflicting duplicates', () => {
+  const r = ok('DM2 v=2.2.0 base=WEB-01 mot=footer.buy@hover:MO-07 mot=footer.buy@hover:MO-07,hero.buy@hover:MO-07');
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.normalized.mot.map((m) => m.slot), ['footer.buy', 'hero.buy']);
+  assert.equal(r.canonical, 'DM2 v=2.2.0 base=WEB-01 mot=footer.buy@hover:MO-07,hero.buy@hover:MO-07');
+  const conflict = badCode('DM2 v=2.2.0 base=WEB-01 mot=footer.buy@hover:MO-07,footer.buy@press:MO-06');
+  assert.equal(conflict.errors[0].field, 'mot[1].slot');
+  assert.ok(conflict.errors[0].message.includes('conflicting local motion'));
+  assert.equal(conflict.conflicts.length, 1);
+  assert.equal(conflict.conflicts[0].slot, 'footer.buy');
+});
+
+check('v2.2 state round-trip by mot array and by the UI slotMotion map', () => {
+  const canonical = 'DM2 v=2.2.0 base=WEB-01 mot=footer.buy@hover:MO-07';
+  const byMot = D.resolveState({ base: 'WEB-01', mot: [{ slot: 'footer.buy', trigger: 'hover', preset: 'MO-07' }] }, opts);
+  assert.equal(byMot.ok, true);
+  assert.equal(byMot.canonical, canonical);
+  assert.equal(byMot.protocolVersion, '2.2.0');
+  assert.deepEqual(byMot.normalized.mot, [{ slot: 'footer.buy', trigger: 'hover', preset: 'MO-07' }]);
+  const byMap = D.resolveState({ base: 'WEB-01', slotMotion: { 'WEB-01': { 'footer.buy': { trigger: '悬停', preset: 'MO-07' } } } }, opts);
+  assert.equal(byMap.ok, true);
+  assert.equal(byMap.canonical, canonical);
+  assert.equal(byMap.localMotion[0].trigger, 'hover');
+  assert.equal(D.serializeState({ base: 'WEB-01', mot: [{ slot: 'footer.buy', trigger: 'hover', preset: 'MO-07' }] }, opts), canonical);
+  // A persisted local motion for another entry must never leak into this base.
+  const other = D.resolveState({ base: 'WEB-03', slotMotion: { 'WEB-01': { 'footer.buy': { trigger: '悬停', preset: 'MO-07' } } } }, opts);
+  assert.equal(other.ok, true);
+  assert.equal(other.localMotion.length, 0);
+  assert.equal(other.canonical, 'DM2 v=2.0.0 base=WEB-03');
+  // The expected buildDm2State hook can pass activeSlotMotionOverrides() rows
+  // directly (slotId + slug + preset) and still canonicalise to the same code.
+  const rawOverrides = D.resolveState({ base: 'WEB-01', mot: [{ slotId: 'footer.buy', slug: 'hover', preset: 'MO-07' }] }, opts);
+  assert.equal(rawOverrides.ok, true);
+  assert.equal(rawOverrides.canonical, canonical);
+});
+
+check('v2.2 serializer emits v2.2.0 only for non-default local motion and rejects invalid mot', () => {
+  assert.equal(D.serializeState({ base: 'WEB-01', mot: [] }, opts), 'DM2 v=2.0.0 base=WEB-01');
+  assert.equal(D.serializeState({ base: 'WEB-01', mot: [{ slot: 'hero.buy', trigger: 'press', preset: 'MO-06' }] }, opts), 'DM2 v=2.0.0 base=WEB-01');
+  assert.equal(D.serializeState({ base: 'WEB-01', motion: 'expressive', mot: [] }, opts), 'DM2 v=2.1.0 base=WEB-01 motion=expressive');
+  assert.equal(D.serializeState({ base: 'WEB-01', motion: 'expressive', mot: [{ slot: 'footer.buy', trigger: 'hover', preset: 'MO-07' }] }, opts), 'DM2 v=2.2.0 base=WEB-01 motion=expressive mot=footer.buy@hover:MO-07');
+  assert.throws(() => D.serializeState({ base: 'WEB-01', mot: [{ slot: 'hero.buy', trigger: 'hover', preset: 'MO-06' }] }, opts), /mot\[0\]\.preset/);
+});
+
+check('v2.2 concise summary shows the local override without conflating it with the global strength', () => {
+  const summary = D.formatSummary(ok('DM2 v=2.2.0 base=WEB-01 motion=expressive mot=footer.buy@hover:MO-07'));
+  assert.ok(summary.includes('局部动效: footer.buy @ hover / MO-07 · 其余槽位继承家族默认'));
+  assert.ok(summary.includes('motion=expressive'));
+  assert.ok(!summary.includes('demo='));
+});
+
+check('v2.2 mot is part of diff context: no bare delta when local motion changes', () => {
+  const a = 'DM2 v=2.2.0 base=WEB-01 set=hero.buy@CP-12:outline';
+  const b = 'DM2 v=2.2.0 base=WEB-01 set=hero.buy@CP-12:soft mot=footer.buy@hover:MO-07';
+  const d = D.diffCodes(a, b, opts);
+  assert.equal(d.ok, true);
+  assert.equal(d.delta, null);
+  assert.ok(d.full.includes('mot=footer.buy@hover:MO-07'));
+});
+
+check('rendererRef points at the scene function that really creates each slot node', () => {
+  const cases = [
+    { code: 'DM2 v=2.0.0 base=WEB-01', scene: 'product-stage', symbol: 'renderProductStage' },
+    { code: 'DM2 v=2.0.0 base=WEB-03', scene: 'workbench', symbol: 'renderWorkbench' },
+    { code: 'DM2 v=2.0.0 base=APP-01', scene: 'task-list', symbol: 'renderTaskList' },
+    { code: 'DM2 v=2.0.0 base=WEB-01 layout=LAY-02', scene: 'split-stage', symbol: 'renderSplitStage' },
+  ];
+  for (const item of cases) {
+    const r = ok(item.code);
+    assert.equal(r.ok, true);
+    assert.ok(r.slots.length > 0);
+    const body = studioFunctionSource(item.symbol);
+    assert.ok(body.includes(`dataset.dmpScene = '${item.scene}'`), `${item.symbol} sets the scene marker`);
+    for (const s of r.slots) {
+      assert.equal(s.rendererRef.kind, 'scene-slot');
+      assert.equal(s.rendererRef.scene, item.scene);
+      assert.equal(s.rendererRef.symbol, item.symbol);
+      assert.equal(s.rendererRef.selector, `[data-dmp-slot="${s.slot}"]`);
+      assert.ok(body.includes(`'${s.slot}'`), `${item.symbol} really passes the ${s.slot} slot to sceneBlock`);
+      assert.equal(s.evidence, s.rendererRef.evidence);
+      assert.ok(Object.prototype.hasOwnProperty.call(D.EVIDENCE_LABELS, s.evidence));
+    }
+    for (const c of r.codeRefs) {
+      assert.equal(c.rendererRef.symbol, item.symbol);
+      assert.equal(c.renderer.symbol, item.symbol);
+      assert.equal(c.renderer.selector, c.rendererRef.selector);
+    }
+  }
+  const workbench = ok('DM2 v=2.0.0 base=WEB-03');
+  assert.equal(workbench.slots.find((s) => s.slot === 'workbench.action').rendererRef.symbol, 'renderWorkbench');
+  assert.equal(workbench.slots.find((s) => s.slot === 'workbench.list').rendererRef.symbol, 'renderWorkbench');
+  assert.notEqual(workbench.slots.find((s) => s.slot === 'workbench.action').rendererRef.symbol, 'sceneBuyButton');
+  assert.notEqual(workbench.slots.find((s) => s.slot === 'workbench.list').rendererRef.symbol, 'renderFamilyMarkup');
+  assert.ok(studioSource.includes('data-dmp-slot="${esc(slot)}"'), 'block() creates the slot selector used by rendererRef');
+});
+
+check('static component samples keep their own kind and never claim a live scene renderer', () => {
+  const r = ok('DM2 v=2.1.0 scope=component from=WEB-01 pick=CP-12:outline');
+  assert.equal(r.ok, true);
+  const c = r.codeRefs[0];
+  assert.equal(c.rendererRef.kind, 'component-sample');
+  assert.equal(c.rendererRef.static, true);
+  assert.equal(c.rendererRef.selector, null);
+  assert.equal(c.rendererRef.symbol, 'renderFamilyMarkup');
+  assert.ok(studioFunctionSource('renderFamilyMarkup').length > 0);
+  const staticRecipe = ok('DM2 v=2.0.0 base=WEB-02');
+  assert.equal(staticRecipe.ok, true);
+  assert.equal(staticRecipe.slots.length, 0);
+  assert.equal(staticRecipe.codeRefs.length, 0, 'a static recipe without slots has no slot rendererRef');
+});
+
+check('evidence is exposed per slot and the default summary labels demo without claiming wired operation', () => {
+  const r = ok('DM2 v=2.2.0 base=WEB-01 mot=footer.buy@hover:MO-07');
+  const footer = r.slots.find((s) => s.slot === 'footer.buy');
+  const price = r.slots.find((s) => s.slot === 'hero.price');
+  assert.equal(footer.evidence, 'demo');
+  assert.equal(footer.evidenceLabel, '演示');
+  assert.equal(price.evidence, 'inferred');
+  assert.equal(price.evidenceLabel, '推断');
+  assert.equal(footer.rendererRef.evidence, 'demo');
+  assert.equal(r.codeRefs.find((c) => c.slot === 'footer.buy').evidence, 'demo');
+  const summary = D.formatSummary(r);
+  assert.ok(summary.includes('证据: footer.buy=演示'));
+  assert.ok(summary.includes('演示＝仅检查器重播，非真实事件触发'));
+  assert.ok(!summary.includes('已接入'));
+});
+
+check('scene registry JSON is the shared source and the embedded browser copy is in sync', () => {
+  const disk = JSON.parse(fs.readFileSync(path.join(root, 'scripts', 'scene-registry.json'), 'utf8'));
+  assert.deepStrictEqual(D.SCENE_REGISTRY, disk);
+  assert.equal(disk.schema, 'design-menu-scene-registry/1');
+  assert.deepEqual(Object.keys(D.EVIDENCE_LABELS), ['demo', 'wired', 'inferred']);
+  assert.deepEqual(disk.evidenceLabels, { demo: '演示', wired: '已接入', inferred: '推断' });
+  assert.ok(Array.isArray(disk.wiredLedger) && disk.wiredLedger.length === 0);
+  for (const scene of Object.values(disk.scenes)) {
+    for (const slot of Object.values(scene.slots)) {
+      assert.ok(Object.prototype.hasOwnProperty.call(D.EVIDENCE_LABELS, slot.evidence), 'known evidence label');
+      assert.equal(slot.renderer.file, 'design-studio.js');
+    }
+  }
+  // Every slot that the generated data exposes has a registry descriptor.
+  for (const entry of menu.entries) {
+    if (!entry.scene || !Array.isArray(entry.slots)) continue;
+    const scene = disk.scenes[entry.scene];
+    assert.ok(scene, 'registered scene ' + entry.scene);
+    for (const slot of entry.slots) assert.ok(scene.slots[slot.id], `${entry.scene} ${slot.id} is registered`);
+  }
+});
+
+check('workbench.command resolves to its registered rendererRef now that the slot exists', () => {
+  const reg = D.SCENE_REGISTRY.scenes.workbench.slots['workbench.command'];
+  assert.ok(reg, 'workbench.command is pre-registered for the planned editable slot');
+  assert.equal(reg.renderer.symbol, 'renderWorkbench');
+  assert.equal(reg.renderer.selector, '[data-dmp-slot="workbench.command"]');
+  const has = D.listSlots('WEB-03', [], opts).some((s) => s.id === 'workbench.command');
+  if (has) {
+    const r = ok('DM2 v=2.0.0 base=WEB-03');
+    assert.equal(r.slots.find((s) => s.slot === 'workbench.command').rendererRef.symbol, 'renderWorkbench');
+    assert.ok(studioFunctionSource('renderWorkbench').includes("'workbench.command'"));
+  } else {
+    const r = ok('DM2 v=2.0.0 base=WEB-03 set=workbench.command@CP-02:sheet');
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => e.field === 'set[0].slot'));
+  }
 });
 
 console.log('PASS', passed, 'DM2 checks');

@@ -16,15 +16,307 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const PROTOCOL_VERSION = '2.1.0';
+  const PROTOCOL_VERSION = '2.2.0';
+  const COMPONENT_PROTOCOL_VERSION = '2.1.0';
+  const LOCAL_MOTION_PROTOCOL_VERSION = '2.2.0';
   const LEGACY_PROTOCOL_VERSION = '2.0.0';
-  const PROTOCOL_VERSIONS = new Set([LEGACY_PROTOCOL_VERSION, PROTOCOL_VERSION]);
+  const PROTOCOL_VERSIONS = new Set([LEGACY_PROTOCOL_VERSION, COMPONENT_PROTOCOL_VERSION, LOCAL_MOTION_PROTOCOL_VERSION]);
   const DEFAULT_DENSITY = 'comfortable';
   const DEFAULT_SCALE = 'standard';
   const DENSITIES = new Set(['comfortable', 'compact']);
   const SCALES = new Set(['compact', 'standard', 'display']);
   const MAX_NOTE = 500;
   const FALLBACK_DM1 = 'DM1 · v2.0.0 · 通用说明（DM2 不可用时使用）';
+  const EVIDENCE_LABELS = { demo: '演示', wired: '已接入', inferred: '推断' };
+  // Slugs mirror design-menu.js motionTriggerSlug() so DM2 tokens and persisted
+  // slotMotion state name the same trigger. Chinese labels are accepted as input
+  // aliases and canonicalised to these slugs.
+  const MOTION_TRIGGER_SLUGS = {
+    '按下': 'press', '悬停': 'hover', '出现': 'appear', '数值变化': 'value-change', '滑动': 'slide',
+    '聚焦': 'focus', '打开': 'open', '呼出': 'open', '进入': 'enter', '拖动': 'drag', '拖入': 'drop',
+    '定位': 'locate', '输入': 'type', '选择': 'select', '切换': 'switch', '状态变化': 'state-change',
+  };
+
+  // scripts/scene-registry.json is the shared slot-level renderer metadata.
+  // Node reads that file directly (see sceneRegistryFor); the browser has no fs,
+  // so this copy is the same JSON and the test suite enforces deep equality.
+  /* SCENE_REGISTRY_JSON_START */
+  const SCENE_REGISTRY_FALLBACK = {
+    "schema": "design-menu-scene-registry/1",
+    "version": "1.0.0",
+    "updated": "2026-12-27",
+    "source": "design-studio.js SCENE_REGISTRY, fixed scene render functions, block/sceneBlock; design-menu.data.js scene+slots; review3-after.json motion evidence",
+    "note": "Slot-level rendererRef registry. A scene slot points at the function that creates the [data-dmp-slot] block, not at a generic family renderer. The static component sample is a separate kind and never claims to be a live scene.",
+    "evidenceLabels": {
+      "demo": "演示",
+      "wired": "已接入",
+      "inferred": "推断"
+    },
+    "evidenceMeaning": {
+      "demo": "演示：只能在检查器里重播预设；不表示真实操作已接入，也不把演示改称试玩。",
+      "wired": "已接入：真实操作经同一目标解析器触发，并有 operation → expectedEndState 的记录。",
+      "inferred": "推断：由静态图或共享代码路径推测，尚未单独验证。"
+    },
+    "wiredLedger": [],
+    "entrySceneFallback": {
+      "WEB-01": "product-stage",
+      "APP-01": "task-list",
+      "LAY-02": "split-stage"
+    },
+    "scenes": {
+      "product-stage": {
+        "entryIds": [
+          "WEB-01"
+        ],
+        "renderer": {
+          "file": "design-studio.js",
+          "symbol": "renderProductStage",
+          "selector": "[data-dmp-scene=\"product-stage\"]"
+        },
+        "slots": {
+          "hero.price": {
+            "family": "number",
+            "label": "首屏价格",
+            "renderer": {
+              "file": "design-studio.js",
+              "symbol": "renderProductStage",
+              "selector": "[data-dmp-slot=\"hero.price\"]"
+            },
+            "evidence": "inferred",
+            "presence": {
+              "kind": "always"
+            },
+            "evidenceBasis": "Not separately exercised in .design/verification/review3-after.json; shares the scene renderer and the single motion resolver, so inferred only."
+          },
+          "hero.buy": {
+            "family": "button",
+            "label": "首屏购买按钮",
+            "renderer": {
+              "file": "design-studio.js",
+              "symbol": "renderProductStage",
+              "selector": "[data-dmp-slot=\"hero.buy\"]"
+            },
+            "evidence": "demo",
+            "presence": {
+              "kind": "always"
+            },
+            "evidenceBasis": ".design/verification/review3-after.json motion/* replay/trial assertions pass for this slot; no real-event assertion exists, so demo only.",
+            "verifiedIn": ".design/verification/review3-after.json"
+          },
+          "below.carousel": {
+            "family": "carousel",
+            "label": "下屏轮播",
+            "renderer": {
+              "file": "design-studio.js",
+              "symbol": "renderProductStage",
+              "selector": "[data-dmp-slot=\"below.carousel\"]"
+            },
+            "evidence": "inferred",
+            "presence": {
+              "kind": "always"
+            },
+            "evidenceBasis": "Not separately exercised in .design/verification/review3-after.json; shares the scene renderer and the single motion resolver, so inferred only."
+          },
+          "footer.buy": {
+            "family": "button",
+            "label": "下方购买按钮",
+            "renderer": {
+              "file": "design-studio.js",
+              "symbol": "renderProductStage",
+              "selector": "[data-dmp-slot=\"footer.buy\"]"
+            },
+            "evidence": "demo",
+            "presence": {
+              "kind": "always"
+            },
+            "evidenceBasis": ".design/verification/review3-after.json motion/* replay/trial assertions pass for this slot; no real-event assertion exists, so demo only.",
+            "verifiedIn": ".design/verification/review3-after.json"
+          },
+          "buy.toast": {
+            "family": "toast",
+            "label": "购买后消息",
+            "renderer": {
+              "file": "design-studio.js",
+              "symbol": "renderProductStage",
+              "selector": "[data-dmp-slot=\"buy.toast\"]"
+            },
+            "evidence": "inferred",
+            "presence": {
+              "kind": "conditional",
+              "when": "state.toast"
+            },
+            "evidenceBasis": "Not separately exercised in .design/verification/review3-after.json; shares the scene renderer and the single motion resolver, so inferred only."
+          }
+        }
+      },
+      "task-list": {
+        "entryIds": [
+          "APP-01"
+        ],
+        "renderer": {
+          "file": "design-studio.js",
+          "symbol": "renderTaskList",
+          "selector": "[data-dmp-scene=\"task-list\"]"
+        },
+        "slots": {
+          "today.list": {
+            "family": "sortable",
+            "label": "今日任务清单",
+            "renderer": {
+              "file": "design-studio.js",
+              "symbol": "renderTaskList",
+              "selector": "[data-dmp-slot=\"today.list\"]"
+            },
+            "evidence": "inferred",
+            "presence": {
+              "kind": "always"
+            },
+            "evidenceBasis": "Not separately exercised in .design/verification/review3-after.json; shares the scene renderer and the single motion resolver, so inferred only."
+          },
+          "today.add": {
+            "family": "field",
+            "label": "快速新增输入",
+            "renderer": {
+              "file": "design-studio.js",
+              "symbol": "renderTaskList",
+              "selector": "[data-dmp-slot=\"today.add\"]"
+            },
+            "evidence": "inferred",
+            "presence": {
+              "kind": "always"
+            },
+            "evidenceBasis": "Not separately exercised in .design/verification/review3-after.json; shares the scene renderer and the single motion resolver, so inferred only."
+          },
+          "task.menu": {
+            "family": "popover",
+            "label": "任务行菜单",
+            "renderer": {
+              "file": "design-studio.js",
+              "symbol": "renderTaskList",
+              "selector": "[data-dmp-slot=\"task.menu\"]"
+            },
+            "evidence": "inferred",
+            "presence": {
+              "kind": "conditional",
+              "when": "state.openMenu"
+            },
+            "evidenceBasis": "Not separately exercised in .design/verification/review3-after.json; shares the scene renderer and the single motion resolver, so inferred only."
+          },
+          "add.toast": {
+            "family": "toast",
+            "label": "添加后消息",
+            "renderer": {
+              "file": "design-studio.js",
+              "symbol": "renderTaskList",
+              "selector": "[data-dmp-slot=\"add.toast\"]"
+            },
+            "evidence": "inferred",
+            "presence": {
+              "kind": "conditional",
+              "when": "state.toast"
+            },
+            "evidenceBasis": "Not separately exercised in .design/verification/review3-after.json; shares the scene renderer and the single motion resolver, so inferred only."
+          }
+        }
+      },
+      "split-stage": {
+        "entryIds": [
+          "LAY-02"
+        ],
+        "renderer": {
+          "file": "design-studio.js",
+          "symbol": "renderSplitStage",
+          "selector": "[data-dmp-scene=\"split-stage\"]"
+        },
+        "slots": {
+          "split.buy": {
+            "family": "button",
+            "label": "左右分栏购买按钮",
+            "renderer": {
+              "file": "design-studio.js",
+              "symbol": "renderSplitStage",
+              "selector": "[data-dmp-slot=\"split.buy\"]"
+            },
+            "evidence": "inferred",
+            "presence": {
+              "kind": "always"
+            },
+            "evidenceBasis": "Not separately exercised in .design/verification/review3-after.json; shares the scene renderer and the single motion resolver, so inferred only."
+          }
+        }
+      },
+      "workbench": {
+        "entryIds": [
+          "WEB-03"
+        ],
+        "renderer": {
+          "file": "design-studio.js",
+          "symbol": "renderWorkbench",
+          "selector": "[data-dmp-scene=\"workbench\"]"
+        },
+        "slots": {
+          "workbench.action": {
+            "family": "button",
+            "label": "顶部搜索按钮",
+            "renderer": {
+              "file": "design-studio.js",
+              "symbol": "renderWorkbench",
+              "selector": "[data-dmp-slot=\"workbench.action\"]"
+            },
+            "evidence": "inferred",
+            "presence": {
+              "kind": "always"
+            },
+            "evidenceBasis": "Not separately exercised in .design/verification/review3-after.json; shares the scene renderer and the single motion resolver, so inferred only."
+          },
+          "workbench.list": {
+            "family": "table",
+            "label": "任务列表",
+            "renderer": {
+              "file": "design-studio.js",
+              "symbol": "renderWorkbench",
+              "selector": "[data-dmp-slot=\"workbench.list\"]"
+            },
+            "evidence": "inferred",
+            "presence": {
+              "kind": "always"
+            },
+            "evidenceBasis": "Not separately exercised in .design/verification/review3-after.json; shares the scene renderer and the single motion resolver, so inferred only."
+          },
+          "workbench.command": {
+            "family": "command",
+            "label": "命令面板",
+            "renderer": {
+              "file": "design-studio.js",
+              "symbol": "renderWorkbench",
+              "selector": "[data-dmp-slot=\"workbench.command\"]"
+            },
+            "evidence": "inferred",
+            "presence": {
+              "kind": "always"
+            },
+            "evidenceBasis": "Not separately exercised in .design/verification/review3-after.json; shares the scene renderer and the single motion resolver, so inferred only."
+          }
+        }
+      }
+    },
+    "componentSample": {
+      "kind": "component-sample",
+      "renderer": {
+        "file": "design-studio.js",
+        "symbol": "renderFamilyMarkup",
+        "selector": null
+      },
+      "evidence": "demo",
+      "evidenceBasis": "renderFamilyMarkup is the labelled legacy component-sample renderer; it does not create a live scene slot and has no slot selector.",
+      "static": true
+    }
+  };
+  /* SCENE_REGISTRY_JSON_END */
+
+  function motionTriggerSlug(trigger) {
+    return MOTION_TRIGGER_SLUGS[trigger] || String(trigger || '').replace(/\s+/g, '-');
+  }
 
   function escaper() {} // marker kept out of the public API
   function own(obj, key) { return !!obj && Object.prototype.hasOwnProperty.call(obj, key); }
@@ -33,6 +325,68 @@
     return Object.assign({ field, message }, extra || {});
   }
   function uniqPush(list, v) { if (!list.includes(v)) list.push(v); }
+
+  function sceneRegistryFor(options) {
+    const opts = options || {};
+    const passed = [opts.sceneRegistry, opts.scene_registry, opts.menu && opts.menu.scene_registry].find((r) => r && r.scenes && r.schema);
+    if (passed) return passed;
+    if (typeof globalThis !== 'undefined' && globalThis.DesignMenuSceneRegistry && globalThis.DesignMenuSceneRegistry.scenes) return globalThis.DesignMenuSceneRegistry;
+    if (typeof require === 'function' && typeof __dirname === 'string') {
+      try { return require('./scene-registry.json'); } catch (e) { /* browser-like sandbox: use embedded copy */ }
+    }
+    return SCENE_REGISTRY_FALLBACK;
+  }
+
+  // The scene owner is the entry whose scene renderer actually creates the
+  // slot. WEB-01 + LAY-02 is the existing split-stage override: the owner is
+  // LAY-02, so its renderer is renderSplitStage, not renderProductStage.
+  function sceneKindForOwner(owner, registry) {
+    if (!owner) return null;
+    if (owner.scene) return owner.scene;
+    if (registry && registry.entrySceneFallback && registry.entrySceneFallback[owner.id]) return registry.entrySceneFallback[owner.id];
+    return null;
+  }
+
+  function slotRendererRef(owner, slotId, registry) {
+    if (!owner || !registry || !registry.scenes) return null;
+    const kind = sceneKindForOwner(owner, registry);
+    const scene = kind && registry.scenes[kind];
+    const desc = scene && scene.slots && scene.slots[slotId];
+    if (!desc || !desc.renderer) return null;
+    const evidence = desc.evidence || 'inferred';
+    return {
+      kind: 'scene-slot',
+      scene: kind,
+      slot: slotId,
+      file: desc.renderer.file,
+      symbol: desc.renderer.symbol,
+      selector: desc.renderer.selector || null,
+      presence: desc.presence || { kind: 'always' },
+      evidence,
+      evidenceLabel: EVIDENCE_LABELS[evidence] || evidence,
+      registry: 'scripts/scene-registry.json',
+      registryVersion: registry.version || null,
+    };
+  }
+
+  function componentSampleRendererRef(registry) {
+    const sample = registry && registry.componentSample;
+    if (!sample || !sample.renderer) return null;
+    const evidence = sample.evidence || 'inferred';
+    return {
+      kind: 'component-sample',
+      scene: null,
+      slot: null,
+      file: sample.renderer.file,
+      symbol: sample.renderer.symbol,
+      selector: null,
+      evidence,
+      evidenceLabel: EVIDENCE_LABELS[evidence] || evidence,
+      registry: 'scripts/scene-registry.json',
+      registryVersion: registry.version || null,
+      static: true,
+    };
+  }
 
   function contextOf(options) {
     options = options || {};
@@ -44,7 +398,7 @@
     const entryById = options.entryById || new Map(menu.entries.map((e) => [e.id, e]));
     const familyById = new Map(components.families.map((f) => [f.id, f]));
     const familyByAtlas = new Map(components.families.map((f) => [f.atlas_id, f]));
-    return { menu, components, entries: menu.entries, entryById, familyById, familyByAtlas };
+    return { menu, components, entries: menu.entries, entryById, familyById, familyByAtlas, sceneRegistry: sceneRegistryFor(options) };
   }
 
   function tokenize(text) {
@@ -98,6 +452,26 @@
     return { item: { code, variant, slot: target ? target.toLowerCase() : null, raw }, error: null };
   }
 
+  // v2.2 local motion: <slot>@<triggerSlug>:<MO-xx>. It is a per-slot override
+  // only; an omitted slot keeps the family default (inherits). A pair equal to
+  // the family's first declared motion is accepted as "inherit" and omitted
+  // from the canonical code.
+  function parseMot(value, index) {
+    const raw = String(value || '').trim();
+    const at = raw.indexOf('@');
+    if (at < 1) return { error: error(`mot[${index}]`, `expected slot@trigger:MO-xx, got ${short(value)}`) };
+    const slot = raw.slice(0, at).trim();
+    const rest = raw.slice(at + 1);
+    const colon = rest.indexOf(':');
+    if (!slot) return { error: error(`mot[${index}].slot`, `slot is required in ${short(value)}`) };
+    if (colon < 1) return { error: error(`mot[${index}]`, `expected slot@trigger:MO-xx after the slot, got ${short(value)}`) };
+    const trigger = motionTriggerSlug(rest.slice(0, colon).trim());
+    const preset = rest.slice(colon + 1).trim().toUpperCase();
+    if (!trigger) return { error: error(`mot[${index}].trigger`, `trigger is required in ${short(value)}`) };
+    if (!preset) return { error: error(`mot[${index}].preset`, `preset is required in ${short(value)}; slots may not silently fall back`) };
+    return { item: { slot: slot.toLowerCase(), trigger, preset, raw }, error: null };
+  }
+
   /**
    * Parse and validate a DM2 string. No fuzzy repair: invalid tokens stay invalid.
    * Returns {ok, errors, parsed} — never throws for malformed short codes.
@@ -111,20 +485,20 @@
     if (tk.error) return { ok: false, errors: [error('code', tk.error)], parsed: null };
     const tokens = tk.tokens;
     if (!tokens.length || tokens[0] !== 'DM2') return { ok: false, errors: [error('code', 'DM2 short code must start with “DM2”')], parsed: null };
-    const parsed = { version: null, scope: 'page', base: null, from: null, picks: [], carry: null, motion: 'standard', layouts: [], palette: null, type: null, references: [], sets: [], density: DEFAULT_DENSITY, scale: DEFAULT_SCALE, note: '' };
+    const parsed = { version: null, scope: 'page', base: null, from: null, picks: [], carry: null, motion: 'standard', layouts: [], palette: null, type: null, references: [], sets: [], mot: [], density: DEFAULT_DENSITY, scale: DEFAULT_SCALE, note: '' };
     const seen = new Set();
     for (let i = 1; i < tokens.length; i++) {
       const token = tokens[i];
       const eq = token.indexOf('=');
       if (eq < 1) { errors.push(error(`token[${i}]`, `expected key=value, got ${short(token)}`)); continue; }
       const key = token.slice(0, eq); const value = token.slice(eq + 1);
-      if (['set', 'layout', 'refs', 'reference', 'pick'].includes(key)) {
+      if (['set', 'layout', 'refs', 'reference', 'pick', 'mot'].includes(key)) {
         // repeated keys are meaningful for ordered lists; all other keys are single-use.
       } else if (seen.has(key)) { errors.push(error(key, `duplicate ${key} field`)); continue; }
       seen.add(key);
       if (key === 'v') {
         parsed.version = value;
-        if (!PROTOCOL_VERSIONS.has(value)) errors.push(error('v', `unsupported protocol version ${short(value)}; this resolver speaks DM2 v=2.0.0 (legacy) or v=${PROTOCOL_VERSION}`, { expected: [...PROTOCOL_VERSIONS] }));
+        if (!PROTOCOL_VERSIONS.has(value)) errors.push(error('v', `unsupported protocol version ${short(value)}; this resolver speaks DM2 v=2.0.0 (legacy), v=2.1.0 (component / borrow) or v=2.2.0 (local motion)`, { expected: [...PROTOCOL_VERSIONS] }));
       } else if (key === 'scope') {
         if (value !== 'component' && value !== 'page') errors.push(error('scope', `unknown scope ${short(value)}; expected component | page`, { expected: ['component', 'page'] }));
         else parsed.scope = value;
@@ -156,6 +530,11 @@
           const p = parseSet(one, parsed.sets.length);
           if (p.error) errors.push(p.error); else parsed.sets.push(p.item);
         }
+      } else if (key === 'mot') {
+        for (const one of parseScalarList(value)) {
+          const m = parseMot(one, parsed.mot.length);
+          if (m.error) errors.push(m.error); else parsed.mot.push(m.item);
+        }
       } else if (key === 'density') {
         if (!DENSITIES.has(value)) errors.push(error('density', `unknown density ${short(value)}; expected ${[...DENSITIES].join(' | ')}`, { expected: [...DENSITIES] }));
         else parsed.density = value;
@@ -169,10 +548,10 @@
         if (n.length > MAX_NOTE) { errors.push(error('note', `note exceeds ${MAX_NOTE} characters`)); continue; }
         parsed.note = n;
       } else {
-        errors.push(error(key, `unknown DM2 field ${short(key)}. Known fields: v, scope, base, from, pick, carry, layout, palette, type, refs, set, density, scale, note`));
+        errors.push(error(key, `unknown DM2 field ${short(key)}. Known fields: v, scope, base, from, pick, carry, layout, palette, type, refs, set, mot, density, scale, motion, note`));
       }
     }
-    if (!seen.has('v')) errors.push(error('v', 'missing protocol version; add v=2.0.0 (page scope) or v=2.1.0 (component pick)'));
+    if (!seen.has('v')) errors.push(error('v', 'missing protocol version; add v=2.0.0 (page scope), v=2.1.0 (component pick) or v=2.2.0 (local motion)'));
     const usedNewFields = ['scope', 'from', 'pick', 'carry', 'motion'].filter((key) => seen.has(key));
     if (!parsed.base && parsed.scope !== 'component') errors.push(error('base', 'missing base=<design id>; omit base and use scope=component from=WEB-xx pick=CP-xx:variant for a component-only request'));
     if (parsed.base && parsed.scope === 'component') errors.push(error('base', 'scope=component must not combine a base page; use from=<source entry> and pick=... only'));
@@ -181,8 +560,10 @@
     if (parsed.picks.length && !parsed.from) errors.push(error('from', 'pick requires from=<source entry id>; a source card is never guessed'));
     if (parsed.from && !parsed.picks.length) errors.push(error('from', 'from requires at least one pick=CP-xx:variant; a bare from is not a component intent'));
     if (seen.has('pick') && !parsed.picks.length) errors.push(error('pick', 'pick cannot be empty'));
+    if (seen.has('mot') && !parsed.mot.length) errors.push(error('mot', 'mot cannot be empty; use mot=<slot>@<trigger>:<MO-xx>[,<slot>@<trigger>:<MO-xx>]'));
     if (parsed.carry && !parsed.picks.length) errors.push(error('carry', 'carry=palette requires at least one pick'));
     if (parsed.version === LEGACY_PROTOCOL_VERSION && usedNewFields.length) errors.push(error('v', `scope/from/pick/carry/motion are v=2.1.0 fields (found ${usedNewFields.join(', ')}); use DM2 v=2.1.0 (v=2.0.0 page syntax remains readable)`));
+    if (seen.has('mot') && parsed.version && parsed.version !== LOCAL_MOTION_PROTOCOL_VERSION) errors.push(error('v', `mot is a v=${LOCAL_MOTION_PROTOCOL_VERSION} field (found v=${parsed.version}); local motion is not reinterpreted on older versions — use v=2.2.0 and keep motion= as the global strength`));
     // Match the two lookup CLIs: Design Menu ids are case-insensitive and canonicalised uppercase.
     // This is exact canonicalisation, not fuzzy matching: unknown ids still fail.
     if (parsed.base) parsed.base = String(parsed.base).trim().toUpperCase();
@@ -252,6 +633,93 @@
     }
   }
 
+  function familyMotionEntries(family) {
+    return ((family && family.motions) || []).map((item) => ({
+      slug: motionTriggerSlug(item.trigger),
+      label: item.trigger,
+      preset: String(item.preset || '').toUpperCase(),
+    })).filter((item) => item.slug && item.preset);
+  }
+
+  function motionPresetMeta(ctx, id) {
+    return ((ctx.menu && ctx.menu.motion_presets) || []).find((p) => String(p.id).toUpperCase() === String(id).toUpperCase()) || null;
+  }
+
+  function slotMotionInfo(family, local, ctx) {
+    const motions = familyMotionEntries(family);
+    const def = motions[0] || null;
+    const hit = local ? motions.find((m) => m.slug === local.trigger && m.preset === local.preset) : null;
+    const eff = hit || def;
+    if (!eff) return null;
+    const presetMeta = motionPresetMeta(ctx, eff.preset);
+    return {
+      trigger: eff.slug,
+      triggerLabel: eff.label,
+      preset: eff.preset,
+      presetName: presetMeta ? presetMeta.name : null,
+      local: !!hit,
+      inherited: !hit,
+      source: hit ? 'local override' : 'family default',
+    };
+  }
+
+  // Validate mot entries against the slot's family contract. The canonical
+  // local list contains only non-default pairs; an explicit pair equal to the
+  // family's first declared motion is accepted as "inherits" and omitted.
+  function validateLocalMotion(parsed, bySlot, ctx, errors, conflicts) {
+    const raw = Array.isArray(parsed.mot) ? parsed.mot : [];
+    const local = [];
+    const seen = new Map();
+    const presetIds = Array.isArray(ctx.menu.motion_presets)
+      ? new Set(ctx.menu.motion_presets.map((p) => String(p.id).toUpperCase()))
+      : null;
+    const baseText = parsed.base + (parsed.layouts && parsed.layouts.length ? ' + ' + parsed.layouts.join(' + ') : '');
+    for (let i = 0; i < raw.length; i++) {
+      const item = raw[i] || {};
+      const slotId = String(item.slot || '').trim().toLowerCase();
+      const trigger = motionTriggerSlug(String(item.trigger || '').trim());
+      const preset = String(item.preset || '').trim().toUpperCase();
+      const slot = bySlot.get(slotId);
+      if (!slot) {
+        errors.push(error(`mot[${i}].slot`, `slot ${short(slotId)} does not exist on ${baseText}`, { expected: [...bySlot.keys()] }));
+        continue;
+      }
+      const family = ctx.familyById.get(slot.family);
+      if (!family) {
+        errors.push(error(`mot[${i}].slot`, `slot ${slotId} points at unknown family ${slot.family}`));
+        continue;
+      }
+      const motions = familyMotionEntries(family);
+      const sameTrigger = motions.filter((m) => m.slug === trigger);
+      if (!sameTrigger.length) {
+        errors.push(error(`mot[${i}].trigger`, `trigger ${short(item.trigger)} is not declared by ${family.atlas_id} ${family.name_zh} motions`, { expected: [...new Set(motions.map((m) => m.slug))], slot: slotId }));
+        continue;
+      }
+      const allowed = [...new Set(sameTrigger.map((m) => m.preset))];
+      if (presetIds && !presetIds.has(preset)) {
+        errors.push(error(`mot[${i}].preset`, `unknown motion preset ${short(item.preset)}; allowed for ${slotId} ${trigger}: ${allowed.join(', ')}`, { expected: allowed, slot: slotId, trigger }));
+        continue;
+      }
+      if (!sameTrigger.some((m) => m.preset === preset)) {
+        errors.push(error(`mot[${i}].preset`, `preset ${short(item.preset)} is not declared for ${family.atlas_id} ${family.name_zh} trigger ${short(trigger)}`, { expected: allowed, slot: slotId, trigger }));
+        continue;
+      }
+      const rec = { slot: slotId, trigger, preset };
+      if (seen.has(slotId)) {
+        const prev = seen.get(slotId);
+        if (prev.trigger === trigger && prev.preset === preset) continue;
+        conflicts.push({ field: `mot[${i}].slot`, slot: slotId, first: prev, second: rec, message: 'two mot commands disagree; the first local motion is not silently replaced' });
+        errors.push(error(`mot[${i}].slot`, `conflicting local motion for ${slotId}; use one trigger:preset pair`));
+        continue;
+      }
+      seen.set(slotId, rec);
+      const def = motions[0];
+      if (def && def.slug === trigger && def.preset === preset) continue;
+      local.push(rec);
+    }
+    return local;
+  }
+
   function validateAgainstMenu(parsed, options) {
     let ctx;
     try { ctx = contextOf(options); } catch (e) { return { ok: false, errors: [error('context', e.message)], parsed }; }
@@ -268,7 +736,7 @@
       errors.push(error('base', 'scope=component must not combine a base page; use from=<source entry> and pick=... only'));
     }
     if (scope === 'component' && (parsed.layouts.length || parsed.palette || parsed.type || parsed.references.length || parsed.sets.length)) {
-      errors.push(error('scope', 'scope=component is component-only; remove page fields layout/palette/type/refs/set'));
+      errors.push(error('scope', 'scope=component is component-only; remove page fields layout/palette/type/refs/set/mot'));
     }
     for (const [i, id] of parsed.layouts.entries()) {
       const e = ctx.entryById.get(id);
@@ -293,6 +761,9 @@
     const candidates = base && !errors.some((e) => e.field === 'base') ? slotCandidates(base, parsed.layouts, ctx) : [];
     const bySlot = new Map(candidates.map((s) => [s.id, s]));
     const usedSlots = new Map();
+    if (scope === 'page' && base && !errors.some((e) => e.field === 'base')) {
+      parsed.mot = validateLocalMotion(parsed, bySlot, ctx, errors, conflicts);
+    }
     if (base && !errors.some((e) => e.field === 'base')) {
       for (const [i, dish] of parsed.sets.entries()) {
         const slot = bySlot.get(dish.slot);
@@ -509,6 +980,40 @@
       slot: pick.slot || pick.to ? String(pick.slot || pick.to).trim().toLowerCase() : null,
       raw: pick.raw || '',
     })) : [];
+    // Local motion can arrive either in the protocol-shaped `mot` array or as
+    // the UI's persisted slotMotion map (entryId -> slotId -> {trigger,preset}).
+    // Both are normalised to canonical trigger slugs; validation still runs
+    // against the slot's family.motions below.
+    const mot = [];
+    const pushMot = (slot, rec) => {
+      if (typeof rec === 'string') {
+        const p = parseMot(rec, mot.length);
+        if (!p.error) mot.push({ slot: p.item.slot, trigger: p.item.trigger, preset: p.item.preset });
+        return;
+      }
+      if (!rec || typeof rec !== 'object') return;
+      const id = String(rec.slot || rec.slotId || rec.id || slot || '').trim().toLowerCase();
+      if (!id) return;
+      mot.push({
+        slot: id,
+        trigger: motionTriggerSlug(String(rec.trigger || rec.slug || '').trim()),
+        preset: String(rec.preset || '').trim().toUpperCase(),
+      });
+    };
+    if (Array.isArray(state.mot)) {
+      for (const rec of state.mot) pushMot('', rec);
+    } else if (Array.isArray(state.localMotion)) {
+      for (const rec of state.localMotion) pushMot('', rec);
+    } else if (state.mot && typeof state.mot === 'object') {
+      for (const [slot, rec] of Object.entries(state.mot)) pushMot(slot, rec);
+    } else if (state.localMotion && typeof state.localMotion === 'object') {
+      for (const [slot, rec] of Object.entries(state.localMotion)) pushMot(slot, rec);
+    } else if (state.slotMotion && typeof state.slotMotion === 'object' && base) {
+      let bySlot = state.slotMotion;
+      if (own(bySlot, base) && bySlot[base] && typeof bySlot[base] === 'object') bySlot = bySlot[base];
+      else if (Object.keys(bySlot).some((key) => /^[A-Z]{2,}-\d+$/.test(key))) bySlot = null; // entry-keyed map for other pages: not this base
+      for (const [slot, rec] of Object.entries(bySlot || {})) pushMot(slot, rec);
+    }
     return {
       version: state.version || null,
       scope, from, picks,
@@ -518,6 +1023,7 @@
       palette, type,
       references: Array.isArray(references) ? [...references] : [],
       sets,
+      mot,
       density: state.density || tuning.density || DEFAULT_DENSITY,
       scale: state.scale || tuning.scale || DEFAULT_SCALE,
       motion: state.motion || 'standard',
@@ -573,6 +1079,7 @@
     const ctx = contextOf(options);
     const p = validated.parsed;
     const source = ctx.entryById.get(p.from);
+    const sampleRef = componentSampleRendererRef(ctx.sceneRegistry);
     const picked = p.picks.map((pick) => {
       const family = ctx.familyByAtlas.get(pick.code);
       const meta = variantMeta(family, pick.variant);
@@ -602,18 +1109,31 @@
     if (p.carry === 'palette') constraints.unshift(`只带来源卡 ${source.id} 的配色主题；不带来源字体，也不生成整张官网。`);
     else constraints.unshift('只借组件款式；不沿用来源卡配色、字体，也不生成整张官网。');
     const result = {
-      ok: true, protocol: 'DM2', protocolVersion: p.version || PROTOCOL_VERSION,
+      ok: true, protocol: 'DM2', protocolVersion: p.version || minimalProtocolVersion(p),
       manifestVersion: ctx.menu.version || null, normalized: p, canonical: serializeState(p, options),
       scope: 'component', composition: [], components: picked, pendingComponents: picked,
       slots: [], changedSlots: [], tokenMap: { source: p.carry === 'palette' ? source.id : null, colors, rawRoles },
       constraints: [...new Set(constraints)], conflicts: validated.conflicts || [],
       codeRefs: picked.map((c) => {
         const family = ctx.familyById.get(c.family);
-        return { slot: null, family: c.family, atlas: c.atlas, atlasName: c.atlasName, value: c.variant, renderer: { file: 'design-studio.js', symbol: 'renderFamilyMarkup', selector: null }, lookup: `node scripts/component-lookup.mjs "${c.atlas}:${c.variant}"`, design: family.design || null, refs: (family.refs || []).map((r) => ({ name: r.name, url: r.url })) };
+        return {
+          slot: null, family: c.family, atlas: c.atlas, atlasName: c.atlasName, value: c.variant,
+          renderer: sampleRef ? { file: sampleRef.file, symbol: sampleRef.symbol, selector: sampleRef.selector } : null,
+          rendererRef: sampleRef,
+          evidence: sampleRef ? sampleRef.evidence : null,
+          evidenceLabel: sampleRef ? sampleRef.evidenceLabel : null,
+          lookup: `node scripts/component-lookup.mjs "${c.atlas}:${c.variant}"`, design: family.design || null, refs: (family.refs || []).map((r) => ({ name: r.name, url: r.url })),
+        };
       }),
     };
     if (options && options.explain) result.explain = { sources: picked.map((c) => ({ field: 'pick', source: 'component-only · from=' + c.from, chosen: c.variant, options: (ctx.familyById.get(c.family).variants || []).map((v) => v.id) })), nonDefaultFields: { density: p.density !== DEFAULT_DENSITY, scale: p.scale !== DEFAULT_SCALE, note: !!p.note, picks: picked.length } };
     return result;
+  }
+
+  function minimalProtocolVersion(state) {
+    if ((state.mot || []).length) return LOCAL_MOTION_PROTOCOL_VERSION;
+    if (state.scope === 'component' || (state.picks || []).length || (state.motion && state.motion !== 'standard')) return COMPONENT_PROTOCOL_VERSION;
+    return LEGACY_PROTOCOL_VERSION;
   }
 
   function resolveParsed(validated, options) {
@@ -637,11 +1157,14 @@
     });
     const intentBySlot = new Map(intents.filter((c) => c.to).map((c) => [c.to, c]));
     const familyPicks = (p.componentPicks && p.componentPicks[p.base]) || {};
+    const motBySlot = new Map((p.mot || []).map((m) => [m.slot, m]));
     const slotResults = slotsAll.map((slot) => {
       const family = ctx.familyById.get(slot.family);
       const chosen = intentBySlot.has(slot.id)
         ? { variant: intentBySlot.get(slot.id).variant, source: 'borrowed component · from=' + p.from, changed: intentBySlot.get(slot.id).variant !== (slot.default || family.default_variant) }
         : chosenVariantForSlot(slot, setBySlot, family, familyPicks[slot.family]);
+      const ownerEntry = ctx.entryById.get(slot.owner) || null;
+      const rendererRef = slotRendererRef(ownerEntry, slot.id, ctx.sceneRegistry);
       return {
         slot: slot.id,
         owner: slot.owner,
@@ -653,9 +1176,33 @@
         source: chosen.source,
         changed: chosen.changed,
         component: `${family.atlas_id}:${chosen.variant}`,
+        rendererRef,
+        evidence: rendererRef ? rendererRef.evidence : null,
+        evidenceLabel: rendererRef ? rendererRef.evidenceLabel : null,
+        motion: slotMotionInfo(family, motBySlot.get(slot.id) || null, ctx),
       };
     });
     const changedSlots = slotResults.filter((s) => s.changed);
+    const localMotion = (p.mot || []).map((m) => {
+      const slot = slotResults.find((s) => s.slot === m.slot);
+      const family = ctx.familyById.get(slot.family);
+      const motions = familyMotionEntries(family);
+      const hit = motions.find((x) => x.slug === m.trigger && x.preset === m.preset) || null;
+      const def = motions[0] || null;
+      const presetMeta = motionPresetMeta(ctx, m.preset);
+      return {
+        slot: m.slot,
+        owner: slot.owner,
+        family: slot.family,
+        atlas: slot.atlas,
+        trigger: m.trigger,
+        triggerLabel: hit ? hit.label : null,
+        preset: m.preset,
+        presetName: presetMeta ? presetMeta.name : null,
+        default: def ? { trigger: def.slug, triggerLabel: def.label, preset: def.preset } : null,
+        source: 'local override',
+      };
+    });
     const conflicts = validated.conflicts || [];
     const composition = [
       { kind: 'primary', id: base.id, name_zh: base.name_zh, section: base.section },
@@ -700,21 +1247,24 @@
     const result = {
       ok: true,
       protocol: 'DM2',
-      protocolVersion: p.version || PROTOCOL_VERSION,
+      protocolVersion: p.version || minimalProtocolVersion(p),
       manifestVersion: ctx.menu.version || null,
       normalized: p,
       canonical: serializeState(p, opts),
       composition,
       slots: slotResults,
       changedSlots,
+      localMotion,
       tokenMap,
       constraints: [...new Set(constraints)],
       codeRefs: slotResults.map((s) => {
         const family = ctx.familyById.get(s.family);
-        const rendererSymbol = { button: 'sceneBuyButton', number: 'scenePriceBody', carousel: 'sceneCarouselBody', toast: 'sceneToastBody', sortable: 'renderTaskList', field: 'renderTaskList', popover: 'renderTaskList' }[s.family] || 'renderFamilyMarkup';
         return {
           slot: s.slot, family: family.id, atlas: family.atlas_id, atlasName: family.name, value: s.value,
-          renderer: { file: 'design-studio.js', symbol: rendererSymbol, selector: `[data-dmp-slot="${s.slot}"]` },
+          renderer: s.rendererRef ? { file: s.rendererRef.file, symbol: s.rendererRef.symbol, selector: s.rendererRef.selector } : null,
+          rendererRef: s.rendererRef,
+          evidence: s.evidence,
+          evidenceLabel: s.evidenceLabel,
           lookup: `node scripts/component-lookup.mjs "${family.atlas_id}:${s.value}"`,
           design: family.design || null, refs: (family.refs || []).map((r) => ({ name: r.name, url: r.url })),
         };
@@ -754,7 +1304,15 @@
           note: 'Original research measurement only; never write these raw site px values into project tokens.',
           value: base.type && base.type.scale_note ? base.type.scale_note : null,
         }],
-        nonDefaultFields: { density: p.density !== DEFAULT_DENSITY, scale: p.scale !== DEFAULT_SCALE, note: !!p.note, slots: changedSlots.length },
+        localMotion: localMotion.map((m) => {
+          const family = ctx.familyById.get(m.family);
+          return {
+            field: `mot:${m.slot}`, chosen: `${m.trigger}:${m.preset}`, triggerLabel: m.triggerLabel,
+            default: familyMotionEntries(family)[0] ? `${familyMotionEntries(family)[0].slug}:${familyMotionEntries(family)[0].preset}` : null,
+            options: familyMotionEntries(family).map((x) => `${x.slug}:${x.preset}`),
+          };
+        }),
+        nonDefaultFields: { density: p.density !== DEFAULT_DENSITY, scale: p.scale !== DEFAULT_SCALE, note: !!p.note, slots: changedSlots.length, localMotion: localMotion.length },
       };
     }
     return result;
@@ -793,6 +1351,20 @@
     };
   }
 
+  function localMotionForSerialize(s, ctx) {
+    const raw = Array.isArray(s.mot) ? s.mot : [];
+    if (!raw.length) return [];
+    if (s.scope === 'component' || !s.base) throw new Error('mot= is only valid on a page scope with a base page');
+    const base = ctx.entryById.get(s.base);
+    if (!base) throw new Error(`cannot serialize mot: unknown base ${s.base}`);
+    const bySlot = new Map(slotCandidates(base, s.layouts, ctx).map((x) => [x.id, x]));
+    const errors = [];
+    const conflicts = [];
+    const local = validateLocalMotion({ base: s.base, layouts: s.layouts, mot: raw }, bySlot, ctx, errors, conflicts);
+    if (errors.length) throw new Error(`${errors[0].field}: ${errors[0].message}`);
+    return local;
+  }
+
   function serializeState(state, options) {
     const s = normalizeState(state);
     if (!s) throw new Error('serializeDM2 requires a menu state');
@@ -803,8 +1375,9 @@
       if (Array.isArray(state.picks) && state.picks.some((pick) => pick.from && String(pick.from).toUpperCase() !== s.from)) throw new Error('v2.1.0 draft can only carry picks from one source; split or use DM1');
     }
     const ctx = contextOf(options);
+    const mot = localMotionForSerialize(s, ctx);
     const v21 = s.scope === 'component' || s.picks.length > 0 || (s.motion && s.motion !== 'standard');
-    const version = v21 ? PROTOCOL_VERSION : LEGACY_PROTOCOL_VERSION;
+    const version = mot.length ? LOCAL_MOTION_PROTOCOL_VERSION : (v21 ? COMPONENT_PROTOCOL_VERSION : LEGACY_PROTOCOL_VERSION);
     const parts = ['DM2', `v=${version}`];
     if (s.scope === 'component') parts.push('scope=component');
     if (s.base) parts.push(`base=${s.base}`);
@@ -828,6 +1401,7 @@
     if (s.density !== DEFAULT_DENSITY) parts.push(`density=${s.density}`);
     if (s.scale !== DEFAULT_SCALE) parts.push(`scale=${s.scale}`);
     if (s.motion && s.motion !== 'standard') parts.push(`motion=${s.motion}`);
+    if (mot.length) parts.push(`mot=${mot.map((m) => `${m.slot}@${m.trigger}:${m.preset}`).join(',')}`);
     if (s.note) parts.push(`note=${JSON.stringify(s.note)}`);
     return parts.join(' ');
   }
@@ -853,10 +1427,10 @@
       if (!prev || prev.value !== slot.value) changed.push({ slot: slot.slot, from: prev ? prev.value : null, to: slot.value });
     }
     const sameVersion = a.protocolVersion === b.protocolVersion && a.manifestVersion === b.manifestVersion;
-    const sameContext = ['layouts', 'palette', 'type', 'references', 'density', 'scale', 'motion', 'note', 'scope', 'from', 'picks', 'carry']
+    const sameContext = ['layouts', 'palette', 'type', 'references', 'density', 'scale', 'motion', 'note', 'scope', 'from', 'picks', 'carry', 'mot']
       .every((key) => JSON.stringify(a.normalized[key]) === JSON.stringify(b.normalized[key]));
     const shouldDelta = sameVersion && changed.length && a.normalized.base === b.normalized.base && sameContext;
-    const delta = shouldDelta ? `DM2 v=${PROTOCOL_VERSION} base=${b.normalized.base} set=${changed.map((c) => `${c.slot}@${(b.slots.find((s) => s.slot === c.slot) || {}).atlas}:${c.to}`).join(' ')}` : null;
+    const delta = shouldDelta ? `DM2 v=${minimalProtocolVersion(b.normalized)} base=${b.normalized.base} set=${changed.map((c) => `${c.slot}@${(b.slots.find((s) => s.slot === c.slot) || {}).atlas}:${c.to}`).join(' ')}` : null;
     return { ok: true, sameVersion, changed, delta, full: b.canonical };
   }
 
@@ -886,6 +1460,9 @@
       if (r.changedSlots.length) {
         lines.push('槽位: ' + r.changedSlots.map((s) => `${s.slot}=${s.atlas}:${s.value} (默认 ${s.default})`).join(' · ') + (r.slots.length > r.changedSlots.length ? ` · 其余 ${r.slots.length - r.changedSlots.length} 槽继承默认` : ''));
       } else lines.push('槽位: 无非默认改款');
+      if (r.localMotion && r.localMotion.length) {
+        lines.push('局部动效: ' + r.localMotion.map((m) => `${m.slot} @ ${m.trigger} / ${m.preset}`).join(' · ') + ' · 其余槽位继承家族默认');
+      }
     } else {
       lines.push('槽位: 仅组件，没有页面槽位；不得补出页面 base');
     }
@@ -915,7 +1492,24 @@
     if (r.normalized.note) lines.push('补充: ' + r.normalized.note);
     if (r.constraints.length) lines.push('全局: 语义 tokens、rawPx 不回写；≥44×44 键盘可达；状态不只靠色；reduced-motion 直接出结果');
     const refsToShow = r.codeRefs.filter((c) => (c.slot ? changedNames.includes(c.slot) : r.components && r.components.length));
-    for (const c of refsToShow) lines.push(`代码: ${c.renderer.file}#${c.renderer.symbol}${c.renderer.selector ? ' ' + c.renderer.selector : ''} · ${c.atlas}:${c.value}`);
+    for (const c of refsToShow) {
+      const rr = c.rendererRef || c.renderer;
+      if (!rr || !rr.symbol) { lines.push(`代码: 未登记 rendererRef · ${c.atlas}:${c.value}`); continue; }
+      lines.push(`代码: ${rr.file}#${rr.symbol}${rr.selector ? ' ' + rr.selector : ''} · ${c.atlas}:${c.value}${c.evidence ? ` · ${c.evidenceLabel || EVIDENCE_LABELS[c.evidence] || c.evidence}` : ''}`);
+    }
+    const evidenceItems = [];
+    const evidenceSeen = new Set();
+    const addEvidence = (key, evidence, label) => {
+      if (!evidence || evidenceSeen.has(key)) return;
+      evidenceSeen.add(key);
+      evidenceItems.push(`${key}=${label || EVIDENCE_LABELS[evidence] || evidence}`);
+    };
+    for (const c of refsToShow) addEvidence(c.slot || c.atlas, c.evidence, c.evidenceLabel);
+    for (const m of r.localMotion || []) {
+      const slot = r.slots.find((x) => x.slot === m.slot);
+      if (slot) addEvidence(slot.slot, slot.evidence, slot.evidenceLabel);
+    }
+    if (evidenceItems.length) lines.push('证据: ' + evidenceItems.join(' · ') + '（演示＝仅检查器重播，非真实事件触发）');
     if (r.conflicts.length) lines.push('冲突: ' + JSON.stringify(r.conflicts));
     return lines.join('\n');
   }
@@ -950,7 +1544,7 @@
     return result.ok ? 0 : 2;
   }
 
-  const api = { PROTOCOL_VERSION, DEFAULT_DENSITY, DEFAULT_SCALE, pickVariant, variantMeta, isKnownVariant, axisOptions, axesCompatible, variantClassList, axisValuesFromId, composeAxisId, parseDM2, listSlots, resolveDM2, resolveState, serializeState: serializeState, serializeDM2: serializeState, diffCodes, measure, loadDataFromDisk, buildFallback, formatSummary };
+  const api = { PROTOCOL_VERSION, COMPONENT_PROTOCOL_VERSION, LOCAL_MOTION_PROTOCOL_VERSION, DEFAULT_DENSITY, DEFAULT_SCALE, EVIDENCE_LABELS, SCENE_REGISTRY: SCENE_REGISTRY_FALLBACK, sceneRegistryFor, motionTriggerSlug, pickVariant, variantMeta, isKnownVariant, axisOptions, axesCompatible, variantClassList, axisValuesFromId, composeAxisId, parseDM2, listSlots, resolveDM2, resolveState, serializeState: serializeState, serializeDM2: serializeState, diffCodes, measure, loadDataFromDisk, buildFallback, formatSummary };
   if (typeof require === 'function' && require.main === module) {
     try { process.exitCode = cli(process.argv.slice(2)); } catch (e) { console.error(e && e.stack || e); process.exitCode = 1; }
   }

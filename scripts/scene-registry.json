@@ -1,0 +1,271 @@
+{
+  "schema": "design-menu-scene-registry/1",
+  "version": "1.0.0",
+  "updated": "2026-12-27",
+  "source": "design-studio.js SCENE_REGISTRY, fixed scene render functions, block/sceneBlock; design-menu.data.js scene+slots; review3-after.json motion evidence",
+  "note": "Slot-level rendererRef registry. A scene slot points at the function that creates the [data-dmp-slot] block, not at a generic family renderer. The static component sample is a separate kind and never claims to be a live scene.",
+  "evidenceLabels": {
+    "demo": "演示",
+    "wired": "已接入",
+    "inferred": "推断"
+  },
+  "evidenceMeaning": {
+    "demo": "演示：只能在检查器里重播预设；不表示真实操作已接入，也不把演示改称试玩。",
+    "wired": "已接入：真实操作经同一目标解析器触发，并有 operation → expectedEndState 的记录。",
+    "inferred": "推断：由静态图或共享代码路径推测，尚未单独验证。"
+  },
+  "wiredLedger": [],
+  "entrySceneFallback": {
+    "WEB-01": "product-stage",
+    "APP-01": "task-list",
+    "LAY-02": "split-stage"
+  },
+  "scenes": {
+    "product-stage": {
+      "entryIds": [
+        "WEB-01"
+      ],
+      "renderer": {
+        "file": "design-studio.js",
+        "symbol": "renderProductStage",
+        "selector": "[data-dmp-scene=\"product-stage\"]"
+      },
+      "slots": {
+        "hero.price": {
+          "family": "number",
+          "label": "首屏价格",
+          "renderer": {
+            "file": "design-studio.js",
+            "symbol": "renderProductStage",
+            "selector": "[data-dmp-slot=\"hero.price\"]"
+          },
+          "evidence": "inferred",
+          "presence": {
+            "kind": "always"
+          },
+          "evidenceBasis": "Not separately exercised in .design/verification/review3-after.json; shares the scene renderer and the single motion resolver, so inferred only."
+        },
+        "hero.buy": {
+          "family": "button",
+          "label": "首屏购买按钮",
+          "renderer": {
+            "file": "design-studio.js",
+            "symbol": "renderProductStage",
+            "selector": "[data-dmp-slot=\"hero.buy\"]"
+          },
+          "evidence": "demo",
+          "presence": {
+            "kind": "always"
+          },
+          "evidenceBasis": ".design/verification/review3-after.json motion/* replay/trial assertions pass for this slot; no real-event assertion exists, so demo only.",
+          "verifiedIn": ".design/verification/review3-after.json"
+        },
+        "below.carousel": {
+          "family": "carousel",
+          "label": "下屏轮播",
+          "renderer": {
+            "file": "design-studio.js",
+            "symbol": "renderProductStage",
+            "selector": "[data-dmp-slot=\"below.carousel\"]"
+          },
+          "evidence": "inferred",
+          "presence": {
+            "kind": "always"
+          },
+          "evidenceBasis": "Not separately exercised in .design/verification/review3-after.json; shares the scene renderer and the single motion resolver, so inferred only."
+        },
+        "footer.buy": {
+          "family": "button",
+          "label": "下方购买按钮",
+          "renderer": {
+            "file": "design-studio.js",
+            "symbol": "renderProductStage",
+            "selector": "[data-dmp-slot=\"footer.buy\"]"
+          },
+          "evidence": "demo",
+          "presence": {
+            "kind": "always"
+          },
+          "evidenceBasis": ".design/verification/review3-after.json motion/* replay/trial assertions pass for this slot; no real-event assertion exists, so demo only.",
+          "verifiedIn": ".design/verification/review3-after.json"
+        },
+        "buy.toast": {
+          "family": "toast",
+          "label": "购买后消息",
+          "renderer": {
+            "file": "design-studio.js",
+            "symbol": "renderProductStage",
+            "selector": "[data-dmp-slot=\"buy.toast\"]"
+          },
+          "evidence": "inferred",
+          "presence": {
+            "kind": "conditional",
+            "when": "state.toast"
+          },
+          "evidenceBasis": "Not separately exercised in .design/verification/review3-after.json; shares the scene renderer and the single motion resolver, so inferred only."
+        }
+      }
+    },
+    "task-list": {
+      "entryIds": [
+        "APP-01"
+      ],
+      "renderer": {
+        "file": "design-studio.js",
+        "symbol": "renderTaskList",
+        "selector": "[data-dmp-scene=\"task-list\"]"
+      },
+      "slots": {
+        "today.list": {
+          "family": "sortable",
+          "label": "今日任务清单",
+          "renderer": {
+            "file": "design-studio.js",
+            "symbol": "renderTaskList",
+            "selector": "[data-dmp-slot=\"today.list\"]"
+          },
+          "evidence": "inferred",
+          "presence": {
+            "kind": "always"
+          },
+          "evidenceBasis": "Not separately exercised in .design/verification/review3-after.json; shares the scene renderer and the single motion resolver, so inferred only."
+        },
+        "today.add": {
+          "family": "field",
+          "label": "快速新增输入",
+          "renderer": {
+            "file": "design-studio.js",
+            "symbol": "renderTaskList",
+            "selector": "[data-dmp-slot=\"today.add\"]"
+          },
+          "evidence": "inferred",
+          "presence": {
+            "kind": "always"
+          },
+          "evidenceBasis": "Not separately exercised in .design/verification/review3-after.json; shares the scene renderer and the single motion resolver, so inferred only."
+        },
+        "task.menu": {
+          "family": "popover",
+          "label": "任务行菜单",
+          "renderer": {
+            "file": "design-studio.js",
+            "symbol": "renderTaskList",
+            "selector": "[data-dmp-slot=\"task.menu\"]"
+          },
+          "evidence": "inferred",
+          "presence": {
+            "kind": "conditional",
+            "when": "state.openMenu"
+          },
+          "evidenceBasis": "Not separately exercised in .design/verification/review3-after.json; shares the scene renderer and the single motion resolver, so inferred only."
+        },
+        "add.toast": {
+          "family": "toast",
+          "label": "添加后消息",
+          "renderer": {
+            "file": "design-studio.js",
+            "symbol": "renderTaskList",
+            "selector": "[data-dmp-slot=\"add.toast\"]"
+          },
+          "evidence": "inferred",
+          "presence": {
+            "kind": "conditional",
+            "when": "state.toast"
+          },
+          "evidenceBasis": "Not separately exercised in .design/verification/review3-after.json; shares the scene renderer and the single motion resolver, so inferred only."
+        }
+      }
+    },
+    "split-stage": {
+      "entryIds": [
+        "LAY-02"
+      ],
+      "renderer": {
+        "file": "design-studio.js",
+        "symbol": "renderSplitStage",
+        "selector": "[data-dmp-scene=\"split-stage\"]"
+      },
+      "slots": {
+        "split.buy": {
+          "family": "button",
+          "label": "左右分栏购买按钮",
+          "renderer": {
+            "file": "design-studio.js",
+            "symbol": "renderSplitStage",
+            "selector": "[data-dmp-slot=\"split.buy\"]"
+          },
+          "evidence": "inferred",
+          "presence": {
+            "kind": "always"
+          },
+          "evidenceBasis": "Not separately exercised in .design/verification/review3-after.json; shares the scene renderer and the single motion resolver, so inferred only."
+        }
+      }
+    },
+    "workbench": {
+      "entryIds": [
+        "WEB-03"
+      ],
+      "renderer": {
+        "file": "design-studio.js",
+        "symbol": "renderWorkbench",
+        "selector": "[data-dmp-scene=\"workbench\"]"
+      },
+      "slots": {
+        "workbench.action": {
+          "family": "button",
+          "label": "顶部搜索按钮",
+          "renderer": {
+            "file": "design-studio.js",
+            "symbol": "renderWorkbench",
+            "selector": "[data-dmp-slot=\"workbench.action\"]"
+          },
+          "evidence": "inferred",
+          "presence": {
+            "kind": "always"
+          },
+          "evidenceBasis": "Not separately exercised in .design/verification/review3-after.json; shares the scene renderer and the single motion resolver, so inferred only."
+        },
+        "workbench.list": {
+          "family": "table",
+          "label": "任务列表",
+          "renderer": {
+            "file": "design-studio.js",
+            "symbol": "renderWorkbench",
+            "selector": "[data-dmp-slot=\"workbench.list\"]"
+          },
+          "evidence": "inferred",
+          "presence": {
+            "kind": "always"
+          },
+          "evidenceBasis": "Not separately exercised in .design/verification/review3-after.json; shares the scene renderer and the single motion resolver, so inferred only."
+        },
+        "workbench.command": {
+          "family": "command",
+          "label": "命令面板",
+          "renderer": {
+            "file": "design-studio.js",
+            "symbol": "renderWorkbench",
+            "selector": "[data-dmp-slot=\"workbench.command\"]"
+          },
+          "evidence": "inferred",
+          "presence": {
+            "kind": "always"
+          },
+          "evidenceBasis": "Not separately exercised in .design/verification/review3-after.json; shares the scene renderer and the single motion resolver, so inferred only."
+        }
+      }
+    }
+  },
+  "componentSample": {
+    "kind": "component-sample",
+    "renderer": {
+      "file": "design-studio.js",
+      "symbol": "renderFamilyMarkup",
+      "selector": null
+    },
+    "evidence": "demo",
+    "evidenceBasis": "renderFamilyMarkup is the labelled legacy component-sample renderer; it does not create a live scene slot and has no slot selector.",
+    "static": true
+  }
+}

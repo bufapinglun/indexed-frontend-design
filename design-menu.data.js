@@ -2,8 +2,8 @@
 window.DESIGN_MENU = {
   "schema": "design-menu/1",
   "name": "Design Menu / 设计菜单",
-  "version": "3.6.0",
-  "skill_version": "3.6.0",
+  "version": "3.7.0",
+  "skill_version": "3.7.0",
   "generated_at": "2026-12-25",
   "prompt_format": "DM1",
   "page": "design-menu.html",
@@ -472,6 +472,12 @@ window.DESIGN_MENU = {
           "default": "solid"
         },
         {
+          "id": "workbench.command",
+          "family": "command",
+          "label": "命令面板",
+          "default": "overlay"
+        },
+        {
           "id": "workbench.list",
           "family": "table",
           "label": "任务列表",
@@ -480,7 +486,8 @@ window.DESIGN_MENU = {
       ],
       "defaults": {
         "workbench.action": "solid",
-        "workbench.list": "comfortable"
+        "workbench.list": "comfortable",
+        "workbench.command": "overlay"
       },
       "components": [
         "command",
@@ -2234,14 +2241,14 @@ window.DESIGN_MENU = {
           "id": "add.toast",
           "family": "toast",
           "label": "添加后消息",
-          "default": "success"
+          "default": "action"
         }
       ],
       "defaults": {
         "today.list": "handle",
         "today.add": "boxed",
         "task.menu": "menu",
-        "add.toast": "success"
+        "add.toast": "action"
       },
       "images": {
         "cover": "assets/menu/covers/APP-01.jpg",
@@ -6308,7 +6315,7 @@ window.DESIGN_MENU = {
   ],
   "component_system": {
     "schema": "design-menu-components/1",
-    "version": "3.6.0",
+    "version": "3.7.0",
     "updated": "2026-12-26",
     "source": "Workspace atlas CP-01…CP-20 + design-system.css; recipes classified by subagents.",
     "note": "Component families add a live component sandbox on top of each Design Menu card. Recipes are recommended component sets, not a literal inventory of the source website.",
@@ -7029,7 +7036,9 @@ window.DESIGN_MENU = {
           ],
           "a11y": [
             "容器用 role=status / aria-live=polite；错误可 assertive。",
-            "hover/focus 时暂停计时器，关闭按钮键盘可达。"
+            "hover/focus 时暂停计时器，关闭按钮键盘可达。",
+            "关闭与撤销是真实 button（命中区 ≥44×44），不是 aria-hidden 的 span。",
+            "失败用 role=alert，成功用 role=status；不能只换颜色不改文案。"
           ]
         },
         "design": {
@@ -7050,7 +7059,131 @@ window.DESIGN_MENU = {
             "preset": "MO-08",
             "trigger": "出现"
           }
-        ]
+        ],
+        "axes": {
+          "legacy": {
+            "success": [
+              "success",
+              "standard",
+              "close",
+              "single"
+            ],
+            "error": [
+              "error",
+              "standard",
+              "close",
+              "single"
+            ],
+            "action": [
+              "success",
+              "standard",
+              "undo",
+              "single"
+            ],
+            "stacked": [
+              "success",
+              "stack",
+              "close",
+              "single"
+            ],
+            "lozenge": [
+              "success",
+              "pill",
+              "close",
+              "single"
+            ],
+            "frosted": [
+              "success",
+              "frosted",
+              "close",
+              "single"
+            ]
+          },
+          "groups": [
+            {
+              "key": "semantics",
+              "label": "语义",
+              "default": "success",
+              "options": [
+                [
+                  "success",
+                  "成功"
+                ],
+                [
+                  "error",
+                  "失败"
+                ]
+              ]
+            },
+            {
+              "key": "display",
+              "label": "展示",
+              "default": "standard",
+              "options": [
+                [
+                  "standard",
+                  "标准"
+                ],
+                [
+                  "pill",
+                  "胶囊"
+                ],
+                [
+                  "stack",
+                  "叠放"
+                ],
+                [
+                  "frosted",
+                  "磨砂"
+                ]
+              ]
+            },
+            {
+              "key": "action",
+              "label": "动作",
+              "default": "close",
+              "options": [
+                [
+                  "none",
+                  "无动作"
+                ],
+                [
+                  "close",
+                  "关闭"
+                ],
+                [
+                  "undo",
+                  "撤销"
+                ]
+              ]
+            },
+            {
+              "key": "repeat",
+              "label": "重复触发",
+              "default": "single",
+              "options": [
+                [
+                  "single",
+                  "单次"
+                ],
+                [
+                  "merged",
+                  "合并计数"
+                ]
+              ]
+            }
+          ],
+          "class_map": {
+            "semantics.error": ".dmp-toast--error",
+            "display.pill": ".dmp-toast--pill",
+            "display.stack": ".dmp-toast--stack",
+            "display.frosted": ".dmp-toast--frosted",
+            "action.undo": ".dmp-toast--action-undo",
+            "repeat.merged": ".dmp-toast--merged"
+          },
+          "ui_caption": "语义 × 展示 × 动作 × 重复触发 · 一条消息只讲一件事；旧款式 ID 仍是同一组轴的别名。",
+          "ui_note": "只改当前槽位的消息：成功/失败决定图标与文案，标准/胶囊/叠放决定版面，关闭/撤销是真实按钮；缺省值就是旧的 success。"
+        }
       },
       {
         "id": "number",
@@ -7376,7 +7509,9 @@ window.DESIGN_MENU = {
           ],
           "a11y": [
             "输入框用 combobox 语义 + aria-activedescendant。",
-            "上下键/Enter/Esc 全可键盘完成。"
+            "上下键/Enter/Esc 全可键盘完成。",
+            "隐藏状态保留 aria-expanded=false；展开后焦点回到查询框。",
+            "位置、呼出与可见性是三个独立维度，不能用一个「款式」混在一起。"
           ]
         },
         "design": {
@@ -7398,7 +7533,126 @@ window.DESIGN_MENU = {
             "preset": "MO-12",
             "trigger": "呼出"
           }
-        ]
+        ],
+        "axes": {
+          "legacy": {
+            "overlay": [
+              "popover",
+              "both",
+              "hidden",
+              "list"
+            ],
+            "inline": [
+              "inline",
+              "both",
+              "hidden",
+              "list"
+            ],
+            "hero": [
+              "popover",
+              "both",
+              "hidden",
+              "hero"
+            ],
+            "sheet": [
+              "sheet",
+              "both",
+              "hidden",
+              "list"
+            ],
+            "twopane": [
+              "popover",
+              "both",
+              "hidden",
+              "twopane"
+            ]
+          },
+          "groups": [
+            {
+              "key": "placement",
+              "label": "位置",
+              "default": "popover",
+              "options": [
+                [
+                  "popover",
+                  "浮层"
+                ],
+                [
+                  "inline",
+                  "内嵌"
+                ],
+                [
+                  "sheet",
+                  "底板"
+                ]
+              ]
+            },
+            {
+              "key": "invoke",
+              "label": "呼出",
+              "default": "both",
+              "options": [
+                [
+                  "both",
+                  "按钮 + ⌘K"
+                ],
+                [
+                  "key",
+                  "仅 ⌘K"
+                ],
+                [
+                  "button",
+                  "仅按钮"
+                ]
+              ]
+            },
+            {
+              "key": "state",
+              "label": "状态",
+              "default": "hidden",
+              "options": [
+                [
+                  "hidden",
+                  "隐藏"
+                ],
+                [
+                  "open",
+                  "展开"
+                ]
+              ]
+            },
+            {
+              "key": "view",
+              "label": "结果视图",
+              "default": "list",
+              "options": [
+                [
+                  "list",
+                  "列表"
+                ],
+                [
+                  "twopane",
+                  "分栏预览"
+                ],
+                [
+                  "hero",
+                  "巨搜"
+                ]
+              ]
+            }
+          ],
+          "class_map": {
+            "placement.inline": ".dmp-command--inline",
+            "placement.sheet": ".dmp-command--sheet",
+            "invoke.key": ".dmp-command--invoke-key",
+            "invoke.button": ".dmp-command--invoke-button",
+            "state.open": ".dmp-command--open",
+            "view.twopane": ".dmp-command--twopane",
+            "view.hero": ".dmp-command--hero"
+          },
+          "ui_caption": "位置 × 呼出 × 状态 × 结果视图 · 「放在哪」和「怎么呼出」是两条独立的轴。",
+          "ui_note": "位置改版面（桌面浮层/内嵌/底部底板），呼出改入口（按钮与 ⌘K），状态是可见性，视图是结果的排布；换位置保留查询、活动结果与焦点。"
+        }
       },
       {
         "id": "otp",
@@ -8453,14 +8707,14 @@ window.DESIGN_MENU = {
             "id": "add.toast",
             "family": "toast",
             "label": "添加后消息",
-            "default": "success"
+            "default": "action"
           }
         ],
         "defaults": {
           "today.list": "handle",
           "today.add": "boxed",
           "task.menu": "menu",
-          "add.toast": "success"
+          "add.toast": "action"
         }
       },
       "APP-02": {

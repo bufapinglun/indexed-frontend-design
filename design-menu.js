@@ -36,9 +36,17 @@
   const byId = new Map(entries.map((e) => [e.id, e]));
   const sectionById = new Map((DATA.sections || []).map((s) => [s.id, s]));
   const rules = DATA.selection_rules || {};
+  // Home-card scenario lines + capability fallback copy (design-menu-usage.js).
+  const USAGE_COPY = window.DESIGN_MENU_USAGE || {};
+  const CAPABILITY_META = {
+    '实景可操作': { key: 'live', hint: '场景登记了可编辑槽位：可以直接试玩、勾选与换款。' },
+    '组件样本': { key: 'sample', hint: '按组件配方叠放的样本，不是完整场景，不能当作真实可编辑页。' },
+    '资料参考': { key: 'reference', hint: '版式、配色、字体与方法参考，不能试玩。' },
+  };
   const STORAGE_KEY = 'design-menu-v1';
   const COMPONENT_STORAGE_KEY = 'design-menu-components-v1';
   const SLOT_PICKS_STORAGE_KEY = 'design-menu-slot-picks-v1';
+  const SLOT_MOTION_STORAGE_KEY = 'design-menu-slot-motion-v1';
   const TUNING_STORAGE_KEY = 'design-menu-tuning-v2';
   const BROWSE_STATE_KEY = 'design-menu-browse-v3';
   const DEFAULT_VISIBLE = 999;
@@ -60,6 +68,7 @@
     componentCartSlots: {},
     componentPaletteCarry: [],
     slotPicks: {},
+    slotMotion: {},
     tuning: { density: 'comfortable', scale: 'standard' },
     sceneTasks: [],
     sceneBag: 0,
@@ -436,13 +445,14 @@
       button.setAttribute('aria-pressed', String(button.dataset.dmMotionLevel === level));
     }
     const reduced = studioPrefersReducedMotion();
+    const objectLabel = activeStudioFamily ? motionObjectLabel(activeStudioEntry, activeStudioSlot, activeStudioFamily) : '';
     for (const note of $$('[data-dm-motion-note]')) note.textContent = reduced
-      ? '系统已开启减弱动效，预览保持静态；文字与高亮仍会更新。'
-      : '强度只缩放已有反馈，不改变内容；↻ 重播当前组件的代表动效。';
+      ? `系统已开启减弱动效：${objectLabel ? `${objectLabel} · ` : ''}预览保持静态；文字与高亮仍会更新。`
+      : `强度只缩放已有反馈，不改变内容；↻ 重播当前${objectLabel ? `（${objectLabel}）` : ''}。`;
     for (const motionReplayNode of $$('[data-dm-motion-replay]')) {
       const motionReplay = motionReplayNode;
       motionReplay.disabled = reduced || !activeStudioFamily;
-      motionReplay.setAttribute('aria-label', activeStudioFamily ? `重播 ${familyOf(activeStudioFamily)?.name_zh || '当前组件'} 的动效` : '重播当前组件的动效');
+      motionReplay.setAttribute('aria-label', activeStudioFamily ? `重播 ${objectLabel || '当前组件'} 的动效` : '重播当前组件的动效');
     }
     for (const button of $$('[data-dm-replay]')) button.disabled = reduced;
   }
@@ -529,13 +539,37 @@
     }
     state.slotPicks = clean;
   }
+  function saveSlotMotion() {
+    try { localStorage.setItem(SLOT_MOTION_STORAGE_KEY, JSON.stringify({ version: 1, picks: state.slotMotion })); } catch {}
+  }
+  function loadSlotMotion() {
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(SLOT_MOTION_STORAGE_KEY) || 'null'); } catch {}
+    if (!raw || typeof raw !== 'object' || !raw.picks || typeof raw.picks !== 'object') return;
+    const clean = {};
+    for (const [entryId, incoming] of Object.entries(raw.picks)) {
+      if (!byId.has(entryId) || !incoming || typeof incoming !== 'object') continue;
+      for (const [slotId, rec] of Object.entries(incoming)) {
+        const slot = entrySlotMeta(entryId, slotId);
+        const family = slot ? familyOf(slot.family) : null;
+        if (!family || !rec || typeof rec !== 'object') continue;
+        const pick = (family.motions || []).find((item) => item.trigger === rec.trigger && item.preset === rec.preset);
+        if (!pick) continue;
+        const base = defaultMotionPick(family);
+        if (base && base.trigger === pick.trigger && base.preset === pick.preset) continue;
+        if (!clean[entryId]) clean[entryId] = {};
+        clean[entryId][slotId] = { trigger: pick.trigger, preset: pick.preset };
+      }
+    }
+    state.slotMotion = clean;
+  }
   function setComponentVariant(entryId, familyId, variantId, slotId) {
     const family = familyOf(familyId);
     const entry = byId.get(entryId);
     if (!family || !entry || !(entry.components || []).includes(familyId)) return;
     const variant = dm2VariantMeta(family, variantId);
     if (!variant) return;
-    if (activeStudioEntry === entryId && activeReplayCleanup) activeReplayCleanup();
+    if (activeStudioEntry === entryId) cancelAllMotionReplays();
     const focusedVariant = document.activeElement instanceof Element && document.activeElement.matches('[data-dm-variant]')
       ? document.activeElement.dataset.dmVariant
       : null;
@@ -622,7 +656,7 @@
   let sceneTaskSeq = 0;
   function sceneTaskById(id) { return state.sceneTasks.find((task) => task.id === id) || null; }
   function sceneRedraw(options = {}) {
-    if (activeReplayCleanup) activeReplayCleanup();
+    cancelAllMotionReplays();
     if (!activeStudioEntry || !previewHost) return;
     const previousScroll = studioViewport ? studioViewport.scrollTop : 0;
     renderStudioPreview(activeStudioEntry);
@@ -652,6 +686,7 @@
     state.sceneOpenMenu = null;
     state.sceneToast = '已添加一件小事';
     sceneRedraw({ message: `已添加：${text.slice(0, 80)}`, focusSelector: '[data-dmp-task-input]' });
+    playSlotEventMotion('add.toast', '出现');
   }
   function sceneToggleTask(id) {
     const task = sceneTaskById(id);
@@ -728,6 +763,7 @@
     state.sceneBought = true;
     state.sceneToast = `已加入购物袋 · 共 ${state.sceneBag} 件`;
     sceneRedraw({ message: '已加入购物袋。', focusSelector: '[data-dmp-action="buy"]' });
+    playSlotEventMotion('buy.toast', '出现');
   }
   function setMobileSheet(mode, options = {}) {
     if (!studioShell) return;
@@ -992,6 +1028,8 @@
       entry.source_url, entry.category,
       ...(entry.keywords || []), ...(entry.signatures || []), ...(entry.when_to_use || []), ...(entry.avoid || []),
     ];
+    const usageCopy = USAGE_COPY[entry.id];
+    if (usageCopy) parts.push(usageCopy.usage, usageCopy.capability);
     if (entry.palette) parts.push(...entry.palette.map((p) => `${p.role} ${p.label} ${p.hex}`));
     if (entry.type) parts.push(entry.type.display, entry.type.body, entry.type.fallback, entry.type.scale_note);
     if (entry.display) parts.push(entry.display, entry.body, entry.fallback, entry.scale_note);
@@ -1055,7 +1093,7 @@
       </button>`;
     }).join('');
     componentHits.innerHTML = `<div class="dm-comp-hits">
-      <div class="dm-comp-hits__head"><p class="ds-eyebrow">COMPONENT HITS</p><h2 class="ds-type-title-sm">先直接找到组件</h2><p class="ds-type-caption">点开会在 Studio 里定位这一块；下方同时列出用到它的卡片。</p></div>
+      <div class="dm-comp-hits__head"><h2 class="ds-type-title-sm">先直接找到组件</h2><p class="ds-type-caption">点开会在 Studio 里定位这一块；下方同时列出用到它的卡片。</p></div>
       <div class="dm-comp-hits__list">${cards}</div>
     </div>`;
     componentHits.hidden = false;
@@ -1165,6 +1203,50 @@
     return first.length > 46 ? `${first.slice(0, 45)}…` : first;
   }
 
+  // Capability is derived from the scene registry (the scene must also expose
+  // real editable slots), never from a per-card hardcode. The usage mapping's
+  // capability is only used when DesignStudio has not loaded.
+  function capabilityOf(entry) {
+    const studio = window.DesignStudio;
+    if (studio && typeof studio.sceneKind === 'function') {
+      const kind = studio.sceneKind(entry);
+      const capabilities = kind && typeof studio.sceneCapabilities === 'function'
+        ? studio.sceneCapabilities(entry)
+        : [];
+      if (kind && capabilities.includes('slots')) return '实景可操作';
+      if (entry.section === 'web' || entry.section === 'app') return '组件样本';
+      return '资料参考';
+    }
+    const mapped = USAGE_COPY[entry.id] && USAGE_COPY[entry.id].capability;
+    if (mapped && CAPABILITY_META[mapped]) return mapped;
+    return entry.section === 'web' || entry.section === 'app' ? '组件样本' : '资料参考';
+  }
+
+  function usageOf(entry) {
+    const mapped = USAGE_COPY[entry.id];
+    return mapped && mapped.usage ? mapped.usage : cardDifference(entry);
+  }
+
+  // Guard the hierarchy counts (4 / 37 / 37) against the QA copy mapping, so a
+  // scene-registry regression cannot silently promote sample cards to live.
+  function auditCapabilities() {
+    const counts = { '实景可操作': 0, '组件样本': 0, '资料参考': 0 };
+    const mismatches = [];
+    for (const entry of entries) {
+      const derived = capabilityOf(entry);
+      counts[derived] = (counts[derived] || 0) + 1;
+      const mapped = USAGE_COPY[entry.id] && USAGE_COPY[entry.id].capability;
+      if (mapped && mapped !== derived) mismatches.push(entry.id);
+    }
+    const audit = {
+      counts,
+      mismatches,
+      liveIds: entries.filter((entry) => capabilityOf(entry) === '实景可操作').map((entry) => entry.id),
+    };
+    window.__dmCapabilityAudit = audit;
+    return audit;
+  }
+
   function renderCard(entry) {
     const card = el('article', 'dm-card dm-card--v3');
     card.dataset.dmId = entry.id;
@@ -1186,10 +1268,21 @@
     card.appendChild(media);
 
     const body = el('div', 'dm-card__body');
+    const capability = capabilityOf(entry);
+    const capabilityMeta = CAPABILITY_META[capability] || CAPABILITY_META['资料参考'];
+    const meta = el('div', 'dm-card__meta');
+    const cap = el('span', `dm-card__cap dm-card__cap--${capabilityMeta.key}`, capability);
+    cap.dataset.dmCapability = capability;
+    cap.title = capabilityMeta.hint;
+    meta.appendChild(cap);
+    body.appendChild(meta);
     const title = el('h3', 'ds-type-title-sm dm-card__title', entry.name_zh);
     title.id = `dm-title-${entry.id}`;
     body.appendChild(title);
-    body.appendChild(el('p', 'ds-type-caption dm-card__difference', cardDifference(entry)));
+    body.appendChild(el('p', 'ds-type-body-sm dm-card__difference', usageOf(entry)));
+    const spacer = el('span', 'dm-card__spacer');
+    spacer.setAttribute('aria-hidden', 'true');
+    body.appendChild(spacer);
     const add = el('button', 'ds-btn ds-btn--secondary dm-card__add', '＋ 加入');
     add.type = 'button';
     add.dataset.dmAdd = entry.id;
@@ -1202,7 +1295,7 @@
 
   function renderSections() {
     sectionsRoot.replaceChildren();
-    DATA.sections.forEach((section, index) => {
+    DATA.sections.forEach((section) => {
       const items = sectionEntries.get(section.id) || [];
       if (!items.length) return;
       const sectionEl = el('section', 'ds-section dm-section');
@@ -1210,13 +1303,10 @@
       sectionEl.setAttribute('aria-labelledby', `dm-sec-title-${section.id}`);
       const container = el('div', 'ds-container');
       const head = el('div', 'dm-section__head');
-      const eyebrow = `${String(index + 1).padStart(2, '0')} · ${(section.label_en || section.id).toUpperCase()}`;
-      head.appendChild(el('p', 'ds-eyebrow', eyebrow));
       const titleRow = el('div', 'dm-section__title-row');
       const title = el('h2', 'ds-type-headline', section.label);
       title.id = `dm-sec-title-${section.id}`;
       titleRow.appendChild(title);
-      titleRow.appendChild(el('p', 'ds-type-caption', `共 ${items.length} 张`));
       head.appendChild(titleRow);
       head.appendChild(el('p', 'ds-type-body ds-prose ds-muted dm-section__desc', section.description || ''));
       let limit = `最多选 ${maxForSection(section.id)} 张。`;
@@ -1232,7 +1322,7 @@
       }
       container.appendChild(head);
 
-      const grid = el('div', 'dm-section__grid ds-mt-32');
+      const grid = el('div', 'dm-section__grid');
       grid.id = `dm-grid-${section.id}`;
       for (const entry of items) grid.appendChild(renderCard(entry));
       container.appendChild(grid);
@@ -1992,15 +2082,17 @@
     const slotReset = slotId ? `<button class="dm-insp__reset" type="button" data-dm-slot-reset="${escHtml(slotId)}"${slotPick ? '' : ' hidden'}>↶ 恢复继承</button>` : '';
     const refs = (family.refs || []).map((ref) => `<a class="dm-comp__ref-link" href="${escHtml(ref.url)}" target="_blank" rel="noopener noreferrer" aria-label="${escHtml(ref.name)} 参考实现：${escHtml(ref.note || '')}" title="${escHtml(ref.note || '')}">${escHtml(ref.name)} ↗</a>`).join('');
     const motionTriggers = motionTriggersOf(family);
-    const selectedMotionTrigger = motionTriggers.includes(motionTriggerChoice) ? motionTriggerChoice : (motionTriggers[0] || '');
+    const motionChoice = effectiveMotionChoice(entry.id, slotId, family);
+    const selectedMotionTrigger = motionTriggers.includes(motionChoice.trigger) ? motionChoice.trigger : (motionTriggers[0] || '');
     const selectedMotionPick = motionPickForTrigger(family, selectedMotionTrigger);
     const selectedMotionMeta = selectedMotionPick ? motionPresetOf(selectedMotionPick.preset) : null;
+    const localMotion = slotId ? slotMotionOverride(entry.id, slotId) : null;
     const motionRows = (family.motions || []).map(({ preset, trigger }) => {
       const meta = motionPresetOf(preset);
       return `<li class="dm-insp__motion"><div><span class="dm-insp__motion-name">${escHtml(preset)} ${escHtml(meta.name || '')} <span class="dm-insp__source">本站实现</span></span><span class="dm-insp__motion-timing">${escHtml(meta.timing || '')} · ${escHtml(trigger || '')}</span></div><button class="dm-insp__replay" type="button" data-dm-replay="${escHtml(preset)}" aria-label="重播 ${escHtml(family.name_zh)} 的 ${escHtml(meta.name || preset)}">↻ 重播</button></li>`;
     }).join('');
     const motionTriggerUI = motionTriggers.length && selectedMotionPick
-      ? `<div class="dm-insp__triggerrow"><label class="dm-insp__triggerlabel" for="dm-motion-trigger">触发事件</label><select class="dm-insp__triggerselect" id="dm-motion-trigger" data-dm-motion-trigger>${motionTriggers.map((trigger) => `<option value="${escHtml(trigger)}"${trigger === selectedMotionTrigger ? ' selected' : ''}>${escHtml(trigger)}</option>`).join('')}</select><button class="dm-insp__trial" type="button" data-dm-motion-trial>▶ 试用这个触发</button></div><p class="ds-type-caption dm-insp__triggernote" data-dm-motion-trial-note>试用：${escHtml(selectedMotionTrigger)} → ${escHtml(selectedMotionPick.preset)} ${escHtml(selectedMotionMeta.name || '')} · ${escHtml(selectedMotionMeta.timing || '')}</p>`
+      ? `<div class="dm-insp__triggerrow"><label class="dm-insp__triggerlabel" for="dm-motion-trigger">触发事件</label><select class="dm-insp__triggerselect" id="dm-motion-trigger" data-dm-motion-trigger>${motionTriggers.map((trigger) => `<option value="${escHtml(trigger)}"${trigger === selectedMotionTrigger ? ' selected' : ''}>${escHtml(trigger)}</option>`).join('')}</select><button class="dm-insp__trial" type="button" data-dm-motion-trial>▶ 试用这个触发</button>${slotId ? `<button class="dm-insp__replay" type="button" data-dm-motion-inherit${localMotion ? '' : ' hidden'}>沿用全局</button>` : ''}</div><p class="ds-type-caption dm-insp__triggernote" data-dm-motion-trial-note>试用：${escHtml(selectedMotionTrigger)} → ${escHtml(selectedMotionPick.preset)} ${escHtml(selectedMotionMeta.name || '')} · ${escHtml(selectedMotionMeta.timing || '')}</p><p class="ds-type-caption dm-insp__triggernote" data-dm-motion-scope-note>${localMotion ? `本对象覆盖：${escHtml(selectedMotionTrigger)} → ${escHtml(selectedMotionPick.preset)}；其他位置沿用全局。` : `沿用全局：${escHtml(selectedMotionTrigger)} → ${escHtml(selectedMotionPick.preset)}${slotId ? '；改成另一个触发只影响当前对象。' : '（无槽位 · 本族唯一样本）。'}`}</p><p class="ds-type-caption dm-insp__triggernote" data-dm-motion-missing hidden></p>`
       : '';
     const motionEvidence = entry.motion ? (/静态推断|未核实|未验证|可推断|推断/.test(String(entry.motion)) ? '静态推断' : '采集观察') : '';
     const motionNote = entry.motion ? `<p class="ds-type-caption dm-insp__motion-note" data-dm-motion-evidence="${motionEvidence}"><span class="dm-insp__source">${motionEvidence}</span> 整卡动效气质：${escHtml(String(entry.motion).replace(/^静态推断[：:]\s*/, ''))}</p>` : '';
@@ -2102,9 +2194,45 @@
           </dl>
         </section>
       </div>`;
+    studioInspector.dataset.dmMotionScope = slotId ? (localMotion ? 'local' : 'inherit') : 'family';
     if (studioPrefersReducedMotion()) {
       for (const button of $$('[data-dm-replay]', studioInspector)) button.disabled = true;
     }
+  }
+
+  // The slot id only applies to the family currently shown in the inspector.
+  function inspectedMotionSlot(familyId) {
+    if (!activeStudioSlot || !activeStudioEntry) return '';
+    const meta = entrySlotMeta(activeStudioEntry, activeStudioSlot);
+    return meta && meta.family === (familyId || activeStudioFamily) ? activeStudioSlot : '';
+  }
+
+  // Patch the trigger-row text/state after a select change without rebuilding
+  // the inspector (keeps focus on the select).
+  function updateMotionChoiceUI() {
+    if (!studioInspector || !activeStudioEntry || !activeStudioFamily) return;
+    const family = familyOf(activeStudioFamily);
+    const triggers = motionTriggersOf(family);
+    if (!triggers.length) return;
+    const slotId = inspectedMotionSlot(activeStudioFamily);
+    const choice = effectiveMotionChoice(activeStudioEntry, activeStudioSlot, family);
+    const pick = motionPickForTrigger(family, choice.trigger);
+    if (!pick) return;
+    const meta = motionPresetOf(pick.preset);
+    const select = studioInspector.querySelector('[data-dm-motion-trigger]');
+    if (select && triggers.includes(choice.trigger)) select.value = choice.trigger;
+    const note = studioInspector.querySelector('[data-dm-motion-trial-note]');
+    if (note) note.textContent = `试用：${choice.trigger} → ${pick.preset} ${meta.name || ''} · ${meta.timing || ''}`;
+    const local = slotId ? slotMotionOverride(activeStudioEntry, slotId) : null;
+    const scope = studioInspector.querySelector('[data-dm-motion-scope-note]');
+    if (scope) scope.textContent = local
+      ? `本对象覆盖：${choice.trigger} → ${pick.preset}；其他位置沿用全局。`
+      : `沿用全局：${choice.trigger} → ${pick.preset}${slotId ? '；改成另一个触发只影响当前对象。' : '（无槽位 · 本族唯一样本）。'}`;
+    const inherit = studioInspector.querySelector('[data-dm-motion-inherit]');
+    if (inherit) inherit.hidden = !local;
+    studioInspector.dataset.dmMotionScope = slotId ? (local ? 'local' : 'inherit') : 'family';
+    const missing = studioInspector.querySelector('[data-dm-motion-missing]');
+    if (missing) missing.hidden = true;
   }
 
   function renderBlockIndex(entryId) {
@@ -2164,7 +2292,7 @@
   function selectStudioBlock(familyId, options = {}) {
     const entry = activeStudioEntry ? byId.get(activeStudioEntry) : null;
     if (!entry || !(entry.components || []).includes(familyId)) return;
-    if (activeReplayCleanup) activeReplayCleanup();
+    cancelAllMotionReplays();
     let nextSlot = options.slot || null;
     if (!nextSlot && previewHost) {
       const target = previewHost.querySelector(`[data-dmp-family="${familyId}"]`);
@@ -2416,8 +2544,11 @@
   }
 
   let replayCursor = 0;
-  let activeReplayCleanup = null;
   let motionTriggerChoice = '';
+  // One cleanup record per animated element. A new replay on the same element
+  // replaces only that element's record; other objects keep their animation.
+  const motionReplays = new Map();
+  let lastHoverMotionTarget = null;
 
   function motionTriggersOf(family) {
     return [...new Set(((family && family.motions) || []).map((item) => item.trigger).filter(Boolean))];
@@ -2428,19 +2559,135 @@
     return presets.find((item) => item.trigger === trigger) || presets[0] || null;
   }
 
-  function replayBlockMotion(familyId, presetId) {
-    if (studioPrefersReducedMotion() || !previewHost) return false;
-    const block = previewHost.querySelector(`[data-dmp-family="${familyId}"]`);
-    if (!block) return false;
-    const preset = motionPresetOf(presetId);
-    if (presetId === 'MO-10') {
-      const track = block.querySelector('.dmp-carousel__track,.dmp-stackcards,.dmp-coverd');
-      if (track) {
-        const style = getComputedStyle(document.documentElement);
-        track.animate([{ transform: 'translateX(var(--space-8))' }, { transform: 'translateX(var(--space-0))' }], { duration: 200 * motionTimeScale(), easing: style.getPropertyValue('--ease-standard').trim() || 'ease' });
-        return true;
-      }
+  function defaultMotionPick(family) {
+    return ((family && family.motions) || [])[0] || null;
+  }
+
+  // Short object labels for feedback, derived from the slot/action context.
+  // NEVER reuse a family-level label for a slot: footer.buy stays 页脚购买.
+  const MOTION_SLOT_WORDS = {
+    hero: '首屏', footer: '页脚', below: '下屏', price: '价格', buy: '购买', carousel: '轮播',
+    toast: '消息', action: '操作', list: '列表', field: '输入', menu: '菜单', add: '添加',
+    today: '今日', task: '任务', workbench: '工作台', split: '分栏', command: '命令', query: '查询',
+    sort: '排序', edit: '编辑', detail: '详情', sheet: '面板', dialog: '弹窗', step: '步骤',
+    form: '表单', nav: '导航', header: '页头', sidebar: '侧栏', primary: '主', secondary: '次',
+  };
+  const MOTION_TRIGGER_SLUGS = {
+    '按下': 'press', '悬停': 'hover', '出现': 'appear', '数值变化': 'value-change', '滑动': 'slide',
+    '聚焦': 'focus', '打开': 'open', '呼出': 'open', '进入': 'enter', '拖动': 'drag', '拖入': 'drop',
+    '定位': 'locate', '输入': 'type', '选择': 'select', '切换': 'switch', '状态变化': 'state-change',
+  };
+
+  function motionTriggerSlug(trigger) {
+    return MOTION_TRIGGER_SLUGS[trigger] || String(trigger || '').replace(/\s+/g, '-');
+  }
+
+  function motionObjectLabel(entryId, slotId, familyId) {
+    if (slotId) {
+      const short = String(slotId).split('.').map((part) => part.split(/[-_]+/).map((token) => MOTION_SLOT_WORDS[token] || token).join('')).join('');
+      if (short) return short;
+      const entry = entryId ? byId.get(entryId) : null;
+      const label = entry ? slotLabel(entry, slotId) : '';
+      if (label && label !== slotId) return label;
     }
+    const family = familyOf(familyId);
+    return (family && family.name_zh) || '当前对象';
+  }
+
+  function slotMotionOverride(entryId, slotId) {
+    if (!entryId || !slotId) return null;
+    const rec = state.slotMotion[entryId] && state.slotMotion[entryId][slotId];
+    if (!rec) return null;
+    const meta = entrySlotMeta(entryId, slotId);
+    const family = meta ? familyOf(meta.family) : null;
+    if (!family) return null;
+    const pick = (family.motions || []).find((item) => item.trigger === rec.trigger && item.preset === rec.preset);
+    if (!pick) return null;
+    const base = defaultMotionPick(family);
+    if (base && base.trigger === pick.trigger && base.preset === pick.preset) return null;
+    return { trigger: pick.trigger, preset: pick.preset };
+  }
+
+  function effectiveMotionChoice(entryId, slotId, family) {
+    const local = slotMotionOverride(entryId, slotId);
+    if (local) return { trigger: local.trigger, preset: local.preset, local: true };
+    const triggers = motionTriggersOf(family);
+    if (!slotId && triggers.includes(motionTriggerChoice)) {
+      const pick = motionPickForTrigger(family, motionTriggerChoice);
+      if (pick) return { trigger: pick.trigger, preset: pick.preset, local: false };
+    }
+    const pick = defaultMotionPick(family);
+    return pick ? { trigger: pick.trigger, preset: pick.preset, local: false } : { trigger: '', preset: '', local: false };
+  }
+
+  // Per-slot motion intent is UI state, not a variant pick: default is inherit,
+  // only a non-default trigger/preset pair is stored (and later exported).
+  function setSlotMotionChoice(entryId, slotId, trigger) {
+    if (!entryId || !slotId) return false;
+    const meta = entrySlotMeta(entryId, slotId);
+    const family = meta ? familyOf(meta.family) : null;
+    const pick = family ? (family.motions || []).find((item) => item.trigger === trigger) : null;
+    if (!family || !pick) return false;
+    const base = defaultMotionPick(family);
+    if (!state.slotMotion[entryId]) state.slotMotion[entryId] = {};
+    if (base && base.trigger === pick.trigger && base.preset === pick.preset) delete state.slotMotion[entryId][slotId];
+    else state.slotMotion[entryId][slotId] = { trigger: pick.trigger, preset: pick.preset };
+    if (!Object.keys(state.slotMotion[entryId]).length) delete state.slotMotion[entryId];
+    saveSlotMotion();
+    return true;
+  }
+
+  function inheritSlotMotion(entryId, slotId) {
+    if (!entryId || !slotId || !state.slotMotion[entryId] || !state.slotMotion[entryId][slotId]) return false;
+    delete state.slotMotion[entryId][slotId];
+    if (!Object.keys(state.slotMotion[entryId]).length) delete state.slotMotion[entryId];
+    saveSlotMotion();
+    return true;
+  }
+
+  function activeSlotMotionOverrides() {
+    const baseId = state.selection.primary;
+    if (!baseId) return [];
+    const base = byId.get(baseId);
+    if (!base) return [];
+    const slots = window.DesignMenuDM2 && window.DesignMenuDM2.listSlots
+      ? window.DesignMenuDM2.listSlots(baseId, state.selection.layout, { menu: DATA })
+      : (base.slots || []);
+    const out = [];
+    for (const slot of slots) {
+      const rec = slotMotionOverride(baseId, slot.id);
+      if (!rec) continue;
+      const family = familyOf(slot.family);
+      const meta = motionPresetOf(rec.preset);
+      out.push({
+        entryId: baseId, slotId: slot.id, family: slot.family,
+        atlas: family ? family.atlas_id : '', trigger: rec.trigger,
+        slug: motionTriggerSlug(rec.trigger), preset: rec.preset, name: meta.name || rec.preset,
+      });
+    }
+    return out;
+  }
+
+  // The single target resolver for replay / trial / single-preset replay /
+  // reduced-motion state / real events. A slot is always matched exactly with
+  // CSS.escape; only a slotless, family-unique sample may fall back to family.
+  function motionBlockFor(entryId, slotId, familyId) {
+    if (!previewHost) return { block: null, code: 'no-preview' };
+    const root = previewHost.querySelector('[data-dmp-entry]');
+    if (!root) return { block: null, code: 'no-preview' };
+    if (entryId && root.dataset.dmpEntry && root.dataset.dmpEntry !== entryId) return { block: null, code: 'other-entry' };
+    if (slotId) {
+      const block = previewHost.querySelector(`[data-dmp-family="${CSS.escape(familyId)}"][data-dmp-slot="${CSS.escape(slotId)}"]`);
+      return block ? { block } : { block: null, code: 'missing-slot' };
+    }
+    const blocks = $$(`[data-dmp-family="${CSS.escape(familyId)}"]`, previewHost);
+    if (blocks.length === 1) return { block: blocks[0] };
+    return { block: null, code: blocks.length > 1 ? 'ambiguous-family' : 'missing-family' };
+  }
+
+  function motionTargetNode(block, presetId) {
+    if (!block) return null;
+    if (presetId === 'MO-10') return block.querySelector('.dmp-carousel__track,.dmp-stackcards,.dmp-coverd') || block.querySelector('.dmp-block__canvas') || block;
     let target = null;
     if (presetId === 'MO-05') target = block.querySelector('.dmp-timeline,.dmp-tablewrap,.dmp-command__list,.dmp-bars') || block.querySelector('.dmp-block__canvas') || block;
     else if (presetId === 'MO-09') target = block.querySelector('.dmp-metric__value,.dmp-ring__value,.dmp-summaryring__ring strong,.dmp-summary__card strong') || block.querySelector('.dmp-block__canvas');
@@ -2451,49 +2698,174 @@
     else if (presetId === 'MO-07') target = block.querySelector('.dmp-card,.dmp-tile,.dmp-btn--primary') || block.querySelector('.dmp-block__canvas');
     else if (presetId === 'MO-14') target = block.querySelector('.dmp-otp__cell.is-on,.dmp-field__placeholder') || block.querySelector('.dmp-block__canvas');
     else target = block.querySelector('.dmp-block__canvas') || block;
-    if (!target) return false;
-    if (activeReplayCleanup) activeReplayCleanup();
-    const classes = String(preset.motionClass || '').split(/\s+/).filter(Boolean);
+    return target || null;
+  }
+
+  function resolveMotionTarget(input = {}) {
+    const entryId = input.entryId || activeStudioEntry;
+    const familyId = input.familyId || activeStudioFamily;
+    const slotId = Object.prototype.hasOwnProperty.call(input, 'slotId') ? input.slotId : activeStudioSlot;
+    const family = familyOf(familyId);
+    const result = {
+      ok: false, code: '', message: '', entryId: entryId || null, slotId: slotId || null,
+      familyId: familyId || null, trigger: '', presetId: '', label: motionObjectLabel(entryId, slotId, familyId),
+      block: null, target: null, local: false,
+    };
+    if (!family) { result.code = 'unknown-family'; result.message = '这个对象还没有可用的动效。'; return result; }
+    const located = motionBlockFor(entryId, slotId, familyId);
+    if (!located.block) {
+      result.code = located.code || 'missing';
+      result.message = result.code === 'ambiguous-family' ? '这个家族有多个对象，请先选中具体对象。' : '该对象尚未出现';
+      return result;
+    }
+    const triggers = motionTriggersOf(family);
+    let trigger = input.trigger && triggers.includes(input.trigger) ? input.trigger : '';
+    let presetId = input.presetId || '';
+    const local = slotId ? slotMotionOverride(entryId, slotId) : null;
+    if (!trigger) trigger = local ? local.trigger : effectiveMotionChoice(entryId, slotId, family).trigger;
+    if (!presetId) presetId = local && local.trigger === trigger ? local.preset : ((motionPickForTrigger(family, trigger) || {}).preset || '');
+    if (!trigger && presetId) {
+      const paired = (family.motions || []).find((item) => item.preset === presetId);
+      if (paired) trigger = paired.trigger;
+    }
+    if (!presetId) { result.code = 'no-preset'; result.message = '这个对象还没有可重播的动效预设。'; return result; }
+    result.trigger = trigger;
+    result.presetId = presetId;
+    result.local = !!local;
+    result.block = located.block;
+    result.target = motionTargetNode(located.block, presetId);
+    if (!result.target) { result.code = 'missing-target'; result.message = '该对象尚未出现'; return result; }
+    result.ok = true;
+    return result;
+  }
+
+  function motionSentence(resolved) {
+    const meta = motionPresetOf(resolved.presetId);
+    let sentence = `${resolved.label} · ${resolved.trigger || '直接'} · ${resolved.presetId}${meta.name ? ` ${meta.name}` : ''}`;
+    if (resolved.slotId) {
+      const entry = resolved.entryId ? byId.get(resolved.entryId) : null;
+      const longLabel = entry ? slotLabel(entry, resolved.slotId) : '';
+      const tail = [resolved.slotId, longLabel && longLabel !== resolved.label ? longLabel : ''].filter(Boolean).join(' · ');
+      if (tail) sentence += `（${tail}）`;
+    }
+    return sentence;
+  }
+
+  function stopMotionReplay(target) {
+    const record = target && motionReplays.get(target);
+    if (record) record.stop();
+  }
+
+  function cancelAllMotionReplays() {
+    for (const record of [...motionReplays.values()]) record.stop();
+    motionReplays.clear();
+  }
+
+  // Replaces only the previous replay on THIS target. Cleanup removes the
+  // preset classes, clears the timer/listener and settles any transition that
+  // the class removal created, so no transform is left behind.
+  function playResolvedMotion(resolved) {
+    if (!resolved || !resolved.ok || !resolved.target || studioPrefersReducedMotion()) return false;
+    const target = resolved.target;
+    const previous = motionReplays.get(target);
+    if (previous) previous.stop();
+    const presetId = resolved.presetId;
+    const preset = motionPresetOf(presetId);
+    const classes = presetId === 'MO-10' ? [] : String(preset.motionClass || '').split(/\s+/).filter(Boolean);
+    const style = getComputedStyle(document.documentElement);
+    const record = {
+      target, presetId, animation: null, timer: 0, onEnd: null, alive: true,
+      stop() {
+        if (!record.alive) return;
+        record.alive = false;
+        window.clearTimeout(record.timer);
+        if (record.onEnd) target.removeEventListener('animationend', record.onEnd);
+        if (record.animation) { try { record.animation.cancel(); } catch {} }
+        const before = new Set(target.getAnimations());
+        target.classList.remove(...classes, 'is-demo', 'is-playing');
+        for (const anim of target.getAnimations()) {
+          if (before.has(anim)) continue;
+          try { anim.finish(); } catch {}
+        }
+        if (motionReplays.get(target) === record) motionReplays.delete(target);
+      },
+    };
+    motionReplays.set(target, record);
+    if (presetId === 'MO-10') {
+      const duration = 200 * motionTimeScale();
+      const animation = target.animate(
+        [{ transform: 'translateX(var(--space-8))' }, { transform: 'translateX(var(--space-0))' }],
+        { duration, easing: style.getPropertyValue('--ease-standard').trim() || 'ease' },
+      );
+      record.animation = animation;
+      animation.addEventListener('finish', () => record.stop());
+      record.timer = window.setTimeout(() => record.stop(), duration + 100);
+      return true;
+    }
     target.classList.remove(...classes, 'is-demo', 'is-playing');
     void target.offsetWidth;
     if (presetId === 'MO-05') target.classList.add('mo-stagger', 'is-playing');
     else if (classes.length) target.classList.add(...classes, 'is-demo');
-    window.clearTimeout(target.__dmReplayTimer);
-    if (target.__dmReplayCleanup) target.removeEventListener('animationend', target.__dmReplayCleanup);
-    const cleanupReplay = () => {
-      window.clearTimeout(target.__dmReplayTimer);
-      target.classList.remove(...classes, 'is-demo', 'is-playing');
-      target.removeEventListener('animationend', onReplayEnd);
-      target.__dmReplayCleanup = null;
-      if (activeReplayCleanup === cleanupReplay) activeReplayCleanup = null;
-    };
-    const onReplayEnd = (event) => { if (event.target === target) cleanupReplay(); };
-    target.__dmReplayCleanup = onReplayEnd;
-    activeReplayCleanup = cleanupReplay;
-    target.addEventListener('animationend', onReplayEnd);
-    target.__dmReplayTimer = window.setTimeout(cleanupReplay, 1000);
+    else { record.stop(); return false; }
+    record.onEnd = (event) => { if (event.target === target) record.stop(); };
+    target.addEventListener('animationend', record.onEnd);
+    record.timer = window.setTimeout(() => record.stop(), 1000);
     return true;
+  }
+
+  function showMotionMissing(resolved) {
+    const idText = resolved && resolved.slotId ? `（${resolved.slotId}）` : '';
+    const label = resolved && resolved.label ? resolved.label : '这个对象';
+    const ambiguous = resolved && resolved.code === 'ambiguous-family';
+    const missing = studioInspector && studioInspector.querySelector('[data-dm-motion-missing]');
+    if (missing) {
+      missing.hidden = false;
+      missing.textContent = ambiguous
+        ? `${resolved.message} ${label} 未播放。`
+        : `该对象尚未出现：${label}${idText}。可点「▶ 试用这个触发」模拟一次，不会改播其他对象。`;
+    }
+    if (studioLive) studioLive.textContent = ambiguous
+      ? `${resolved.message} ${label} 未播放。`
+      : `该对象尚未出现：${label}${idText} · 可试用/模拟这个触发，不会改播其他对象。`;
   }
 
   function replayCurrentMotion() {
     if (!activeStudioFamily || !activeStudioEntry) return;
     const family = familyOf(activeStudioFamily);
-    const presets = (family && family.motions) || [];
-    if (!presets.length) {
+    const choice = effectiveMotionChoice(activeStudioEntry, activeStudioSlot, family);
+    if (!choice.preset) {
       if (studioLive) studioLive.textContent = '这个组件还没有可重播的动效预设。';
       return;
     }
-    const pick = presets[0];
-    const preset = motionPresetOf(pick.preset);
-    if (replayBlockMotion(activeStudioFamily, pick.preset) && studioLive) {
-      studioLive.textContent = `重播 ${preset.id} ${preset.name || ''}`;
+    const resolved = resolveMotionTarget({ entryId: activeStudioEntry, slotId: activeStudioSlot, familyId: activeStudioFamily, trigger: choice.trigger, presetId: choice.preset });
+    if (!resolved.ok) { showMotionMissing(resolved); return; }
+    if (studioPrefersReducedMotion()) {
+      resolved.block.dataset.dmMotionTrial = `${resolved.presetId}:${resolved.trigger}`;
+      if (studioLive) studioLive.textContent = `减弱动效：${motionSentence(resolved)} 立即呈现最终状态，无动画。`;
+      return;
     }
+    if (playResolvedMotion(resolved) && studioLive) studioLive.textContent = `重播当前：${motionSentence(resolved)}`;
   }
 
-  function nudgeNumberTrialValue() {
-    if (!previewHost) return false;
-    const block = previewHost.querySelector(`[data-dmp-family="number"]`);
-    const valueNode = block && block.querySelector('.dmp-metric__value,.dmp-ring__value,.dmp-summaryring__ring strong,.dmp-summary__card strong');
+  function replayPresetMotion(presetId) {
+    if (!activeStudioFamily || !activeStudioEntry) return;
+    const family = familyOf(activeStudioFamily);
+    const paired = ((family && family.motions) || []).find((item) => item.preset === presetId);
+    const trigger = paired ? paired.trigger : effectiveMotionChoice(activeStudioEntry, activeStudioSlot, family).trigger;
+    const resolved = resolveMotionTarget({ entryId: activeStudioEntry, slotId: activeStudioSlot, familyId: activeStudioFamily, trigger, presetId });
+    if (!resolved.ok) { showMotionMissing(resolved); return; }
+    if (studioPrefersReducedMotion()) {
+      resolved.block.dataset.dmMotionTrial = `${resolved.presetId}:${resolved.trigger}`;
+      if (studioLive) studioLive.textContent = `减弱动效：${motionSentence(resolved)} 立即呈现最终状态，无动画。`;
+      return;
+    }
+    if (playResolvedMotion(resolved) && studioLive) studioLive.textContent = `重播：${motionSentence(resolved)}`;
+  }
+
+  function nudgeNumberTrialValue(block) {
+    const root = block || previewHost;
+    if (!root) return false;
+    const valueNode = root.querySelector('.dmp-metric__value,.dmp-ring__value,.dmp-summaryring__ring strong,.dmp-summary__card strong');
     if (!valueNode) return false;
     const before = String(valueNode.textContent || '').trim();
     const match = before.match(/-?\d[\d,]*/);
@@ -2513,26 +2885,66 @@
     const select = studioInspector && studioInspector.querySelector('[data-dm-motion-trigger]');
     const trigger = select && triggers.includes(select.value)
       ? select.value
-      : triggers.includes(motionTriggerChoice) ? motionTriggerChoice : triggers[0];
+      : effectiveMotionChoice(activeStudioEntry, activeStudioSlot, family).trigger;
     const pick = motionPickForTrigger(family, trigger);
     if (!pick) return;
-    motionTriggerChoice = trigger || '';
-    const preset = motionPresetOf(pick.preset);
+    if (!activeStudioSlot) motionTriggerChoice = trigger || '';
+    const local = activeStudioSlot ? slotMotionOverride(activeStudioEntry, activeStudioSlot) : null;
+    const presetId = local && local.trigger === trigger ? local.preset : pick.preset;
+    const resolved = resolveMotionTarget({ entryId: activeStudioEntry, slotId: activeStudioSlot, familyId: activeStudioFamily, trigger, presetId });
+    if (!resolved.ok) { showMotionMissing(resolved); return; }
+    const preset = motionPresetOf(resolved.presetId);
     const valueChangeTrigger = activeStudioFamily === 'number' && trigger === '数值变化';
-    const valueChanged = valueChangeTrigger ? nudgeNumberTrialValue() : false;
+    const valueChanged = valueChangeTrigger ? nudgeNumberTrialValue(resolved.block) : false;
     if (studioPrefersReducedMotion()) {
-      const block = previewHost && previewHost.querySelector(`[data-dmp-family="${activeStudioFamily}"]`);
-      if (block) block.dataset.dmMotionTrial = `${pick.preset}:${trigger}`;
-      if (studioLive) studioLive.textContent = `减弱动效：${trigger || '触发'} → ${preset.id} 立即呈现最终状态，无动画。`;
+      resolved.block.dataset.dmMotionTrial = `${resolved.presetId}:${resolved.trigger}`;
+      if (studioLive) studioLive.textContent = `减弱动效：${motionSentence(resolved)} 立即呈现最终状态，无动画。`;
       return;
     }
     if (valueChangeTrigger && !valueChanged) {
       if (studioLive) studioLive.textContent = '数值没有变化：不播放滚动，保留当前值。';
       return;
     }
-    if (replayBlockMotion(activeStudioFamily, pick.preset) && studioLive) {
-      studioLive.textContent = `试用触发：${trigger || '直接'} → ${preset.id} ${preset.name || ''} · ${preset.timing || ''}`;
+    if (playResolvedMotion(resolved)) {
+      if (studioLive) studioLive.textContent = `试用触发：${motionSentence(resolved)} · ${preset.timing || ''}`;
     }
+  }
+
+  // Real events use the same resolver, but only when the target's chosen
+  // trigger is the event (e.g. footer.buy 按下 → press, 悬停 → hover).
+  function playRealMotionEvent(event, trigger) {
+    if (studioInspectMode || studioPrefersReducedMotion() || !previewHost) return false;
+    const eventTarget = event.target instanceof Element ? event.target : null;
+    if (!eventTarget || !previewHost.contains(eventTarget)) return false;
+    const block = eventTarget.closest('[data-dmp-slot]');
+    if (!block) return false;
+    const slotId = block.dataset.dmpSlot;
+    const familyId = block.dataset.dmpFamily;
+    const family = familyOf(familyId);
+    if (!family) return false;
+    const choice = effectiveMotionChoice(activeStudioEntry, slotId, family);
+    if (choice.trigger !== trigger) return false;
+    const root = previewHost.querySelector('[data-dmp-entry]');
+    const entryId = root && root.dataset.dmpEntry ? root.dataset.dmpEntry : activeStudioEntry;
+    const resolved = resolveMotionTarget({ entryId, slotId, familyId, trigger, presetId: choice.preset });
+    if (!resolved.ok) return false;
+    if (!(eventTarget === resolved.target || resolved.target.contains(eventTarget) || eventTarget.contains(resolved.target))) return false;
+    return playResolvedMotion(resolved);
+  }
+
+  function playSlotEventMotion(slotId, trigger) {
+    if (!previewHost || studioPrefersReducedMotion()) return false;
+    const block = previewHost.querySelector(`[data-dmp-slot="${CSS.escape(slotId)}"]`);
+    if (!block) return false;
+    const familyId = block.dataset.dmpFamily;
+    const family = familyOf(familyId);
+    const choice = effectiveMotionChoice(activeStudioEntry, slotId, family);
+    if (choice.trigger !== trigger) return false;
+    const root = previewHost.querySelector('[data-dmp-entry]');
+    const entryId = root && root.dataset.dmpEntry ? root.dataset.dmpEntry : activeStudioEntry;
+    const resolved = resolveMotionTarget({ entryId, slotId, familyId, trigger, presetId: choice.preset });
+    if (!resolved.ok) return false;
+    return playResolvedMotion(resolved);
   }
 
   function renderMenuTaste() {
@@ -2877,6 +3289,7 @@
       density: state.tuning.density,
       scale: state.tuning.scale,
       motion: currentMotionLevel(),
+      mot: activeSlotMotionOverrides().map((item) => ({ slot: item.slotId, trigger: item.slug, preset: item.preset })),
       note: userNote && userNote.value ? userNote.value.trim().slice(0, 500) : '',
     };
   }
@@ -2916,6 +3329,9 @@
       const got = (resolved.slots || []).find((x) => x.slot === pick.slot || x.id === pick.slot);
       if (!got || (got.value || got.variant) !== pick.variant) diff.push(`组件位置 ${pick.slot} 未保持 ${pick.variant}`);
     }
+    const wantMot = (planned.mot || []).map((x) => `${x.slot}@${x.trigger}:${x.preset}`);
+    const gotMot = (resolved.localMotion || []).map((x) => `${x.slot}@${x.trigger}:${x.preset}`);
+    if (!same(wantMot, gotMot)) diff.push(`局部动效 ${wantMot.length} → ${gotMot.length}`);
     if (planned.scope === 'component' && (resolved.changedSlots || []).length) diff.push('仅组件结果意外产生了整页槽位覆盖');
     return diff;
   }
@@ -2962,6 +3378,15 @@
       lines.push('');
       lines.push('局部覆盖（只改下列位置；同族其他位置保持主风格默认）：');
       for (const item of overrides) lines.push(`- ${item.slot} @ ${item.atlas}:${item.variant} ${item.name}·${item.label}`);
+    }
+    const motionOverrides = activeSlotMotionOverrides();
+    if (motionOverrides.length) {
+      lines.push('');
+      lines.push('局部动效（只写非默认位置；同族其他位置沿用全局动作；与「动效强度」分开；DM2 v2.2.0 用 mot=<slot>@<trigger>:<MO-xx>）：');
+      for (const item of motionOverrides) {
+        lines.push(`- ${item.slotId} / ${item.slug}（${item.trigger}） / ${item.preset} ${item.name}${item.atlas ? ` @ ${item.atlas}` : ''}`);
+      }
+      lines.push('其余同族位置继承全局，不要整体替换同族；延续期间的状态、次数、hover 与播放进度不要写入。');
     }
     if (palette) lines.push(palette.prompt);
     if (type) lines.push(type.prompt);
@@ -3109,12 +3534,15 @@
       const triggerSelect = event.target instanceof Element ? event.target.closest('[data-dm-motion-trigger]') : null;
       if (!triggerSelect || !activeStudioFamily) return;
       const family = familyOf(activeStudioFamily);
-      if (!motionTriggersOf(family).includes(triggerSelect.value)) return;
-      motionTriggerChoice = triggerSelect.value;
-      const pick = motionPickForTrigger(family, motionTriggerChoice);
-      const meta = motionPresetOf(pick.preset);
-      const note = studioInspector && studioInspector.querySelector('[data-dm-motion-trial-note]');
-      if (note) note.textContent = `试用：${motionTriggerChoice} → ${pick.preset} ${meta.name || ''} · ${meta.timing || ''}`;
+      const trigger = triggerSelect.value;
+      if (!motionTriggersOf(family).includes(trigger)) return;
+      const slotId = inspectedMotionSlot(activeStudioFamily);
+      if (slotId) setSlotMotionChoice(activeStudioEntry, slotId, trigger);
+      else motionTriggerChoice = trigger;
+      updateMotionChoiceUI();
+      const choice = effectiveMotionChoice(activeStudioEntry, activeStudioSlot, family);
+      const local = slotId ? !!slotMotionOverride(activeStudioEntry, slotId) : false;
+      if (studioLive) studioLive.textContent = `触发：${motionObjectLabel(activeStudioEntry, activeStudioSlot, activeStudioFamily)} · ${choice.trigger} · ${choice.preset}${local ? '（本对象覆盖）' : '（沿用全局）'}`;
     });
     document.addEventListener('submit', (event) => {
       const form = event.target instanceof Element ? event.target.closest('[data-dmp-task-form]') : null;
@@ -3123,6 +3551,33 @@
       if (studioInspectMode) return;
       sceneAddTask();
     });
+    if (previewHost) {
+      previewHost.addEventListener('pointerdown', (event) => {
+        playRealMotionEvent(event, '按下');
+      });
+      previewHost.addEventListener('pointerover', (event) => {
+        if (studioInspectMode || studioPrefersReducedMotion()) return;
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target) return;
+        const block = target.closest('[data-dmp-slot]');
+        if (!block) { lastHoverMotionTarget = null; return; }
+        const family = familyOf(block.dataset.dmpFamily);
+        const choice = effectiveMotionChoice(activeStudioEntry, block.dataset.dmpSlot, family);
+        if (choice.trigger !== '悬停') return;
+        const motionTarget = motionTargetNode(block, choice.preset);
+        if (!motionTarget) return;
+        if (!(target === motionTarget || motionTarget.contains(target))) return;
+        if (lastHoverMotionTarget === motionTarget) return;
+        lastHoverMotionTarget = motionTarget;
+        playRealMotionEvent(event, '悬停');
+      });
+      previewHost.addEventListener('pointerout', (event) => {
+        if (!lastHoverMotionTarget) return;
+        const to = event.relatedTarget instanceof Node ? event.relatedTarget : null;
+        if (to && lastHoverMotionTarget.contains(to)) return;
+        lastHoverMotionTarget = null;
+      });
+    }
     document.addEventListener('click', (event) => {
       const target = event.target instanceof Element ? event.target : null;
       if (!target) return;
@@ -3168,6 +3623,7 @@
         if (taskMenu) {
           state.sceneOpenMenu = state.sceneOpenMenu === taskMenu.dataset.dmpTaskMenu ? null : taskMenu.dataset.dmpTaskMenu;
           sceneRedraw({ message: state.sceneOpenMenu ? '已打开任务菜单。' : '已收起任务菜单。', focusSelector: state.sceneOpenMenu ? '[data-dmp-task-action="today"]' : `[data-dmp-task-menu="${CSS.escape(taskMenu.dataset.dmpTaskMenu)}"]` });
+          if (state.sceneOpenMenu) playSlotEventMotion('task.menu', '打开');
           return;
         }
         const taskMenuAction = target.closest('[data-dmp-task-action]');
@@ -3208,13 +3664,21 @@
       }
       const motionOption = target.closest('[data-dm-motion-level]');
       if (motionOption) { setMotionLevel(motionOption.dataset.dmMotionLevel); return; }
+      const motionInherit = target.closest('[data-dm-motion-inherit]');
+      if (motionInherit) {
+        if (activeStudioEntry && activeStudioSlot && inheritSlotMotion(activeStudioEntry, activeStudioSlot)) {
+          updateMotionChoiceUI();
+          const family = familyOf(activeStudioFamily);
+          const choice = effectiveMotionChoice(activeStudioEntry, activeStudioSlot, family);
+          if (studioLive) studioLive.textContent = `沿用全局：${motionObjectLabel(activeStudioEntry, activeStudioSlot, activeStudioFamily)} · ${choice.trigger} · ${choice.preset}`;
+        }
+        return;
+      }
       if (target.closest('[data-dm-motion-replay]')) { replayCurrentMotion(); return; }
       if (target.closest('[data-dm-motion-trial]')) { trialCurrentMotion(); return; }
       const replayButton = target.closest('[data-dm-replay]');
       if (replayButton && activeStudioFamily) {
-        const presetId = replayButton.dataset.dmReplay;
-        replayBlockMotion(activeStudioFamily, presetId);
-        if (studioLive) studioLive.textContent = `重播 ${presetId} ${motionPresetOf(presetId).name || ''}`;
+        replayPresetMotion(replayButton.dataset.dmReplay);
         return;
       }
       const compToggle = target.closest('[data-dm-comp-toggle]');
@@ -3342,6 +3806,7 @@
         state.componentCart = clearUndoSnapshot.componentCart;
         state.componentPicks = clearUndoSnapshot.componentPicks;
         state.slotPicks = clearUndoSnapshot.slotPicks;
+        state.slotMotion = clearUndoSnapshot.slotMotion || {};
         state.componentCartSlots = clearUndoSnapshot.componentCartSlots || {};
         state.componentPaletteCarry = clearUndoSnapshot.componentPaletteCarry || [];
         clearUndoSnapshot = null;
@@ -3350,6 +3815,7 @@
         saveSelection();
         saveComponentState();
         saveSlotPicks();
+        saveSlotMotion();
         syncUi();
         renderMenuGroups();
         updatePrompt();
@@ -3361,6 +3827,7 @@
         componentCart: [...state.componentCart],
         componentPicks: JSON.parse(JSON.stringify(state.componentPicks)),
         slotPicks: JSON.parse(JSON.stringify(state.slotPicks)),
+        slotMotion: JSON.parse(JSON.stringify(state.slotMotion)),
         componentCartSlots: { ...state.componentCartSlots },
         componentPaletteCarry: [...state.componentPaletteCarry],
       };
@@ -3368,12 +3835,14 @@
       state.componentCart = [];
       state.componentPicks = {};
       state.slotPicks = {};
+      state.slotMotion = {};
       state.componentCartSlots = {};
       state.componentPaletteCarry = [];
       state.onlySelected = false;
       saveSelection();
       saveComponentState();
       saveSlotPicks();
+      saveSlotMotion();
       syncUi();
       renderMenuGroups();
       updatePrompt();
@@ -3487,14 +3956,25 @@
     }
   }
 
+  document.addEventListener('dmp:toast-undo', (event) => {
+    const detail = event && event.detail ? event.detail : {};
+    if (detail.scene !== 'product' || detail.entryId !== activeStudioEntry || !state.sceneBag) return;
+    state.sceneBag = Math.max(0, state.sceneBag - 1);
+    state.sceneBought = state.sceneBag > 0;
+    state.sceneToast = state.sceneBag ? `已撤销购买 · 共 ${state.sceneBag} 件` : '';
+    sceneRedraw({ message: '已撤销上一次购买。', focusSelector: '[data-dmp-action="buy"]' });
+  });
+
   // ── Boot ───────────────────────────────────────────────────────────────
   syncThemeButton();
   loadSelection();
   loadBrowseState();
   loadComponentState();
   loadSlotPicks();
+  loadSlotMotion();
   loadTuning();
   try { if (localStorage.getItem('dm.promptFormat.v3') === 'dm2') promptFormat = 'dm2'; } catch {}
+  auditCapabilities();
   renderSections();
   renderJumps();
   syncStickyOffset();
