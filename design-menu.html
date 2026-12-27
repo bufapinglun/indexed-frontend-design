@@ -152,7 +152,7 @@
   <footer class="ds-footer">
     <div class="ds-container ds-footer-inner">
       <p class="ds-type-caption">图片来自公开官网 / App Store 页面，截取于 2026-12-25；仅作设计研究参考，版权与商标归原公司所有。</p>
-      <p class="ds-type-caption">Design Menu Studio v3.9.0 · 与 indexed-frontend-design Skill 配套 · 本页可离线使用</p>
+      <p class="ds-type-caption">Design Menu Studio v4.0.0 · 与 indexed-frontend-design Skill 配套 · 本页可离线使用</p>
     </div>
   </footer>
 
@@ -198,6 +198,16 @@
           <h2 class="ds-type-title" id="dm-detail-title"></h2>
           <p class="ds-type-body-sm ds-muted dm-studio__summary" id="dm-studio-summary"></p>
         </div>
+        <section class="dm-contentbar" id="dm-contentbar" aria-label="换入我的内容" hidden>
+          <div class="dm-contentbar__text">
+            <p class="ds-type-label">换入我的内容</p>
+            <p class="ds-type-caption dm-contentbar__state" id="dm-contentbar-state">正在用默认示例内容</p>
+          </div>
+          <div class="dm-contentbar__actions">
+            <button class="ds-btn ds-btn--secondary dm-contentbar__open" type="button" id="dm-content-open" aria-haspopup="dialog" aria-controls="dm-content-dialog">换入我的内容</button>
+            <button class="ds-btn ds-btn--ghost dm-contentbar__undo" type="button" id="dm-contentbar-undo" hidden>撤销</button>
+          </div>
+        </section>
         <section class="dm-quick" id="dm-quick" aria-labelledby="dm-quick-title" hidden>
           <div class="dm-quick__head">
             <h3 class="ds-type-title-sm" id="dm-quick-title">就地改细节</h3>
@@ -241,6 +251,146 @@
     <div class="dm-studio__flash" id="dm-studio-flash" aria-hidden="true" hidden></div>
   </dialog>
 
+  <dialog class="dm-dialog dm-contentdlg" id="dm-content-dialog" aria-labelledby="dm-content-title">
+    <div class="dm-contentdlg__panel">
+      <header class="dm-contentdlg__head">
+        <div class="dm-contentdlg__heading">
+          <p class="ds-eyebrow">WEB-01 · 只改内容</p>
+          <h2 class="ds-type-title" id="dm-content-title">换入我的内容</h2>
+          <p class="ds-type-body-sm ds-muted dm-contentdlg__intro">把示例耳机换成你的商品名、文案、图片和区块。设计版式、配色、字体与动效仍照已选方案。</p>
+        </div>
+        <button class="ds-btn ds-btn--icon" type="button" id="dm-content-close" aria-label="关闭换入我的内容">×</button>
+      </header>
+      <div class="dm-contentdlg__body" id="dm-content-body">
+        <section class="dm-contentdlg__section" aria-labelledby="dm-content-preset-title">
+          <div class="dm-contentdlg__sectionhead">
+            <h3 class="ds-type-title-sm" id="dm-content-preset-title">快速试一组</h3>
+            <p class="ds-type-caption">点一下立即填入；每次都能撤销。</p>
+          </div>
+          <div class="ds-cluster dm-contentdlg__presets" role="group" aria-label="内容预设">
+            <button class="ds-btn ds-btn--secondary dm-contentdlg__preset" type="button" data-dm-content-preset="default">默认</button>
+            <button class="ds-btn ds-btn--secondary dm-contentdlg__preset" type="button" data-dm-content-preset="short">短文案</button>
+            <button class="ds-btn ds-btn--secondary dm-contentdlg__preset" type="button" data-dm-content-preset="long">超长中文</button>
+            <button class="ds-btn ds-btn--secondary dm-contentdlg__preset" type="button" data-dm-content-preset="noimage">无图</button>
+            <button class="ds-btn ds-btn--secondary dm-contentdlg__preset" type="button" data-dm-content-preset="empty">空数据</button>
+            <button class="ds-btn ds-btn--secondary dm-contentdlg__preset" type="button" data-dm-content-preset="error">加载失败</button>
+          </div>
+          <p class="ds-type-caption">「默认 / 短文案 / 超长中文」只换文案；图片、区块与轮播状态保持不动。「无图」会换成诚实占位，不是示例插画。</p>
+        </section>
+
+        <section class="dm-contentdlg__section" aria-labelledby="dm-content-copy-title">
+          <h3 class="ds-type-title-sm" id="dm-content-copy-title">商品文案</h3>
+          <div class="dm-contentdlg__fields">
+            <div class="ds-field dm-contentdlg__field">
+              <label class="ds-field__label" for="dm-content-name">商品名</label>
+              <input class="ds-input" id="dm-content-name" name="name" type="text" autocomplete="off" data-dm-content-field="name">
+            </div>
+            <div class="ds-field dm-contentdlg__field dm-contentdlg__field--wide">
+              <label class="ds-field__label" for="dm-content-kicker">眉题</label>
+              <input class="ds-input" id="dm-content-kicker" name="kicker" type="text" autocomplete="off" data-dm-content-field="kicker">
+            </div>
+            <div class="ds-field dm-contentdlg__field">
+              <label class="ds-field__label" for="dm-content-title1">标题第 1 行</label>
+              <input class="ds-input" id="dm-content-title1" name="title1" type="text" autocomplete="off" data-dm-content-field="title1">
+            </div>
+            <div class="ds-field dm-contentdlg__field">
+              <label class="ds-field__label" for="dm-content-title2">标题第 2 行</label>
+              <input class="ds-input" id="dm-content-title2" name="title2" type="text" autocomplete="off" data-dm-content-field="title2">
+            </div>
+            <div class="ds-field dm-contentdlg__field dm-contentdlg__field--wide">
+              <label class="ds-field__label" for="dm-content-lead">说明</label>
+              <textarea class="ds-textarea" id="dm-content-lead" name="lead" rows="3" data-dm-content-field="lead"></textarea>
+            </div>
+            <div class="ds-field dm-contentdlg__field">
+              <label class="ds-field__label" for="dm-content-price">价格</label>
+              <input class="ds-input" id="dm-content-price" name="price" type="text" autocomplete="off" data-dm-content-field="price">
+            </div>
+            <div class="ds-field dm-contentdlg__field">
+              <label class="ds-field__label" for="dm-content-cta">按钮文案</label>
+              <input class="ds-input" id="dm-content-cta" name="cta" type="text" autocomplete="off" data-dm-content-field="cta">
+            </div>
+          </div>
+        </section>
+
+        <section class="dm-contentdlg__section" aria-labelledby="dm-content-carousel-title">
+          <div class="dm-contentdlg__sectionhead">
+            <h3 class="ds-type-title-sm" id="dm-content-carousel-title">三条轮播</h3>
+            <p class="ds-type-caption">只换标题与说明；你翻到的那一张不会因改字或换版而跳走。</p>
+          </div>
+          <div class="dm-contentdlg__slides" role="group" aria-labelledby="dm-content-carousel-title">
+            <fieldset class="dm-contentdlg__slide">
+              <legend class="ds-type-label dm-contentdlg__slidelegend">第 1 张</legend>
+              <div class="ds-field"><label class="ds-field__label" for="dm-content-carousel-0-title">标题</label><input class="ds-input" id="dm-content-carousel-0-title" type="text" autocomplete="off" data-dm-content-field="carousel.0.title"></div>
+              <div class="ds-field"><label class="ds-field__label" for="dm-content-carousel-0-copy">说明</label><input class="ds-input" id="dm-content-carousel-0-copy" type="text" autocomplete="off" data-dm-content-field="carousel.0.copy"></div>
+            </fieldset>
+            <fieldset class="dm-contentdlg__slide">
+              <legend class="ds-type-label dm-contentdlg__slidelegend">第 2 张</legend>
+              <div class="ds-field"><label class="ds-field__label" for="dm-content-carousel-1-title">标题</label><input class="ds-input" id="dm-content-carousel-1-title" type="text" autocomplete="off" data-dm-content-field="carousel.1.title"></div>
+              <div class="ds-field"><label class="ds-field__label" for="dm-content-carousel-1-copy">说明</label><input class="ds-input" id="dm-content-carousel-1-copy" type="text" autocomplete="off" data-dm-content-field="carousel.1.copy"></div>
+            </fieldset>
+            <fieldset class="dm-contentdlg__slide">
+              <legend class="ds-type-label dm-contentdlg__slidelegend">第 3 张</legend>
+              <div class="ds-field"><label class="ds-field__label" for="dm-content-carousel-2-title">标题</label><input class="ds-input" id="dm-content-carousel-2-title" type="text" autocomplete="off" data-dm-content-field="carousel.2.title"></div>
+              <div class="ds-field"><label class="ds-field__label" for="dm-content-carousel-2-copy">说明</label><input class="ds-input" id="dm-content-carousel-2-copy" type="text" autocomplete="off" data-dm-content-field="carousel.2.copy"></div>
+            </fieldset>
+          </div>
+        </section>
+
+        <section class="dm-contentdlg__section" aria-labelledby="dm-content-media-title">
+          <div class="dm-contentdlg__sectionhead">
+            <h3 class="ds-type-title-sm" id="dm-content-media-title">图片</h3>
+            <p class="ds-type-caption">PNG / JPEG / WebP / GIF · 不超过 1.5 MB。只在浏览器本机处理。</p>
+          </div>
+          <div class="ds-field">
+            <label class="ds-field__label" for="dm-content-file">换入本地图片</label>
+            <input class="ds-input dm-contentdlg__file" id="dm-content-file" type="file" accept="image/*">
+          </div>
+          <p class="ds-type-caption dm-contentdlg__fileinfo" id="dm-content-fileinfo" role="status">还没有换图：预览仍用默认耳机示意。</p>
+          <p class="ds-type-caption" id="dm-content-media-note">仅在本机预览，不写入短码；复制给 AI 时只写文件名，不嵌入图片。</p>
+          <div class="dm-contentdlg__mediafields">
+            <div class="ds-field dm-contentdlg__field dm-contentdlg__field--wide">
+              <label class="ds-field__label" for="dm-content-alt">图片说明（alt）</label>
+              <input class="ds-input" id="dm-content-alt" name="alt" type="text" autocomplete="off" data-dm-content-field="image.alt">
+              <p class="ds-field__hint">读到图片的人会听到这句话；留空则用文件名。</p>
+            </div>
+            <div class="ds-field dm-contentdlg__field">
+              <label class="ds-field__label" for="dm-content-focus-x">焦点 X（%）</label>
+              <input class="ds-input dm-contentdlg__range" id="dm-content-focus-x" type="range" min="0" max="100" step="5" value="50" data-dm-content-field="image.focusX">
+            </div>
+            <div class="ds-field dm-contentdlg__field">
+              <label class="ds-field__label" for="dm-content-focus-y">焦点 Y（%）</label>
+              <input class="ds-input dm-contentdlg__range" id="dm-content-focus-y" type="range" min="0" max="100" step="5" value="50" data-dm-content-field="image.focusY">
+            </div>
+          </div>
+          <div class="ds-cluster dm-contentdlg__imageactions">
+            <button class="ds-btn ds-btn--secondary dm-contentdlg__smallbtn" type="button" id="dm-content-image-default">用回默认示意</button>
+          </div>
+        </section>
+
+        <section class="dm-contentdlg__section" aria-labelledby="dm-content-blocks-title">
+          <div class="dm-contentdlg__sectionhead">
+            <h3 class="ds-type-title-sm" id="dm-content-blocks-title">区块顺序与显隐</h3>
+            <button class="ds-btn ds-btn--ghost dm-contentdlg__smallbtn" type="button" id="dm-content-blocks-reset">恢复默认区块</button>
+          </div>
+          <p class="ds-type-caption" id="dm-content-blocks-support"></p>
+          <ol class="dm-contentdlg__blocks" id="dm-content-blocks"></ol>
+          <p class="ds-type-caption dm-contentdlg__blockpreview" id="dm-content-blockpreview" aria-live="polite">聚焦或点一个区块按钮，这里会先说清它将移动或隐藏什么。</p>
+        </section>
+      </div>
+      <footer class="dm-contentdlg__foot">
+        <p class="ds-type-caption dm-contentdlg__status" id="dm-content-status" role="status" aria-live="polite">修改会立刻在本机预览；可以撤销。</p>
+        <div class="dm-contentdlg__footerrow">
+          <button class="ds-btn ds-btn--ghost dm-contentdlg__smallbtn" type="button" id="dm-content-undo" disabled>撤销上次修改</button>
+          <span class="ds-type-caption" id="dm-content-undo-hint"></span>
+        </div>
+        <div class="ds-cluster dm-contentdlg__footeractions">
+          <button class="ds-btn ds-btn--secondary dm-contentdlg__smallbtn" type="button" id="dm-content-reset">恢复原内容</button>
+          <button class="ds-btn ds-btn--secondary dm-contentdlg__smallbtn" type="button" id="dm-content-lock" aria-pressed="false">锁定我的内容</button>
+        </div>
+      </footer>
+    </div>
+  </dialog>
+
   <dialog class="dm-dialog dm-dialog--wide" id="dm-prompt" aria-labelledby="dm-prompt-title">
     <div class="dm-dialog__panel">
       <div class="dm-dialog__head">
@@ -281,6 +431,7 @@
               <span class="ds-type-caption">复制前核对</span>
             </div>
             <p class="ds-type-body dm-prompt__human" id="dm-prompt-human"></p>
+            <p class="ds-type-body-sm dm-prompt__materials" id="dm-prompt-materials" hidden></p>
           </section>
           <details class="dm-prompt__machine" id="dm-prompt-machine">
             <summary class="dm-prompt__machine-summary">

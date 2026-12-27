@@ -3129,3 +3129,65 @@ html[data-theme-swapping] #dm-theme-toggle::before { transition: none !important
    sheetbar (44px controls + inset) so the close/undo buttons stay reachable. */
 .dmp--scene .dmp-scene-block--toast,
 .dmp--scene .dmp-app-block--toast { padding-block-end: var(--space-64); }
+
+/* ── v5 · user content (sceneState.content) ─────────────────────────────
+   Long CJK content must wrap without pushing the product stage sideways;
+   the controls stay reachable at 320 / 375 / 768 / 1440. The image and
+   no-image states use the same art slots as the built-in headphone SVG. */
+.dmp[data-dmp-content="true"] .dmp-stage__title,
+.dmp[data-dmp-content="true"] .dmp-split__title { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.dmp[data-dmp-content="true"] .dmp-stage__title span { max-width: 100%; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+.dmp[data-dmp-content="true"] .dmp-stage__kicker,
+.dmp[data-dmp-content="true"] .dmp-stage__lead,
+.dmp[data-dmp-content="true"] .dmp-split__lead,
+.dmp[data-dmp-content="true"] .dmp-split__price { max-width: 100%; overflow-wrap: anywhere; word-break: break-word; }
+.dmp[data-dmp-content="true"] .dmp-stage__lead,
+.dmp[data-dmp-content="true"] .dmp-split__lead { width: 100%; }
+.dmp[data-dmp-content="true"] .dmp-scene-block--buy { min-width: 0; max-width: 100%; }
+.dmp[data-dmp-content="true"] .dmp-scene-block--buy .dmp-block__canvas,
+.dmp[data-dmp-content="true"] .dmp-scene-block--buy .dmp-actions { min-width: 0; max-width: 100%; }
+.dmp[data-dmp-content="true"] .dmp-scene-cta { max-width: 100%; }
+.dmp[data-dmp-content="true"] .dmp-scene-cta .dmp-btn { max-width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; word-break: break-word; padding-block: var(--space-8); }
+.dmp[data-dmp-content="true"] .dmp-stage__price .dmp-metric { min-width: 0; max-width: 100%; }
+.dmp[data-dmp-content="true"] .dmp-stage__price .dmp-metric__value,
+.dmp[data-dmp-content="true"] .dmp-stage__price .dmp-metric__label { max-width: 100%; overflow-wrap: anywhere; word-break: break-word; }
+
+/* Reordered content blocks: details / carousel / footer keep their own
+   surface bands when hero is not first. Default order reuses .dmp-stage__below. */
+.dmp-stage__flow { display: flex; flex-direction: column; min-width: 0; }
+.dmp-stage__flow > [data-dmp-content-block] { min-width: 0; max-width: 100%; }
+.dmp-stage__flow > [data-dmp-content-block="details"] { margin: 0; padding: var(--space-32) var(--space-24) var(--space-0); border-top: var(--border-hairline) solid var(--dmp-line); background: var(--dmp-surface); }
+.dmp-stage__flow > [data-dmp-content-block="carousel"] { padding: var(--space-24) var(--space-24) var(--space-0); background: var(--dmp-surface); }
+.dmp-stage__flow > [data-dmp-content-block="footer"] { padding: var(--space-32) var(--space-24) var(--space-48); background: var(--dmp-surface); }
+
+@media (min-width: 600px) {
+  .dmp-stage__flow > [data-dmp-content-block="details"] { padding-inline: var(--space-32); }
+  .dmp-stage__flow > [data-dmp-content-block="carousel"] { padding-inline: var(--space-32); }
+  .dmp-stage__flow > [data-dmp-content-block="footer"] { padding-inline: var(--space-32); padding-bottom: var(--space-64); }
+}
+
+/* Real local image: hero is the whole object (cover + focus) and the three
+   carousel item arts are crops of the same source (cover + zoom + origin). */
+.dmp-content-art { overflow: hidden; background: var(--dmp-soft); }
+.dmp-content-art[data-dmp-image-state="empty"],
+.dmp-content-art[data-dmp-image-state="error"] { display: grid; place-items: center; }
+.dmp-content-art--hero { border-radius: var(--radius-lg); }
+.dmp-content-art--detail,
+.dmp-content-art--cover,
+.dmp-content-art--thumb { background: var(--dmp-bg); }
+.dmp-content-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dmp-content-img[data-dmp-crop] { transform: scale(2.1); }
+.dmp-content-img[data-dmp-crop="quiet"] { transform-origin: 24% 70%; }
+.dmp-content-img[data-dmp-crop="endurance"] { transform-origin: 50% 82%; }
+.dmp-content-img[data-dmp-crop="light"] { transform-origin: 50% 14%; }
+.dmp-content-art__label { display: block; padding: var(--space-8); color: var(--dmp-muted); font-size: var(--font-size-12); line-height: var(--line-height-16); text-align: center; }
+.dmp-thumb__art .dmp-content-art__label { padding: var(--space-0); font-size: var(--font-size-12); }
+
+/* Honest carousel states from explicit emptyData / loadState / carousel:[].
+   No sample item is rendered, and no paginator/menu appears without items. */
+.dmp-carousel-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-8); min-height: var(--space-128); padding: var(--space-32) var(--space-24); border: var(--border-hairline) dashed var(--dmp-line); border-radius: var(--radius-lg); background: var(--dmp-surface); text-align: center; }
+.dmp-carousel-state__mark { display: grid; place-items: center; width: var(--control-md); height: var(--control-md); border: var(--border-hairline) solid var(--dmp-line); border-radius: var(--radius-full); color: var(--dmp-muted); font-size: var(--font-size-18); line-height: var(--line-height-26); }
+.dmp-carousel-state__title { color: var(--dmp-ink); font-size: var(--font-size-18); line-height: var(--line-height-26); font-weight: var(--font-weight-semibold); }
+.dmp-carousel-state__text { max-width: var(--prose-max); color: var(--dmp-muted); font-size: var(--font-size-13); line-height: var(--line-height-20); }
+.dmp-carousel-state--error { border-style: solid; border-color: var(--dmp-accent-text); }
+.dmp-carousel-state--loading .dmp-spinner { color: var(--dmp-accent-text); }

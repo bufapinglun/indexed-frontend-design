@@ -1,5 +1,13 @@
 # Changelog
 
+## v4.0.0 — 2026-12-27
+
+- **换成用户内容.** WEB-01 Studio “换入我的内容” edits product name, eyebrow, two-line title, lead, price, CTA and three carousel titles; presets for short copy, long Chinese, no-image, empty-data, load-error. Content is state-independent and persists to `design-menu-content-v1` across layout changes/reload; user image upload (≤1.5MB via FileReader) adds alt and focus X/Y, affects hero + detail crop framing, is local-only and never written into prompts. A material line lists the filename to attach separately.
+- **Honest data states.** Empty `carousel` array renders a true empty state; `loadState=error|loading` is explicit; no-image shows a deliberate placeholder, invalid/broken images show an error state. Long Chinese wraps at 320–1440 with both CTAs visible; default/absent content remains byte-identical to prior rendering.
+- **Block composition.** `content.blocks={order,hidden}` reorders/hides hero/details/carousel/footer in product-stage (topbar fixed); split-stage honours hero/footer only and states the limit. UI exposes hide/show, up/down, before-action explanation, batch undo, lock (client-side), reset and 24-step in-memory undo.
+- **Prompt honesty.** Custom content or image forces a visible DM2→DM1 fallback (DM2 cannot carry it); DM1 includes the user text and material name but no data URL. With untouched default content the accepted DM2 path is unchanged.
+- **Verification:** review5-content 456/456 ×6 cells, review5-render 184/184; review4-flow 522; review3 201; Studio 94; motion 168; DM2 59; design-check 0/0; long/no-image/empty/reload/undo/block cases at 320/375/1440 × paper/ink.
+
 ## v3.9.0 — 2026-12-27
 
 - **Preference-first home → compare.** Home opens with the product claim 说不清喜欢什么样的设计？先看图选，再把选择交给 AI。 and a primary 先看图选 → to design-compare.html?pref=1. The pref view shows the same Morrow One / copy / palette in LAY-03 vs LAY-02 live, 我喜欢这个, 再看一组 (order swap only), and a named result with byte-exact undo. Committing only sets `layout` (or the one compared dimension), never infers palette/type/primary.

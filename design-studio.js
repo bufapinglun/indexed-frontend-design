@@ -901,9 +901,19 @@
     return meta ? meta.id : family.default_variant;
   }
 
-  function sceneArt() {
-    return `<div class="dmp-product-art" aria-hidden="true">
+  function sceneArt(media) {
+    if (!media || media.kind === 'default') {
+      return `<div class="dmp-product-art" aria-hidden="true">
       ${headphoneArt('hero')}
+    </div>`;
+    }
+    if (media.kind === 'none') {
+      return `<div class="dmp-product-art dmp-content-art dmp-content-art--hero" data-dmp-content-art="hero" data-dmp-image-state="empty" data-dmp-image-mode="cover" role="img" aria-label="未添加图片">
+      ${contentImagePlaceholder('hero')}
+    </div>`;
+    }
+    return `<div class="dmp-product-art dmp-content-art dmp-content-art--hero" data-dmp-content-art="hero" data-dmp-image-state="ready" data-dmp-image-mode="cover">
+      ${contentImageTag(media, 'hero', null, '')}${contentImageFallback()}
     </div>`;
   }
 
@@ -956,7 +966,7 @@
     return `<svg class="dmp-hp dmp-hp--${esc(kind)}" viewBox="${viewBox}" preserveAspectRatio="xMidYMid meet" focusable="false" aria-hidden="true">${clip}<g clip-path="url(#${clipId})">${silhouette}</g></svg>`;
   }
 
-  function sceneBuyButton(variant) {
+  function sceneBuyButton(variant, content) {
     const family = FAMILIES.get('button');
     const meta = sceneVariantMeta(family, variant);
     const axes = meta && meta.axes;
@@ -966,17 +976,19 @@
       : ['dmp-actions--' + variant];
     const actionClasses = classes.filter((name) => name.indexOf('dmp-actions--') === 0).map((name) => ' ' + name).join('');
     return `<div class="dmp-actions${actionClasses} dmp-scene-cta">
-      <button class="dmp-btn dmp-btn--primary${loading ? ' dmp-btn--loading' : ''}" type="button" data-dmp-action="buy"${loading ? ' disabled aria-busy="true"' : ''}>${loading ? '<span class="dmp-spinner" aria-hidden="true"></span>处理中…' : esc(PRODUCT.cta)}</button>
+      <button class="dmp-btn dmp-btn--primary${loading ? ' dmp-btn--loading' : ''}" type="button" data-dmp-action="buy"${contentFieldAttr(content, 'cta')}${loading ? ' disabled aria-busy="true"' : ''}>${loading ? '<span class="dmp-spinner" aria-hidden="true"></span>处理中…' : esc(content ? content.cta : PRODUCT.cta)}</button>
     </div>`;
   }
 
-  function scenePriceBody(variant) {
+  function scenePriceBody(variant, content) {
     const nf = FAMILIES.get('number');
     const meta = sceneVariantMeta(nf, variant);
     const axes = meta && meta.axes;
     const view = (axes && axes.view) || variant;
     const meaning = (axes && axes.meaning) || 'amount';
     const isCount = meaning === 'count';
+    const price = content ? content.price : PRODUCT.price;
+    const priceAttr = content && meaning === 'amount' ? ' data-dmp-content-field="price"' : '';
     if (view === 'trio' && isCount) {
       return `<div class="dmp-metrics dmp-metrics--trio dmp-stage__price" data-dmp-number-view="trio" data-dmp-meaning="count">
         <div class="dmp-metric"><span class="dmp-metric__value">128</span><span class="dmp-metric__label">今日已售</span></div>
@@ -985,18 +997,18 @@
       </div>`;
     }
     if (view === 'trio') {
-      return `<div class="dmp-metrics dmp-metrics--trio dmp-stage__price" data-dmp-number-view="trio" data-dmp-meaning="amount">
-        <div class="dmp-metric"><span class="dmp-metric__value">¥1,299</span><span class="dmp-metric__label">到手价 · 含税</span></div>
+      return `<div class="dmp-metrics dmp-metrics--trio dmp-stage__price" data-dmp-number-view="trio" data-dmp-meaning="amount"${priceAttr}>
+        <div class="dmp-metric"><span class="dmp-metric__value">${esc(price)}</span><span class="dmp-metric__label">到手价 · 含税</span></div>
         <div class="dmp-metric"><span class="dmp-metric__value">40<small>h</small></span><span class="dmp-metric__label">安静续航</span></div>
         <div class="dmp-metric"><span class="dmp-metric__value">168<small>g</small></span><span class="dmp-metric__label">轻量机身</span></div>
       </div>`;
     }
     if (view === 'trend') {
       const label = isCount ? '本周已售' : meaning === 'ratio' ? '本周目标' : '本周选择';
-      const value = isCount ? '2,480' : meaning === 'ratio' ? '72%' : esc(PRODUCT.price);
+      const value = isCount ? '2,480' : meaning === 'ratio' ? '72%' : esc(price);
       const delta = isCount ? '↑ 8.2%' : meaning === 'ratio' ? '↑ 6.0%' : '↓ 15.4%';
       const period = isCount ? '较上周 · 实时计数' : meaning === 'ratio' ? '较上周 · 已完成' : '较首发价 · 含税';
-      return `<div class="dmp-metric dmp-metric--trend dmp-stage__price" data-dmp-number-view="trend" data-dmp-meaning="${meaning}">
+      return `<div class="dmp-metric dmp-metric--trend dmp-stage__price" data-dmp-number-view="trend" data-dmp-meaning="${meaning}"${priceAttr}>
         <span class="dmp-metric__label">${esc(label)}</span>
         <span class="dmp-metric__value">${value}</span>
         <span class="dmp-metric__delta">${esc(delta)}</span>
@@ -1011,9 +1023,9 @@
       <span class="dmp-metric__period">周一至周日 · 实时计数</span>
     </div>`;
     if (view === 'progress' && meaning === 'ratio') return RENDER_EXTRA.number.progress();
-    const value = isCount ? '2,480' : meaning === 'ratio' ? '72%' : esc(PRODUCT.price);
+    const value = isCount ? '2,480' : meaning === 'ratio' ? '72%' : esc(price);
     const label = isCount ? '本周已售 · 实时计数' : meaning === 'ratio' ? '本周目标完成度' : '含税';
-    return `<div class="dmp-metric dmp-metric--single dmp-stage__price" data-dmp-number-view="single" data-dmp-meaning="${meaning}">
+    return `<div class="dmp-metric dmp-metric--single dmp-stage__price" data-dmp-number-view="single" data-dmp-meaning="${meaning}"${priceAttr}>
       <span class="dmp-metric__value">${value}</span>
       <span class="dmp-metric__label">${esc(label)}</span>
     </div>`;
@@ -1038,8 +1050,227 @@
     cover: { layout: 'cover', navigation: 'pager', media: 'overlay' },
     thumbs: { layout: 'thumbs', navigation: 'thumbs', media: 'below' },
   });
+
+  // ── v5 · user content contract (sceneState.content) ──────────────────
+  // Canonical shape (v5-content-ui writes it; every key is optional):
+  //   { enabled:true, version:1, fields:{ name, kicker, title1, title2, lead,
+  //     price, cta, carousel:[{id?,title,copy}] }, image:null|{dataUrl|src,
+  //     name,alt,focusX,focusY}, imageState:'none', noImage:true,
+  //     emptyData:true, loadState:'error'|'loading',
+  //     blocks:{order:string[],hidden:string[]}, locked:boolean }
+  // Flat top-level field aliases and carouselItems[] are accepted too.
+  // `content` absent/null or enabled:false keeps the byte-identical old
+  // render; while active, explicit `image:null` is an honest no-image state
+  // and `carousel:[]` is an honest empty state (never a silent fallback).
+  const CONTENT_BLOCK_IDS = Object.freeze(['hero', 'details', 'carousel', 'footer']);
+  const PRODUCT_CONTENT = Object.freeze({
+    name: PRODUCT.name,
+    kicker: PRODUCT.kicker,
+    title1: PRODUCT.title[0],
+    title2: PRODUCT.title[1],
+    lead: PRODUCT.lead,
+    price: PRODUCT.price,
+    cta: PRODUCT.cta,
+    carousel: Object.freeze(CAROUSEL_ITEMS.map((item) => Object.freeze({ id: item.id, title: item.title, copy: item.copy }))),
+  });
+  const DEFAULT_CONTENT = Object.freeze({
+    enabled: false,
+    version: 1,
+    fields: PRODUCT_CONTENT,
+    image: null,
+    blocks: Object.freeze({
+      order: Object.freeze(['hero', 'details', 'carousel', 'footer']),
+      hidden: Object.freeze([]),
+    }),
+  });
+
+  function contentHas(object, key) {
+    return !!object && Object.prototype.hasOwnProperty.call(object, key);
+  }
+
+  function contentText(value, fallback, allowEmpty) {
+    if (value === undefined || value === null) return fallback;
+    const text = String(value);
+    if (!allowEmpty && !text.trim()) return fallback;
+    return text;
+  }
+
+  function contentFocus(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return 50;
+    return Math.max(0, Math.min(100, Math.round(number * 10) / 10));
+  }
+
+  function contentImageSrc(value) {
+    if (typeof value !== 'string') return '';
+    const src = value.trim();
+    if (!src) return '';
+    if (/^data:image\//i.test(src)) return src;
+    if (/^blob:/i.test(src)) return src;
+    if (/^https?:\/\//i.test(src)) return src;
+    if (/^\.{0,2}\//.test(src)) return src;
+    return '';
+  }
+
+  function contentCarouselItems(rawItems) {
+    const seen = new Set();
+    return rawItems.map((rawValue, index) => {
+      const fallback = CAROUSEL_ITEMS[index] || null;
+      const raw = rawValue && typeof rawValue === 'object' ? rawValue : { title: rawValue };
+      let id = raw.id !== undefined && raw.id !== null && String(raw.id).trim() ? String(raw.id).trim() : (fallback ? fallback.id : 'item-' + (index + 1));
+      if (seen.has(id)) {
+        const baseId = id;
+        let suffix = 2;
+        while (seen.has(baseId + '-' + suffix)) suffix += 1;
+        id = baseId + '-' + suffix;
+      }
+      seen.add(id);
+      return {
+        id,
+        num: raw.num !== undefined && raw.num !== null ? String(raw.num) : String(index + 1).padStart(2, '0'),
+        title: raw.title !== undefined && raw.title !== null ? String(raw.title) : (fallback ? fallback.title : id),
+        copy: raw.copy !== undefined && raw.copy !== null ? String(raw.copy) : (fallback ? fallback.copy : ''),
+      };
+    });
+  }
+
+  function normalizeContent(raw) {
+    if (!raw || typeof raw !== 'object' || raw.enabled === false) return null;
+    const fields = raw.fields && typeof raw.fields === 'object' ? raw.fields : {};
+    const pick = (key) => (contentHas(fields, key) && fields[key] !== undefined ? fields[key] : raw[key]);
+    const content = {
+      enabled: true,
+      name: contentText(pick('name'), PRODUCT.name, false),
+      kicker: contentText(pick('kicker'), PRODUCT.kicker, true),
+      title1: contentText(pick('title1'), PRODUCT.title[0], true),
+      title2: contentText(pick('title2'), PRODUCT.title[1], true),
+      lead: contentText(pick('lead'), PRODUCT.lead, true),
+      price: contentText(pick('price'), PRODUCT.price, false),
+      cta: contentText(pick('cta'), PRODUCT.cta, false),
+    };
+    // Convenience: `title` as one string when neither title line was supplied.
+    if (!contentHas(fields, 'title1') && !contentHas(raw, 'title1') && !contentHas(fields, 'title2') && !contentHas(raw, 'title2')) {
+      const title = pick('title');
+      if (title !== undefined && title !== null) {
+        content.title1 = String(title);
+        content.title2 = '';
+      }
+    }
+    const loadState = pick('loadState');
+    content.loadState = loadState === 'error' || loadState === 'loading' ? loadState : 'ready';
+
+    let given = null;
+    for (const candidate of [fields.carousel, raw.carousel, raw.carouselItems]) {
+      if (Array.isArray(candidate)) { given = candidate; break; }
+    }
+    let items = given === null
+      ? CAROUSEL_ITEMS.map((item) => ({ id: item.id, num: item.num, title: item.title, copy: item.copy }))
+      : contentCarouselItems(given);
+    const emptyRequested = raw.emptyData === true || fields.emptyData === true || raw.empty === true;
+    if (emptyRequested || content.loadState !== 'ready') items = [];
+    content.carouselItems = items;
+    content.emptyData = emptyRequested;
+
+    const fieldsImage = contentHas(fields, 'image') && fields.image !== undefined ? fields.image : undefined;
+    const hasImage = fieldsImage !== undefined || (contentHas(raw, 'image') && raw.image !== undefined);
+    const rawImage = fieldsImage !== undefined ? fieldsImage : raw.image;
+    let image = { kind: 'default' };
+    if (pick('imageState') === 'none' || pick('noImage') === true) image = { kind: 'none' };
+    else if (hasImage) {
+      if (rawImage === null) image = { kind: 'none' };
+      else if (rawImage && typeof rawImage === 'object') {
+        const source = rawImage.src !== undefined && rawImage.src !== null && String(rawImage.src).trim() ? rawImage.src : rawImage.dataUrl;
+        const src = contentImageSrc(source);
+        if (!src) image = { kind: 'none' };
+        else {
+          const name = rawImage.name !== undefined && rawImage.name !== null ? String(rawImage.name) : '';
+          const alt = rawImage.alt !== undefined && rawImage.alt !== null && String(rawImage.alt).trim() ? String(rawImage.alt) : '';
+          image = {
+            kind: 'image',
+            src,
+            name,
+            alt: alt || name || '用户内容图片',
+            focusX: contentFocus(rawImage.focusX),
+            focusY: contentFocus(rawImage.focusY),
+          };
+        }
+      } else {
+        image = { kind: 'none' };
+      }
+    }
+    content.image = image;
+
+    const blocks = raw.blocks && typeof raw.blocks === 'object' ? raw.blocks : {};
+    const requested = Array.isArray(blocks.order) ? blocks.order : [];
+    const hidden = new Set((Array.isArray(blocks.hidden) ? blocks.hidden : []).map(String));
+    const order = [];
+    for (const id of requested) {
+      if (CONTENT_BLOCK_IDS.indexOf(id) >= 0 && order.indexOf(id) < 0) order.push(id);
+    }
+    for (const id of CONTENT_BLOCK_IDS) if (order.indexOf(id) < 0) order.push(id);
+    content.blocks = {
+      order,
+      hidden: CONTENT_BLOCK_IDS.filter((id) => hidden.has(id)),
+    };
+    content.blockOrder = order.filter((id) => !hidden.has(id));
+    return content;
+  }
+
+  function contentFieldAttr(content, field) {
+    return content ? ` data-dmp-content-field="${esc(field)}"` : '';
+  }
+
+  function contentBlockAttr(content, block) {
+    return content ? ` data-dmp-content-block="${esc(block)}"` : '';
+  }
+
+  function contentImageAlt(media, item) {
+    return media.alt;
+  }
+
+  function contentImageStyle(media) {
+    return ` style="object-position:${media.focusX}% ${media.focusY}%"`;
+  }
+
+  function contentImageTag(media, kind, item, crop) {
+    const alt = contentImageAlt(media, kind === 'hero' ? null : item);
+    return `<img class="dmp-content-img" src="${esc(media.src)}" alt="${esc(alt)}" data-dmp-content-image="${esc(kind)}"${crop ? ` data-dmp-crop="${esc(crop)}"` : ''} data-dmp-focus-x="${media.focusX}" data-dmp-focus-y="${media.focusY}" data-dmp-content-image-name="${esc(media.name || '')}"${contentImageStyle(media)}>`;
+  }
+
+  function contentImageFallback() {
+    return '<span class="dmp-content-art__label dmp-content-art__fallback" data-dmp-content-image-fallback hidden>图片无法载入</span>';
+  }
+
+  function contentImagePlaceholder(kind, item) {
+    const label = item ? '未添加图片：' + item.title : '未添加图片';
+    return `<span class="dmp-content-art__label" aria-hidden="true">${esc(label)}</span>`;
+  }
+
+  let contentImageDelegated = false;
+  function markContentImageError(img) {
+    if (!img || !img.closest) return;
+    const art = img.closest('[data-dmp-content-art]');
+    if (!art) return;
+    art.dataset.dmpImageState = 'error';
+    art.setAttribute('role', 'img');
+    art.setAttribute('aria-label', '图片无法载入');
+    img.setAttribute('hidden', '');
+    const fallback = art.querySelector('[data-dmp-content-image-fallback]');
+    if (fallback) fallback.removeAttribute('hidden');
+  }
+
+  function ensureContentImageDelegation() {
+    if (contentImageDelegated || typeof document === 'undefined') return;
+    contentImageDelegated = true;
+    document.addEventListener('error', (event) => {
+      const target = event.target;
+      if (target && target.matches && target.matches('img[data-dmp-content-image]')) markContentImageError(target);
+    }, true);
+  }
+
   const carouselItemsByEntry = new Map();
   const carouselCurrentByEntry = new Map();
+  const carouselContentByEntry = new Map();
   let carouselDelegated = false;
   let carouselObserver = null;
 
@@ -1071,11 +1302,50 @@
   function carouselAria(items, currentId) {
     const index = carouselIndexOf(items, currentId);
     const item = items[index];
+    if (items.length === 1) return `细节轮播：共 1 张：${item ? item.title : ''}。`;
     return `细节轮播：第 ${index + 1} 张，共 ${items.length} 张：${item ? item.title : ''}。左右方向键换项，Home / End 到首尾。`;
   }
 
-  function carouselArt(item) {
-    return `<div class="dmp-tile__art dmp-tile__art--${esc(item.id)} dmp-hp-art" aria-hidden="true">${headphoneArt(item.id)}</div>`;
+  const CONTENT_CROPS = ['quiet', 'endurance', 'light'];
+
+  function contentCropFor(index) {
+    return index < CONTENT_CROPS.length ? CONTENT_CROPS[index] : 'detail-' + (index + 1);
+  }
+
+  function carouselArt(item, media, index) {
+    if (!media || media.kind === 'default') {
+      return `<div class="dmp-tile__art dmp-tile__art--${esc(item.id)} dmp-hp-art" aria-hidden="true">${headphoneArt(item.id)}</div>`;
+    }
+    const crop = contentCropFor(Number(index) || 0);
+    const base = `dmp-tile__art dmp-tile__art--${esc(item.id)} dmp-content-art dmp-content-art--detail`;
+    if (media.kind === 'none') {
+      return `<div class="${base}" data-dmp-content-art="detail" data-dmp-image-state="empty" data-dmp-image-mode="crop" data-dmp-crop="${esc(crop)}" role="img" aria-label="${esc('未添加图片：' + item.title)}">${contentImagePlaceholder('detail', item)}</div>`;
+    }
+    return `<div class="${base}" data-dmp-content-art="detail" data-dmp-image-state="ready" data-dmp-image-mode="crop" data-dmp-crop="${esc(crop)}">${contentImageTag(media, 'detail', item, crop)}${contentImageFallback()}</div>`;
+  }
+
+  function carouselCoverArt(item, media, index) {
+    if (!media || media.kind === 'default') {
+      return `<div class="dmp-coverd__art dmp-coverd__art--${esc(item.id)}" aria-hidden="true">${headphoneArt(item.id)}</div>`;
+    }
+    const crop = contentCropFor(Number(index) || 0);
+    const base = `dmp-coverd__art dmp-coverd__art--${esc(item.id)} dmp-content-art dmp-content-art--cover`;
+    if (media.kind === 'none') {
+      return `<div class="${base}" data-dmp-content-art="detail" data-dmp-image-state="empty" data-dmp-image-mode="crop" data-dmp-crop="${esc(crop)}" role="img" aria-label="${esc('未添加图片：' + item.title)}">${contentImagePlaceholder('detail', item)}</div>`;
+    }
+    return `<div class="${base}" data-dmp-content-art="detail" data-dmp-image-state="ready" data-dmp-image-mode="crop" data-dmp-crop="${esc(crop)}">${contentImageTag(media, 'detail', item, crop)}${contentImageFallback()}</div>`;
+  }
+
+  function carouselThumbArt(item, media, index) {
+    if (!media || media.kind === 'default') {
+      return `<span class="dmp-thumb__art dmp-thumb__art--${esc(item.id)}" aria-hidden="true">${headphoneArt(item.id)}</span>`;
+    }
+    const crop = contentCropFor(Number(index) || 0);
+    const base = `dmp-thumb__art dmp-thumb__art--${esc(item.id)} dmp-content-art dmp-content-art--thumb`;
+    if (media.kind === 'none') {
+      return `<span class="${base}" data-dmp-content-art="detail" data-dmp-image-state="empty" data-dmp-image-mode="crop" data-dmp-crop="${esc(crop)}" aria-hidden="true">${contentImagePlaceholder('detail', item)}</span>`;
+    }
+    return `<span class="${base}" data-dmp-content-art="detail" data-dmp-image-state="ready" data-dmp-image-mode="crop" data-dmp-crop="${esc(crop)}" aria-hidden="true">${contentImageTag(media, 'detail', item, crop)}</span>`;
   }
 
   // Non-current slides stay in the DOM (hidden, aria-hidden) so every layout
@@ -1100,37 +1370,37 @@
     </div>`;
   }
 
-  function carouselPeekInner(items, currentId) {
+  function carouselPeekInner(items, currentId, media) {
     return `<div class="dmp-carousel__track" data-dmp-carousel-track>
         ${items.map((item, i) => `<article class="dmp-tile dmp-carousel__slide${item.id === currentId ? ' is-current' : ''}" data-dmp-carousel-item="${esc(item.id)}" data-dmp-item-id="${esc(item.id)}"${item.id === currentId ? ' aria-current="true"' : ''} aria-roledescription="slide" aria-label="${esc(carouselSlideLabel(item, i, items.length))}"${item.id === currentId ? '' : ` data-dmp-carousel-go="${esc(item.id)}"`}>
           <span class="dmp-tile__num">${esc(item.num)}</span>
-          ${carouselArt(item)}
+          ${carouselArt(item, media, i)}
           <h3>${esc(item.title)}</h3><p>${esc(item.copy)}</p>
         </article>`).join('')}
       </div>
-      ${carouselRail(items, carouselIndexOf(items, currentId))}
-      <p class="dmp-carousel__hint">当前图完整露出，右边是下一张。左右滑动或按方向键换项。</p>`;
+      ${carouselRail(items, carouselIndexOf(items, currentId))}${items.length > 1 ? `
+      <p class="dmp-carousel__hint">当前图完整露出，右边是下一张。左右滑动或按方向键换项。</p>` : ''}`;
   }
 
-  function carouselGridInner(items, currentId) {
+  function carouselGridInner(items, currentId, media) {
     return `<div class="dmp-carousel__grid" role="group" aria-label="选择要查看的细节">
-      ${items.map((item) => {
+      ${items.map((item, i) => {
         const on = item.id === currentId;
-        return `<article class="dmp-tile dmp-tile--grid${on ? ' is-current' : ''}" data-dmp-carousel-item="${esc(item.id)}" data-dmp-item-id="${esc(item.id)}"${on ? ' aria-current="true"' : ''} data-dmp-carousel-go="${esc(item.id)}">
+        return `<article class="dmp-tile dmp-tile--grid${on ? ' is-current' : ''}" data-dmp-carousel-item="${esc(item.id)}" data-dmp-item-id="${esc(item.id)}"${on ? ' aria-current="true"' : ''}${items.length > 1 ? ` data-dmp-carousel-go="${esc(item.id)}"` : ''}>
           <div class="dmp-tile--grid__head"><span class="dmp-tile__num">${esc(item.num)}</span><span class="dmp-tile__marker">${on ? '✓ 当前' : '可切换'}</span></div>
-          ${carouselArt(item)}
+          ${carouselArt(item, media, i)}
           <h3>${esc(item.title)}</h3><p>${esc(item.copy)}</p>
-          <button class="dmp-tile__pick" type="button" data-dmp-carousel-go="${esc(item.id)}" aria-pressed="${on}">${on ? '当前展示' : '看这一张'}</button>
+          ${items.length > 1 ? `<button class="dmp-tile__pick" type="button" data-dmp-carousel-go="${esc(item.id)}" aria-pressed="${on}">${on ? '当前展示' : '看这一张'}</button>` : ''}
         </article>`;
       }).join('')}
     </div>`;
   }
 
-  function carouselFullInner(items, currentId) {
+  function carouselFullInner(items, currentId, media) {
     const index = carouselIndexOf(items, currentId);
     const slides = items.map((item, i) => item.id === currentId
       ? `<article class="dmp-tile dmp-tile--full" data-dmp-carousel-item="${esc(item.id)}" data-dmp-item-id="${esc(item.id)}" aria-current="true" aria-roledescription="slide" aria-label="${esc(carouselSlideLabel(item, i, items.length))}">
-          ${carouselArt(item)}
+          ${carouselArt(item, media, i)}
           <div class="dmp-full__copy"><span class="dmp-tile__num">${esc(item.num)} / ${String(items.length).padStart(2, '0')}</span><h3>${esc(item.title)}</h3><p>${esc(item.copy)}</p></div>
         </article>`
       : carouselGhost(item)).join('');
@@ -1139,22 +1409,22 @@
       ${carouselDots(items, currentId)}`;
   }
 
-  function carouselStackInner(items, currentId) {
+  function carouselStackInner(items, currentId, media) {
     const index = carouselIndexOf(items, currentId);
     let backAt = 0;
     const layers = items.map((item, i) => {
       if (item.id === currentId) {
-        return `<article class="dmp-tile dmp-stackitem dmp-stackitem--front" data-dmp-carousel-item="${esc(item.id)}" data-dmp-item-id="${esc(item.id)}" aria-current="true" aria-roledescription="slide" aria-label="${esc(carouselSlideLabel(item, i, items.length))}" data-dmp-carousel-next>
+        return `<article class="dmp-tile dmp-stackitem dmp-stackitem--front" data-dmp-carousel-item="${esc(item.id)}" data-dmp-item-id="${esc(item.id)}" aria-current="true" aria-roledescription="slide" aria-label="${esc(carouselSlideLabel(item, i, items.length))}"${items.length > 1 ? ' data-dmp-carousel-next' : ''}>
           <span class="dmp-tile__num">${esc(item.num)} / ${String(items.length).padStart(2, '0')}</span>
-          ${carouselArt(item)}
+          ${carouselArt(item, media, i)}
           <h3>${esc(item.title)}</h3><p>${esc(item.copy)}</p>
-          <span class="dmp-stackitem__cue" aria-hidden="true">点前片，下一张接替 →</span>
+          ${items.length > 1 ? '<span class="dmp-stackitem__cue" aria-hidden="true">点前片，下一张接替 →</span>' : ''}
         </article>`;
       }
       backAt += 1;
       return `<div class="dmp-tile dmp-stackitem dmp-stackitem--back dmp-stackitem--back${backAt}" data-dmp-carousel-item="${esc(item.id)}" data-dmp-item-id="${esc(item.id)}" aria-hidden="true">
           <span class="dmp-tile__num">${esc(item.num)}</span>
-          ${carouselArt(item)}
+          ${carouselArt(item, media, i)}
           <h3>${esc(item.title)}</h3><p>${esc(item.copy)}</p>
         </div>`;
     }).join('');
@@ -1164,11 +1434,11 @@
       ${carouselRail(items, index)}`;
   }
 
-  function carouselCoverInner(items, currentId) {
+  function carouselCoverInner(items, currentId, media) {
     const index = carouselIndexOf(items, currentId);
     const slides = items.map((item, i) => item.id === currentId
       ? `<figure class="dmp-coverd dmp-coverd--scene" data-dmp-carousel-item="${esc(item.id)}" data-dmp-item-id="${esc(item.id)}" aria-current="true" aria-roledescription="slide" aria-label="${esc(carouselSlideLabel(item, i, items.length))}">
-          <div class="dmp-coverd__art dmp-coverd__art--${esc(item.id)}" aria-hidden="true">${headphoneArt(item.id)}</div>
+          ${carouselCoverArt(item, media, i)}
           <figcaption class="dmp-coverd__copy">
             <span class="dmp-coverd__num">${esc(item.num)} / ${String(items.length).padStart(2, '0')}</span>
             <h3>${esc(item.title)}</h3>
@@ -1177,27 +1447,27 @@
         </figure>`
       : carouselGhost(item)).join('');
     return `${slides}
-      ${carouselRail(items, index)}
-      <p class="dmp-carousel__hint">标题与说明叠在同一画面；对比不足时改为图下标题。</p>`;
+      ${carouselRail(items, index)}${items.length > 1 ? `
+      <p class="dmp-carousel__hint">标题与说明叠在同一画面；对比不足时改为图下标题。</p>` : ''}`;
   }
 
-  function carouselThumbsInner(items, currentId) {
+  function carouselThumbsInner(items, currentId, media) {
     const index = carouselIndexOf(items, currentId);
     const item = items[index];
     const slides = items.map((it, i) => it.id === currentId
       ? `<article class="dmp-tile dmp-tile--hero" data-dmp-carousel-item="${esc(it.id)}" data-dmp-item-id="${esc(it.id)}" aria-current="true" aria-roledescription="slide" aria-label="${esc(carouselSlideLabel(it, i, items.length))}">
           <span class="dmp-tile__num">${esc(it.num)}</span>
-          ${carouselArt(it)}
+          ${carouselArt(it, media, i)}
           <h3>${esc(it.title)}</h3><p>${esc(it.copy)}</p>
         </article>`
       : carouselGhost(it)).join('');
-    return `${slides}
+    return `${slides}${items.length > 1 ? `
       <div class="dmp-thumbs" role="group" aria-label="缩略图换项">
         ${items.map((it, i) => `<button type="button" class="dmp-thumb${it.id === currentId ? ' is-on' : ''}" data-dmp-carousel-go="${esc(it.id)}" aria-pressed="${it.id === currentId}" aria-label="${esc(carouselSlideLabel(it, i, items.length))}">
-          <span class="dmp-thumb__art dmp-thumb__art--${esc(it.id)}" aria-hidden="true">${headphoneArt(it.id)}</span>
+          ${carouselThumbArt(it, media, i)}
           <span class="dmp-thumb__num">${esc(it.num)}</span>
         </button>`).join('')}
-      </div>`;
+      </div>` : ''}`;
   }
 
   const CAROUSEL_LAYOUTS = {
@@ -1216,21 +1486,49 @@
     return token || 'peek';
   }
 
-  function carouselInnerMarkup(variant, items, currentId) {
+  function carouselInnerMarkup(variant, items, currentId, media) {
     const layout = carouselLayoutOf(variant);
-    return (CAROUSEL_LAYOUTS[layout] || carouselPeekInner)(items, currentId);
+    return (CAROUSEL_LAYOUTS[layout] || carouselPeekInner)(items, currentId, media);
   }
 
-  function sceneCarouselBody(variant, entryId, state) {
+  function carouselStateBody(variant, entryId, content) {
+    const loading = content.loadState === 'loading';
+    const error = content.loadState === 'error';
+    const kind = error ? 'error' : loading ? 'loading' : 'empty';
+    const title = error ? '细节加载失败' : loading ? '正在加载细节…' : '暂无细节内容';
+    const text = error
+      ? '没有显示替代样例。标题、价格和购买按钮仍可用；请检查网络后重试。'
+      : loading
+        ? '加载完成前不显示占位样例。'
+        : '这里没有可展示的条目，也没有用内置示例填充。添加一条内容，或换回内置示例。';
+    const label = error ? '细节加载失败' : loading ? '正在加载细节' : '暂无细节内容';
+    return `<div class="dmp-carousel dmp-carousel--state dmp-carousel--${esc(variant)} dmp-stage__carousel" data-dmp-carousel data-dmp-carousel-state="${kind}" data-dmp-carousel-variant="${esc(variant)}" data-dmp-carousel-entry="${esc(entryId)}" data-dmp-carousel-current="" data-dmp-carousel-count="0" role="region" aria-label="${esc(label)}">
+      <div class="dmp-carousel-state dmp-carousel-state--${kind}" data-dmp-carousel-state="${kind}"${kind === 'empty' ? ' data-dmp-carousel-empty="true"' : ''}${error ? ' data-dmp-load-state="error"' : ''} role="${error ? 'alert' : 'status'}"${loading ? ' aria-busy="true"' : ''}>
+        ${loading ? '<span class="dmp-spinner" aria-hidden="true"></span>' : `<span class="dmp-carousel-state__mark" aria-hidden="true">${error ? '!' : '∅'}</span>`}
+        <p class="dmp-carousel-state__title">${esc(title)}</p>
+        <p class="dmp-carousel-state__text">${esc(text)}</p>
+      </div>
+      <p class="dmp-carousel__live" data-dmp-carousel-live role="status" aria-live="polite" aria-atomic="true"></p>
+    </div>`;
+  }
+
+  function sceneCarouselBody(variant, entryId, state, content) {
     ensureCarouselDelegation();
-    const items = carouselItemsFor(state);
+    if (content && (content.loadState !== 'ready' || !content.carouselItems.length)) {
+      carouselItemsByEntry.set(entryId, []);
+      carouselContentByEntry.set(entryId, content);
+      queueCarouselSync();
+      return carouselStateBody(variant, entryId, content);
+    }
+    const items = content ? content.carouselItems : carouselItemsFor(state);
     const saved = carouselCurrentByEntry.get(entryId);
     const currentId = items.some((item) => item.id === saved) ? saved : (items[0] ? items[0].id : '');
     carouselItemsByEntry.set(entryId, items);
+    carouselContentByEntry.set(entryId, content || null);
     if (currentId) carouselCurrentByEntry.set(entryId, currentId);
     queueCarouselSync();
     return `<div class="dmp-carousel dmp-carousel--${esc(variant)} dmp-stage__carousel" data-dmp-carousel data-dmp-carousel-variant="${esc(variant)}" data-dmp-carousel-entry="${esc(entryId)}" data-dmp-carousel-current="${esc(currentId)}" data-dmp-carousel-count="${items.length}" role="region" aria-roledescription="carousel" aria-label="${esc(carouselAria(items, currentId))}" tabindex="0">
-      ${carouselInnerMarkup(variant, items, currentId)}
+      ${carouselInnerMarkup(variant, items, currentId, content ? content.image : null)}
       <p class="dmp-carousel__live" data-dmp-carousel-live role="status" aria-live="polite" aria-atomic="true"></p>
     </div>`;
   }
@@ -1364,7 +1662,8 @@
     carouselCurrentByEntry.set(entryId, nextId);
     // Repaint only this carousel; the surrounding scene state (task list,
     // bag, toast) is owned by design-menu.js and stays untouched.
-    root.innerHTML = carouselInnerMarkup(root.dataset.dmpCarouselVariant || 'peek', items, nextId) +
+    const content = carouselContentByEntry.get(entryId) || null;
+    root.innerHTML = carouselInnerMarkup(root.dataset.dmpCarouselVariant || 'peek', items, nextId, content ? content.image : null) +
       '<p class="dmp-carousel__live" data-dmp-carousel-live role="status" aria-live="polite" aria-atomic="true"></p>';
     carouselUpdateChrome(root, items, nextId);
     carouselAnnounce(root, `第 ${index + 1} 张，共 ${items.length} 张：${items[index].title}`);
@@ -1558,6 +1857,7 @@
     root.dataset.dmpTheme = themeEntry.id;
     applyTheme(root, themeEntry);
     const state = (options && options.sceneState) || {};
+    const content = normalizeContent(state.content);
     const bag = Number(state.bag) || 0;
     if (state.bought) root.dataset.dmpBought = 'true';
     const buttonFamily = FAMILIES.get('button');
@@ -1570,16 +1870,16 @@
     const carouselVariant = sceneVariant(carouselFamily, getVariant, 'below.carousel');
     const toastVariant = sceneVariant(toastFamily, getVariant, 'buy.toast');
     const priceBlock = numberFamily
-      ? sceneBlock(entry, numberFamily, priceVariant, scenePriceBody(priceVariant), { slot: 'hero.price', className: 'dmp-scene-block--price', interactive: true })
+      ? sceneBlock(entry, numberFamily, priceVariant, scenePriceBody(priceVariant, content), { slot: 'hero.price', className: 'dmp-scene-block--price', interactive: true })
       : '';
     const buyBlock = buttonFamily
-      ? sceneBlock(entry, buttonFamily, buyVariant, sceneBuyButton(buyVariant), { slot: 'hero.buy', className: 'dmp-scene-block--buy', interactive: true })
+      ? sceneBlock(entry, buttonFamily, buyVariant, sceneBuyButton(buyVariant, content), { slot: 'hero.buy', className: 'dmp-scene-block--buy', interactive: true })
       : '';
     const carouselBlock = carouselFamily
-      ? sceneBlock(entry, carouselFamily, carouselVariant, sceneCarouselBody(carouselVariant, entry.id, state), { slot: 'below.carousel', className: 'dmp-scene-block--carousel', interactive: true })
+      ? sceneBlock(entry, carouselFamily, carouselVariant, sceneCarouselBody(carouselVariant, entry.id, state, content), { slot: 'below.carousel', className: 'dmp-scene-block--carousel', interactive: true, attrs: content ? 'data-dmp-content-block="carousel"' : '' })
       : '';
     const footerBuyBlock = buttonFamily
-      ? sceneBlock(entry, buttonFamily, footerBuyVariant, sceneBuyButton(footerBuyVariant), { slot: 'footer.buy', className: 'dmp-scene-block--footer-buy', interactive: true })
+      ? sceneBlock(entry, buttonFamily, footerBuyVariant, sceneBuyButton(footerBuyVariant, content), { slot: 'footer.buy', className: 'dmp-scene-block--footer-buy', interactive: true })
       : '';
     if (!state.toast) lastClosedToast.delete(entry.id);
     const toastBlock = toastFamily && state.toast && lastClosedToast.get(entry.id) !== state.toast
@@ -1589,6 +1889,7 @@
         count: bag,
       }), { slot: 'buy.toast', className: 'dmp-scene-block--toast', interactive: true })
       : '';
+    if (!content) {
     root.innerHTML = `
       <header class="dmp-stage__top">
         <span class="dmp-stage__wordmark">Morrow</span>
@@ -1610,6 +1911,48 @@
       </div>
       ${toastBlock}`;
     root.setAttribute('aria-label', `WEB-01 × LAY-03 产品舞台：${PRODUCT.name} 的商品页场景。购买按钮与价格相邻；轮播位于下屏。`);
+    ensureToastDelegation();
+    return root;
+    }
+
+    // Content-active path: every field is user-controlled, and the four
+    // stabilised content blocks (hero / details / carousel / footer) may be
+    // hidden or re-ordered without moving any data-dmp-* slot or carousel hook.
+    root.dataset.dmpContent = 'true';
+    if (content.loadState === 'error' || content.loadState === 'loading') root.dataset.dmpLoadState = content.loadState;
+    if (content.emptyData) root.dataset.dmpEmptyData = 'true';
+    ensureContentImageDelegation();
+    const top = `<header class="dmp-stage__top">
+        <span class="dmp-stage__wordmark">Morrow</span>
+        <span class="dmp-stage__nav" aria-hidden="true"><span>声音</span><span>设计</span><span>支持</span></span>
+        <span class="dmp-stage__bag">购物袋 <span data-dmp-bag>${bag}</span></span>
+      </header>`;
+    const hero = `<div class="dmp-stage__hero" data-dmp-content-block="hero">
+        ${sceneArt(content.image)}
+        <p class="dmp-stage__kicker" data-dmp-content-field="kicker">${esc(content.kicker)}</p>
+        <p class="dmp-stage__title"><span data-dmp-content-field="title1">${esc(content.title1)}</span><span data-dmp-content-field="title2">${esc(content.title2)}</span></p>
+        <p class="dmp-stage__lead" data-dmp-content-field="lead">${esc(content.lead)}</p>
+        <div class="dmp-stage__buybar">${priceBlock}${buyBlock}</div>
+        <p class="dmp-stage__trust">免费配送 · 30 天试听 · 两年保修</p>
+      </div>`;
+    const details = `<div class="dmp-stage__belowhead" data-dmp-content-block="details"><p class="dmp-stage__kicker">MORROW ONE · 细节</p><h2 class="dmp-stage__heading">安静之间，还有这些细节。</h2></div>`;
+    const footerCta = `<div class="dmp-stage__footercta" data-dmp-content-block="footer"><p class="dmp-stage__heading">把安静，带回去。</p>${footerBuyBlock}</div>`;
+    const fragments = { hero, details, carousel: carouselBlock, footer: footerCta };
+    const order = content.blockOrder.filter((id) => fragments[id]);
+    if (order.indexOf('hero') <= 0) {
+      // Default (or hero hidden/only) shape keeps the original below wrapper
+      // so default content looks like the built-in page; hide-only still works.
+      const rest = order.filter((id) => id !== 'hero');
+      root.innerHTML = `${top}
+      ${order.indexOf('hero') === 0 ? hero : ''}
+      ${rest.length ? `<div class="dmp-stage__below">${rest.map((id) => fragments[id]).join('')}</div>` : ''}
+      ${toastBlock}`;
+    } else {
+      root.innerHTML = `${top}
+      <div class="dmp-stage__flow" data-dmp-content-flow>${order.map((id) => fragments[id]).join('')}</div>
+      ${toastBlock}`;
+    }
+    root.setAttribute('aria-label', `WEB-01 × LAY-03 产品舞台：${content.name} 的商品页场景。购买按钮与价格相邻；轮播位于下屏。`);
     ensureToastDelegation();
     return root;
   }
@@ -2054,11 +2397,13 @@
     root.dataset.dmpTheme = themeEntry.id;
     applyTheme(root, themeEntry);
     const state = (options && options.sceneState) || {};
+    const content = normalizeContent(state.content);
     const buttonFamily = FAMILIES.get('button');
     const buyVariant = sceneVariant(buttonFamily, getVariant, 'split.buy');
     const buttonBlock = buttonFamily
-      ? sceneBlock(entry, buttonFamily, buyVariant, sceneBuyButton(buyVariant), { slot: 'split.buy', className: 'dmp-scene-block--split-buy', interactive: true })
+      ? sceneBlock(entry, buttonFamily, buyVariant, sceneBuyButton(buyVariant, content), { slot: 'split.buy', className: 'dmp-scene-block--split-buy', interactive: true })
       : '';
+    if (!content) {
     root.innerHTML = `
       <div class="dmp-split">
         <div class="dmp-split__copy">
@@ -2073,6 +2418,28 @@
       </div>
       <p class="dmp-split__note">同一份产品数据，平移到左右分栏。锁定配色与字体，只换骨架。</p>`;
     root.setAttribute('aria-label', `LAY-02 左文右物：复用 ${PRODUCT.name} 的同一份商品数据与购买按钮。`);
+    return root;
+    }
+
+    root.dataset.dmpContent = 'true';
+    if (content.loadState === 'error' || content.loadState === 'loading') root.dataset.dmpLoadState = content.loadState;
+    if (content.emptyData) root.dataset.dmpEmptyData = 'true';
+    ensureContentImageDelegation();
+    const hero = `<div class="dmp-split" data-dmp-content-block="hero">
+        <div class="dmp-split__copy">
+          <p class="dmp-stage__kicker" data-dmp-content-field="kicker">${esc(content.kicker)}</p>
+          <p class="dmp-split__title"><span data-dmp-content-field="title1">${esc(content.title1)}</span><span data-dmp-content-field="title2">${esc(content.title2)}</span></p>
+          <p class="dmp-split__lead" data-dmp-content-field="lead">${esc(content.lead)}</p>
+          <p class="dmp-split__price" data-dmp-content-field="price">${esc(content.price)} <span>含税</span></p>
+          ${buttonBlock}
+          <p class="dmp-split__trust">免费配送 · 30 天试听 · 两年保修</p>
+        </div>
+        <div class="dmp-split__art">${sceneArt(content.image)}</div>
+      </div>`;
+    const note = `<p class="dmp-split__note" data-dmp-content-block="footer">同一份产品数据，平移到左右分栏。锁定配色与字体，只换骨架。</p>`;
+    const fragments = { hero, footer: note };
+    root.innerHTML = content.blockOrder.filter((id) => fragments[id]).map((id) => fragments[id]).join('\n');
+    root.setAttribute('aria-label', `LAY-02 左文右物：复用 ${content.name} 的同一份商品数据与购买按钮。`);
     return root;
   }
 
@@ -2785,6 +3152,6 @@
       const kind = sceneKind(entry, options);
       return kind ? SCENE_REGISTRY[kind].capabilities.slice() : [];
     },
-    sceneVariants: { DEFAULT_TASKS, PRODUCT },
+    sceneVariants: { DEFAULT_TASKS, PRODUCT, CAROUSEL_ITEMS, PRODUCT_CONTENT, DEFAULT_CONTENT },
   };
 })();

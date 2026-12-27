@@ -1458,8 +1458,346 @@
   animation: dm-quiet-open calc(var(--duration-standard) * var(--motion-time, 1)) var(--ease-enter) both;
 }
 
+/* ── Review 5 · 换入我的内容 ─────────────────────────────────────────── */
+.dm-contentbar {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8) var(--space-12);
+  min-width: 0;
+  padding: var(--space-12) var(--space-16);
+  border-bottom: var(--border-hairline) solid var(--color-border);
+  background: var(--color-accent-soft);
+  color: var(--color-on-accent-soft);
+}
+
+.dm-contentbar__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.dm-contentbar__text p {
+  margin: var(--space-0);
+}
+
+.dm-contentbar__state {
+  color: var(--color-on-accent-soft);
+  overflow-wrap: anywhere;
+}
+
+.dm-contentbar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.dm-contentbar__open {
+  padding-inline: var(--space-16);
+  font-size: var(--font-size-14);
+  line-height: var(--line-height-22);
+}
+
+.dm-contentbar__undo {
+  padding-inline: var(--space-8);
+  font-size: var(--font-size-14);
+  line-height: var(--line-height-22);
+}
+
+/* Inspect mode keeps its original first-view height: the quick rail already
+   steps aside there, so this new toolbar does the same. */
+.dm-studio__shell.is-inspecting .dm-contentbar { display: none; }
+
+dialog.dm-contentdlg {
+  width: min(calc(100% - var(--space-32)), calc(var(--size-split-list) * 2 + var(--space-48)));
+  max-width: calc(var(--size-split-list) * 2 + var(--space-48));
+  max-height: calc(100dvh - var(--space-32));
+  margin: auto;
+}
+
+.dm-contentdlg__panel {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - var(--space-32));
+  overflow: hidden;
+  border: var(--border-hairline) solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-3);
+}
+
+.dm-contentdlg__head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-16);
+  padding: var(--card-padding);
+  border-bottom: var(--border-hairline) solid var(--color-border);
+}
+
+.dm-contentdlg__heading {
+  min-width: 0;
+}
+
+.dm-contentdlg__heading h2 {
+  margin-top: var(--space-4);
+}
+
+.dm-contentdlg__intro {
+  margin-top: var(--space-8);
+}
+
+.dm-contentdlg__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-24);
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-16) var(--card-padding);
+  scroll-behavior: smooth;
+  scroll-padding-block: var(--space-48);
+}
+
+.dm-contentdlg__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  min-width: 0;
+}
+
+.dm-contentdlg__section + .dm-contentdlg__section {
+  padding-top: var(--space-24);
+  border-top: var(--border-hairline) solid var(--color-border);
+}
+
+.dm-contentdlg__sectionhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.dm-contentdlg__sectionhead p {
+  margin: var(--space-0);
+}
+
+.dm-contentdlg__fields,
+.dm-contentdlg__mediafields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-16);
+  min-width: 0;
+}
+
+.dm-contentdlg__field {
+  min-width: 0;
+}
+
+.dm-contentdlg__presets {
+  gap: var(--space-8);
+}
+
+.dm-contentdlg__preset,
+.dm-contentdlg__smallbtn {
+  min-height: var(--control-md);
+  padding-inline: var(--space-16);
+  font-size: var(--font-size-14);
+  line-height: var(--line-height-22);
+}
+
+.dm-contentdlg__preset[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-on-accent-soft);
+}
+
+.dm-contentdlg__slide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+  margin: var(--space-0);
+  padding: var(--space-12);
+  border: var(--border-hairline) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+}
+
+.dm-contentdlg__slides {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-12);
+  min-width: 0;
+}
+
+.dm-contentdlg__slidelegend {
+  padding-inline: var(--space-4);
+}
+
+.dm-contentdlg__file {
+  padding-block: var(--space-8);
+}
+
+.dm-contentdlg__range {
+  padding-inline: var(--space-0);
+  accent-color: var(--color-accent);
+}
+
+.dm-contentdlg__fileinfo {
+  margin: var(--space-0);
+  overflow-wrap: anywhere;
+}
+
+.dm-contentdlg__imageactions {
+  gap: var(--space-8);
+}
+
+.dm-contentdlg__blocks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin: var(--space-0);
+  padding: var(--space-0);
+  list-style: none;
+}
+
+.dm-contentdlg__block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8) var(--space-12);
+  min-width: 0;
+  padding: var(--space-12);
+  border: var(--border-hairline) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.dm-contentdlg__block[data-dm-block-hidden="true"] {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-muted);
+}
+
+.dm-contentdlg__blockinfo {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.dm-contentdlg__blockname {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-8);
+  margin: var(--space-0);
+  font-size: var(--font-size-14);
+  line-height: var(--line-height-22);
+  font-weight: var(--font-weight-semibold);
+}
+
+.dm-contentdlg__blockhint {
+  margin: var(--space-4) var(--space-0) var(--space-0);
+}
+
+.dm-contentdlg__blockstate {
+  color: var(--color-accent);
+  font-weight: var(--font-weight-semibold);
+}
+
+.dm-contentdlg__blockactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.dm-contentdlg__blockbtn {
+  min-height: var(--control-md);
+  min-width: var(--control-md);
+  padding-inline: var(--space-12);
+  font-size: var(--font-size-14);
+  line-height: var(--line-height-22);
+}
+
+.dm-contentdlg__blockpreview {
+  margin: var(--space-0);
+  min-height: var(--line-height-22);
+  padding: var(--space-8) var(--space-12);
+  border-left: var(--border-accent) solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  overflow-wrap: anywhere;
+}
+
+.dm-contentdlg__foot {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--card-padding) var(--space-16);
+  border-top: var(--border-hairline) solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.dm-contentdlg__status {
+  margin: var(--space-0);
+  min-height: var(--line-height-20);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.dm-contentdlg__footerrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.dm-contentdlg__footeractions {
+  justify-content: flex-start;
+}
+
+.dm-prompt__materials {
+  margin: var(--space-0);
+  padding: var(--space-12) var(--space-16);
+  border-left: var(--border-accent) solid var(--color-warning);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.dm-prompt__protocol button[disabled] {
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+}
+
+@media (min-width: 600px) {
+  .dm-contentdlg__fields,
+  .dm-contentdlg__mediafields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dm-contentdlg__field--wide {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 840px) {
+  .dm-contentdlg__slides {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dm-prompt__machine[open] .dm-prompt__machinebody { animation: none; }
   .dm-quick__pick { transition: none; }
   .dm-quick__pick:active { transform: none; }
+  .dm-contentdlg__body { scroll-behavior: auto; }
 }

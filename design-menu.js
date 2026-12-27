@@ -52,6 +52,58 @@
   const DEFAULT_VISIBLE = 999;
   const MAX_PROMPT = 1600;
   const MAX_COMPONENT_PICKS = 6;
+  const CONTENT_STORAGE_KEY = 'design-menu-content-v1';
+  const CONTENT_IMAGE_MAX_BYTES = Math.round(1.5 * 1024 * 1024);
+  const CONTENT_TEXT_KEYS = ['name', 'kicker', 'title1', 'title2', 'lead', 'price', 'cta'];
+  const CONTENT_BLOCK_DEFS = Object.freeze([
+    { id: 'hero', label: '首屏', hint: '主图、眉题、标题、说明、价格与购买按钮' },
+    { id: 'details', label: '细节标题', hint: '「安静之间，还有这些细节。」这一行小标题' },
+    { id: 'carousel', label: '细节轮播', hint: '三张细节图与切换控件' },
+    { id: 'footer', label: '页脚购买', hint: '「把安静，带回去。」与底部购买按钮' },
+  ]);
+  const CONTENT_BLOCK_ORDER = CONTENT_BLOCK_DEFS.map((block) => block.id);
+  const CONTENT_FALLBACK = Object.freeze({
+    name: 'Morrow One',
+    kicker: 'MORROW ONE · 轻量降噪耳机',
+    title1: '让专注，',
+    title2: '轻一点。',
+    lead: '把喧闹留在外面。40 小时续航，轻至 168\u00a0克。',
+    price: '¥1,299',
+    cta: '购买 Morrow One',
+    carousel: Object.freeze([
+      Object.freeze({ id: 'quiet', title: '安静模式', copy: '一键隔开世界的噪音。' }),
+      Object.freeze({ id: 'endurance', title: '四十小时', copy: '从周一听到周五。' }),
+      Object.freeze({ id: 'light', title: '轻到忘记', copy: '168\u00a0克，挂在耳边。' }),
+    ]),
+  });
+  const CONTENT_PRESET_SHORT = {
+    name: 'Morrow One',
+    kicker: 'Morrow One · 轻量降噪耳机',
+    title1: '安静，',
+    title2: '轻一点。',
+    lead: '40 小时续航，168 克。',
+    price: '¥1,299',
+    cta: '立即购买',
+    carousel: [
+      { id: 'quiet', title: '安静', copy: '一键降噪。' },
+      { id: 'endurance', title: '40 小时', copy: '一周续航。' },
+      { id: 'light', title: '168 克', copy: '轻到忘记。' },
+    ],
+  };
+  const CONTENT_PRESET_LONG = {
+    name: 'Morrow One 晨雾限定版 · 轻量无线降噪头戴式耳机',
+    kicker: 'MORROW ONE · 为长时间通勤、专注工作与安静阅读而生的轻量降噪耳机',
+    title1: '世界很吵，先把喧嚣',
+    title2: '轻轻关在门外。',
+    lead: '地铁进站的轰隆、咖啡馆里此起彼伏的交谈、办公室里断续的键盘声——戴上它，把不属于此刻的声音留在外面。40 小时续航，168 克机身，通勤一周也不用来回充电；柔软的记忆棉耳罩，让长时间专注也依然舒适。',
+    price: '¥1,299.00（含税 · 支持 24 期免息）',
+    cta: '把 Morrow One 加入购物袋 · 今日下单明日送达',
+    carousel: [
+      { id: 'quiet', title: '安静模式：把噪音关在门外，只留下你正在听的声音', copy: '双击耳罩即可切换降噪与通透；在地铁、机舱与人声嘈杂的咖啡馆里，仍能保留清晰的低频与细腻的人声。' },
+      { id: 'endurance', title: '四十小时续航：从周一听歌到周五，不必惦记充电', copy: '快充十分钟，可继续聆听约三小时；出差时用 USB-C 与手机共用一根线。' },
+      { id: 'light', title: '轻到忘记：168 克机身与柔软耳罩，长时间佩戴也自在', copy: '头梁压力均匀分散，戴眼镜也不夹头；折叠后收进随身包，随时继续今天的歌单。' },
+    ],
+  };
   const sectionOrder = (DATA.sections || []).map((s) => s.id);
   const sectionEntries = new Map(sectionOrder.map((id) => [id, []]));
   for (const entry of entries) {
@@ -76,6 +128,7 @@
     sceneToast: '',
     sceneOpenMenu: null,
     sceneDraft: '',
+    content: null,
   };
   state.sceneTasks = ((window.DesignStudio && window.DesignStudio.sceneVariants && window.DesignStudio.sceneVariants.DEFAULT_TASKS) || []).map((task) => ({ ...task }));
   let lastDetailTrigger = null;
@@ -100,6 +153,14 @@
   let quickOriginalHeld = false;
   let quickOriginalSticky = false;
   let quickOriginalPointerId = null;
+  let contentUndoStack = [];
+  let contentEditSession = null;
+  let contentDialogReturnFocus = null;
+  let contentBlocksSignature = '';
+  let contentSaveFailed = false;
+  let contentReturnScroll = 0;
+  let contentFileReadSeq = 0;
+  let contentDefaultsCache = null;
 
   const tabs = $('#dm-theme-toggle');
   const searchInput = $('#dm-search');
@@ -167,6 +228,25 @@
   const toast = $('#dm-toast');
   const toastText = $('#dm-toast-text');
   const toastUndo = $('#dm-toast-undo');
+  const contentBar = $('#dm-contentbar');
+  const contentBarState = $('#dm-contentbar-state');
+  const contentOpen = $('#dm-content-open');
+  const contentBarUndo = $('#dm-contentbar-undo');
+  const contentDialog = $('#dm-content-dialog');
+  const contentBody = $('#dm-content-body');
+  const contentStatus = $('#dm-content-status');
+  const contentBlockPreview = $('#dm-content-blockpreview');
+  const contentBlocksHost = $('#dm-content-blocks');
+  const contentBlocksSupport = $('#dm-content-blocks-support');
+  const contentUndo = $('#dm-content-undo');
+  const contentUndoHint = $('#dm-content-undo-hint');
+  const contentReset = $('#dm-content-reset');
+  const contentLock = $('#dm-content-lock');
+  const contentFileInput = $('#dm-content-file');
+  const contentFileInfo = $('#dm-content-fileinfo');
+  const contentImageDefault = $('#dm-content-image-default');
+  const contentBlocksReset = $('#dm-content-blocks-reset');
+  const promptMaterials = $('#dm-prompt-materials');
 
   // ── Theme ──────────────────────────────────────────────────────────────
   function syncThemeButton() {
@@ -1464,6 +1544,7 @@
       updatePrompt();
     }
     updateStudioPickState();
+    syncContentUi();
     applyFilters();
   }
 
@@ -2224,6 +2305,961 @@
     }
   }
 
+  // ── Review 5 · 换入我的内容（WEB-01） ─────────────────────────────────
+  // state.content is null until the first edit. That keeps the existing
+  // default preview / prompt / DM2 export byte-identical. The exact shape
+  // handed to DesignStudio via sceneOptions(entry).sceneState.content is:
+  //   { version:1, enabled:true,
+  //     fields:{name,kicker,title1,title2,lead,price,cta,carousel:[{id,title,copy}]},
+  //     image?: {dataUrl,name,size,type,alt,focusX,focusY} | null,
+  //     blocks:{order:['hero','details','carousel','footer'],hidden:[]} }
+
+  function contentDefaults() {
+    if (contentDefaultsCache) return contentDefaultsCache;
+    const variants = window.DesignStudio && window.DesignStudio.sceneVariants;
+    const exported = variants && (variants.PRODUCT_CONTENT || (variants.DEFAULT_CONTENT && variants.DEFAULT_CONTENT.fields));
+    let fields;
+    if (exported && Array.isArray(exported.carousel)) {
+      fields = {};
+      for (const key of CONTENT_TEXT_KEYS) {
+        fields[key] = typeof exported[key] === 'string' ? exported[key] : CONTENT_FALLBACK[key];
+      }
+      fields.carousel = CONTENT_FALLBACK.carousel.map((base, index) => {
+        const item = exported.carousel[index] || {};
+        return {
+          id: typeof item.id === 'string' && item.id ? item.id : base.id,
+          title: typeof item.title === 'string' ? item.title : base.title,
+          copy: typeof item.copy === 'string' ? item.copy : base.copy,
+        };
+      });
+    } else {
+      fields = {
+        ...CONTENT_FALLBACK,
+        carousel: CONTENT_FALLBACK.carousel.map((item) => ({ ...item })),
+      };
+    }
+    contentDefaultsCache = fields;
+    return fields;
+  }
+
+  function contentMergeFields(source) {
+    const defaults = contentDefaults();
+    const src = source && typeof source === 'object' ? source : {};
+    const fields = {};
+    for (const key of CONTENT_TEXT_KEYS) {
+      fields[key] = typeof src[key] === 'string' ? src[key] : defaults[key];
+    }
+    const given = Array.isArray(src.carousel) ? src.carousel : null;
+    fields.carousel = defaults.carousel.map((base, index) => {
+      const item = given && given[index] && typeof given[index] === 'object' ? given[index] : null;
+      return {
+        id: item && typeof item.id === 'string' && item.id ? item.id : base.id,
+        title: item && typeof item.title === 'string' ? item.title : base.title,
+        copy: item && typeof item.copy === 'string' ? item.copy : base.copy,
+      };
+    });
+    return fields;
+  }
+
+  function contentFields(content) {
+    if (content && content.fields && typeof content.fields === 'object') return contentMergeFields(content.fields);
+    return contentMergeFields(content);
+  }
+
+  function contentFieldsEqual(a, b) {
+    if (!a || !b) return false;
+    for (const key of CONTENT_TEXT_KEYS) if (String(a[key]) !== String(b[key])) return false;
+    for (let index = 0; index < 3; index += 1) {
+      const left = (a.carousel && a.carousel[index]) || {};
+      const right = (b.carousel && b.carousel[index]) || {};
+      if (String(left.title) !== String(right.title) || String(left.copy) !== String(right.copy)) return false;
+    }
+    return true;
+  }
+
+  function contentFieldsDiffer(content) {
+    return !contentFieldsEqual(contentFields(content), contentDefaults());
+  }
+
+  function contentBlocks(content) {
+    const src = content && content.blocks && typeof content.blocks === 'object' ? content.blocks : {};
+    const order = [];
+    for (const id of Array.isArray(src.order) ? src.order : []) {
+      if (CONTENT_BLOCK_ORDER.includes(id) && !order.includes(id)) order.push(id);
+    }
+    for (const id of CONTENT_BLOCK_ORDER) if (!order.includes(id)) order.push(id);
+    const hidden = [];
+    for (const id of Array.isArray(src.hidden) ? src.hidden : []) {
+      if (CONTENT_BLOCK_ORDER.includes(id) && !hidden.includes(id)) hidden.push(id);
+    }
+    return { order, hidden };
+  }
+
+  function contentBlocksDiffer(content) {
+    const blocks = contentBlocks(content);
+    return blocks.order.join('|') !== CONTENT_BLOCK_ORDER.join('|') || blocks.hidden.length > 0;
+  }
+
+  function contentImageState(content) {
+    if (!content || typeof content !== 'object') return 'default';
+    const img = content.image;
+    if (img && typeof img === 'object' && ((typeof img.dataUrl === 'string' && img.dataUrl) || (typeof img.src === 'string' && img.src))) return 'upload';
+    if (img === null) return 'none';
+    if (!Object.prototype.hasOwnProperty.call(content, 'image') && content.imageState === 'none') return 'none';
+    return 'default';
+  }
+
+  function contentClampNumber(value, fallback) {
+    const number = Number(value);
+    return Number.isFinite(number) ? Math.max(0, Math.min(100, number)) : fallback;
+  }
+
+  function contentIsActive(content) {
+    return !!(content && content.enabled !== false);
+  }
+
+  function contentDiffersFromDefault(content) {
+    if (!content) return false;
+    return contentFieldsDiffer(content)
+      || contentImageState(content) !== 'default'
+      || contentBlocksDiffer(content)
+      || content.emptyData === true
+      || content.loadState === 'error'
+      || content.loadState === 'loading';
+  }
+
+  function contentAppliesToPrompt() {
+    return contentIsActive(state.content) && state.selection.primary === 'WEB-01';
+  }
+
+  function contentAddsPromptLines() {
+    return contentAppliesToPrompt() && (contentDiffersFromDefault(state.content) || state.content.locked === true);
+  }
+
+  function contentSceneInfo() {
+    const entry = byId.get('WEB-01');
+    let kind = null;
+    if (entry && window.DesignStudio && window.DesignStudio.sceneKind) {
+      try { kind = window.DesignStudio.sceneKind(entry, { layouts: state.selection.layout || [] }); } catch {}
+    }
+    if (!kind) kind = (state.selection.layout || []).includes('LAY-02') ? 'split-stage' : 'product-stage';
+    return { kind, split: kind === 'split-stage' };
+  }
+
+  function contentBlank() {
+    return {
+      version: 1,
+      enabled: true,
+      fields: contentFields(null),
+      blocks: { order: [...CONTENT_BLOCK_ORDER], hidden: [] },
+      locked: false,
+    };
+  }
+
+  function contentClone(content) {
+    const base = contentIsActive(content) ? {
+      version: 1,
+      enabled: true,
+      fields: contentFields(content),
+      blocks: contentBlocks(content),
+      locked: content.locked === true,
+    } : contentBlank();
+    if (content && Object.prototype.hasOwnProperty.call(content, 'image')) {
+      if (content.image && typeof content.image === 'object') base.image = { ...content.image };
+      else if (content.image === null) base.image = null;
+    }
+    if (content && content.imageState === 'none') base.imageState = 'none';
+    if (content && content.emptyData === true) base.emptyData = true;
+    if (content && (content.loadState === 'error' || content.loadState === 'loading')) base.loadState = content.loadState;
+    return base;
+  }
+
+  function contentFromStored(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    if (raw.enabled === false) return null;
+    const fieldsSource = raw.fields && typeof raw.fields === 'object' ? raw.fields : raw;
+    const content = {
+      version: 1,
+      enabled: true,
+      fields: contentMergeFields(fieldsSource),
+      blocks: contentBlocks(raw),
+      locked: raw.locked === true,
+    };
+    if (raw.emptyData === true) content.emptyData = true;
+    if (raw.loadState === 'error' || raw.loadState === 'loading') content.loadState = raw.loadState;
+    const img = raw.image;
+    if (img && typeof img === 'object') {
+      const url = typeof img.dataUrl === 'string' ? img.dataUrl : '';
+      if (/^data:image\/(?:png|jpe?g|webp|gif|avif);base64,/i.test(url) && url.length <= CONTENT_IMAGE_MAX_BYTES * 2) {
+        content.image = {
+          dataUrl: url,
+          name: String(img.name || 'image').slice(0, 200),
+          size: Math.max(0, Number(img.size) || 0),
+          type: typeof img.type === 'string' ? img.type : '',
+          alt: typeof img.alt === 'string' ? img.alt.slice(0, 500) : '',
+          focusX: contentClampNumber(img.focusX, 50),
+          focusY: contentClampNumber(img.focusY, 50),
+        };
+      }
+    } else if (img === null || raw.imageState === 'none') {
+      content.image = null;
+      content.imageState = 'none';
+    }
+    return content;
+  }
+
+  function loadContentState() {
+    try {
+      const raw = localStorage.getItem(CONTENT_STORAGE_KEY);
+      if (!raw) return;
+      state.content = contentFromStored(JSON.parse(raw));
+    } catch {}
+  }
+
+  function saveContentState() {
+    try {
+      if (state.content === null) localStorage.removeItem(CONTENT_STORAGE_KEY);
+      else localStorage.setItem(CONTENT_STORAGE_KEY, JSON.stringify(state.content));
+      contentSaveFailed = false;
+    } catch {
+      contentSaveFailed = true;
+    }
+  }
+
+  function contentFieldValue(content, path) {
+    const fields = contentFields(content);
+    if (CONTENT_TEXT_KEYS.includes(path)) return fields[path];
+    const match = /^carousel\.([0-2])\.(title|copy)$/.exec(path);
+    if (match) return fields.carousel[Number(match[1])][match[2]] || '';
+    const img = contentImageState(content) === 'upload' ? content.image : null;
+    if (path === 'image.alt') return img ? String(img.alt || '') : '';
+    if (path === 'image.focusX') return img ? String(contentClampNumber(img.focusX, 50)) : '50';
+    if (path === 'image.focusY') return img ? String(contentClampNumber(img.focusY, 50)) : '50';
+    return '';
+  }
+
+  function contentFieldLabel(path) {
+    if (path === 'name') return '商品名';
+    if (path === 'kicker') return '眉题';
+    if (path === 'title1') return '标题第 1 行';
+    if (path === 'title2') return '标题第 2 行';
+    if (path === 'lead') return '说明';
+    if (path === 'price') return '价格';
+    if (path === 'cta') return '按钮文案';
+    if (path === 'image.alt') return '图片说明';
+    if (path === 'image.focusX') return '图片焦点 X';
+    if (path === 'image.focusY') return '图片焦点 Y';
+    const match = /^carousel\.([0-2])\.(title|copy)$/.exec(path);
+    if (match) return `第 ${Number(match[1]) + 1} 张轮播${match[2] === 'title' ? '标题' : '说明'}`;
+    return '内容';
+  }
+
+  function contentApplyField(path, value) {
+    const base = contentClone(state.content);
+    if (CONTENT_TEXT_KEYS.includes(path)) {
+      base.fields[path] = String(value).slice(0, 5000);
+    } else {
+      const match = /^carousel\.([0-2])\.(title|copy)$/.exec(path);
+      if (match) base.fields.carousel[Number(match[1])][match[2]] = String(value).slice(0, 5000);
+      else if (path === 'image.alt') {
+        if (!base.image || typeof base.image !== 'object') return null;
+        base.image.alt = String(value).slice(0, 500);
+      } else if (path === 'image.focusX' || path === 'image.focusY') {
+        if (!base.image || typeof base.image !== 'object') return null;
+        const key = path === 'image.focusX' ? 'focusX' : 'focusY';
+        base.image[key] = contentClampNumber(value, 50);
+      } else return null;
+    }
+    return base;
+  }
+
+  function contentBlockDef(id) {
+    return CONTENT_BLOCK_DEFS.find((block) => block.id === id) || null;
+  }
+
+  function contentBlockOrderText(order) {
+    return order.map((id) => (contentBlockDef(id) || { label: id }).label).join(' → ');
+  }
+
+  function contentBlockPreviewFor(action, id) {
+    const def = contentBlockDef(id);
+    if (!def) return '';
+    const blocks = contentBlocks(state.content);
+    const index = blocks.order.indexOf(id);
+    const order = blocks.order.slice();
+    if (action === 'up' && index > 0) {
+      [order[index - 1], order[index]] = [order[index], order[index - 1]];
+      return `上移「${def.label}」：移到「${contentBlockDef(order[index - 1]).label}」之前。新顺序：${contentBlockOrderText(order)}。`;
+    }
+    if (action === 'down' && index < order.length - 1) {
+      [order[index + 1], order[index]] = [order[index], order[index + 1]];
+      return `下移「${def.label}」：移到「${contentBlockDef(order[index + 1]).label}」之后。新顺序：${contentBlockOrderText(order)}。`;
+    }
+    if (action === 'toggle') {
+      if (blocks.hidden.includes(id)) return `显示「${def.label}」：${def.hint}。它会回到第 ${index + 1} 位。`;
+      return `隐藏「${def.label}」：${def.hint}。隐藏后还在列表里，随时能显示。`;
+    }
+    return '';
+  }
+
+  function contentBlockButton(def, action, text, id, locked, disabled) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'ds-btn ds-btn--secondary dm-contentdlg__blockbtn';
+    button.textContent = text;
+    button.dataset.dmContentBlockAction = action;
+    button.dataset.dmContentBlockId = id;
+    button.setAttribute('aria-label', `${text}${def.label}`);
+    button.setAttribute('aria-describedby', 'dm-content-blockpreview');
+    const preview = contentBlockPreviewFor(action, id);
+    if (preview) button.setAttribute('data-dm-block-preview', preview);
+    if (preview) button.title = preview;
+    if (locked || disabled) button.disabled = true;
+    return button;
+  }
+
+  function renderContentBlocks() {
+    if (!contentBlocksHost) return;
+    const info = contentSceneInfo();
+    const blocks = contentBlocks(state.content);
+    const locked = !!(state.content && state.content.locked === true);
+    contentBlocksHost.replaceChildren();
+    blocks.order.forEach((id, index) => {
+      const def = contentBlockDef(id);
+      if (!def) return;
+      const hidden = blocks.hidden.includes(id);
+      const item = document.createElement('li');
+      item.className = 'dm-contentdlg__block';
+      item.dataset.dmContentBlock = id;
+      item.dataset.dmBlockHidden = String(hidden);
+
+      const infoBox = document.createElement('div');
+      infoBox.className = 'dm-contentdlg__blockinfo';
+      const name = document.createElement('p');
+      name.className = 'dm-contentdlg__blockname';
+      name.textContent = `${String(index + 1).padStart(2, '0')} ${def.label}`;
+      if (hidden) {
+        const stateLabel = document.createElement('span');
+        stateLabel.className = 'dm-contentdlg__blockstate';
+        stateLabel.textContent = '已隐藏';
+        name.appendChild(stateLabel);
+      }
+      infoBox.appendChild(name);
+      const hint = document.createElement('p');
+      hint.className = 'ds-type-caption dm-contentdlg__blockhint';
+      let hintText = def.hint;
+      if (info.split && (id === 'details' || id === 'carousel')) hintText += ' · 当前 LAY-02 不显示此块，设置会保留';
+      hint.textContent = hintText;
+      infoBox.appendChild(hint);
+      item.appendChild(infoBox);
+
+      const actions = document.createElement('div');
+      actions.className = 'dm-contentdlg__blockactions';
+      actions.appendChild(contentBlockButton(def, 'up', '上移', id, locked, index === 0));
+      actions.appendChild(contentBlockButton(def, 'down', '下移', id, locked, index === blocks.order.length - 1));
+      actions.appendChild(contentBlockButton(def, 'toggle', hidden ? '显示' : '隐藏', id, locked, false));
+      item.appendChild(actions);
+      contentBlocksHost.appendChild(item);
+    });
+    contentBlocksSignature = JSON.stringify([blocks.order, blocks.hidden, locked, info.kind]);
+  }
+
+  function contentSummaryText() {
+    if (!contentIsActive(state.content)) return '正在用默认示例内容';
+    const bits = [];
+    if (contentFieldsDiffer(state.content)) bits.push('已换文案');
+    const imageState = contentImageState(state.content);
+    if (imageState === 'upload') bits.push(`图片 ${state.content.image.name || '已换入'}`);
+    else if (imageState === 'none') bits.push('无图占位');
+    if (contentBlocksDiffer(state.content)) bits.push('区块已调整');
+    if (state.content.emptyData === true) bits.push('空数据');
+    if (state.content.loadState === 'error') bits.push('加载失败');
+    if (state.content.locked === true) bits.push('已锁定');
+    if (!bits.length) bits.push('已填默认文案');
+    let text = bits.join(' · ');
+    if (contentSceneInfo().split && contentBlocksDiffer(state.content)) text += ' · LAY-02 只呈现首屏/页脚';
+    if (contentSaveFailed) text += ' · 本机存储写入失败，只在当前页面有效';
+    return text;
+  }
+
+  function contentMaterialLine() {
+    if (!contentAddsPromptLines()) return '';
+    if (contentImageState(state.content) !== 'upload') return '';
+    return `请随消息附上：${state.content.image.name}（本地图片，不写进提示词）`;
+  }
+
+  function contentHumanBits() {
+    if (!contentAddsPromptLines()) return [];
+    const fields = contentFields(state.content);
+    const clamp = (value, size) => {
+      const text = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+      return text.length > size ? `${text.slice(0, size)}…` : text;
+    };
+    const bits = [`换入了我的内容：商品名「${clamp(fields.name, 28)}」、标题「${clamp(fields.title1, 20)}」「${clamp(fields.title2, 20)}」、价格「${clamp(fields.price, 20)}」、按钮「${clamp(fields.cta, 22)}」`];
+    const imageState = contentImageState(state.content);
+    if (imageState === 'upload') bits.push(`图片用本机的「${state.content.image.name}」，只在本地预览`);
+    else if (imageState === 'none') bits.push('图片设为无图占位');
+    const blocks = contentBlocks(state.content);
+    if (contentBlocksDiffer(state.content)) {
+      bits.push(`区块顺序：${contentBlockOrderText(blocks.order)}`);
+      if (blocks.hidden.length) bits.push(`隐藏了：${blocks.hidden.map((id) => contentBlockDef(id).label).join('、')}`);
+    }
+    if (state.content.emptyData === true) bits.push('轮播为空数据状态');
+    if (state.content.loadState === 'error') bits.push('轮播为加载失败状态');
+    if (state.content.loadState === 'loading') bits.push('轮播为加载中状态');
+    if (state.content.locked === true) bits.push('我的内容已锁定，请不要改写它');
+    return bits;
+  }
+
+  function contentPromptLines() {
+    if (!contentAddsPromptLines()) return [];
+    const content = state.content;
+    const fields = contentFields(content);
+    const out = [];
+    out.push('换入的用户内容（WEB-01 · 仅本机预览；请逐字使用，不要改写成示例文案）：');
+    out.push(`- 商品名：${fields.name}`);
+    out.push(`- 眉题：${fields.kicker}`);
+    out.push(`- 标题第 1 行：${fields.title1}`);
+    out.push(`- 标题第 2 行：${fields.title2}`);
+    out.push(`- 说明：${fields.lead}`);
+    out.push(`- 价格：${fields.price}`);
+    out.push(`- 按钮文案：${fields.cta}`);
+    for (let index = 0; index < 3; index += 1) {
+      out.push(`- 轮播 ${index + 1}：标题「${fields.carousel[index].title}」；说明「${fields.carousel[index].copy}」`);
+    }
+    const imageState = contentImageState(content);
+    if (imageState === 'upload') {
+      const img = content.image;
+      out.push(`- 图片：${img.name}（本地图片，只在本机；alt「${img.alt || img.name}」；焦点 X ${contentClampNumber(img.focusX, 50)}% / Y ${contentClampNumber(img.focusY, 50)}%）`);
+    } else if (imageState === 'none') {
+      out.push('- 图片：用户选择「无图」，使用诚实占位；不要生成或补示例图。');
+    } else {
+      out.push('- 图片：沿用默认耳机示意。');
+    }
+    const blocks = contentBlocks(content);
+    out.push(`- 区块顺序（从顶到底）：${contentBlockOrderText(blocks.order)}；隐藏：${blocks.hidden.length ? blocks.hidden.map((id) => contentBlockDef(id).label).join('、') : '无'}`);
+    if (contentSceneInfo().split) out.push('- 当前版式 LAY-02（左文右物）只呈现首屏与页脚；细节标题、细节轮播在这套骨架里没有对应块。');
+    if (content.emptyData === true) out.push('- 数据状态：轮播为空数据，不要补三条示例。');
+    if (content.loadState === 'error') out.push('- 数据状态：轮播为加载失败，请给出错误信息与重试；不要伪造数据。');
+    if (content.loadState === 'loading') out.push('- 数据状态：轮播为加载中，请保留加载占位。');
+    if (content.locked === true) out.push('- 用户已锁定这些内容与区块：不要改写、删减或换图。');
+    if (imageState === 'upload') out.push(`请随消息附上：${content.image.name}（本地图片，不写进提示词）`);
+    out.push('只替换上面的文字、本地图片与区块；页面结构、样式、配色、字体和动效仍按已选设计，不要改版。');
+    return out;
+  }
+
+  function contentSetStatus(text, options = {}) {
+    if (!contentStatus) return;
+    contentStatus.textContent = text || '';
+    if (options.quiet !== true) quietReveal(contentStatus, { opacity: 0.65, rise: false });
+  }
+
+  function contentRefreshAfterChange() {
+    saveContentState();
+    if (activeStudioEntry) {
+      const top = studioViewport ? studioViewport.scrollTop : 0;
+      renderStudioPreview(activeStudioEntry);
+      if (studioViewport) studioViewport.scrollTop = top;
+    }
+    syncContentUi();
+    if (promptDialog && promptDialog.open) updatePrompt();
+  }
+
+  function syncContentDialog() {
+    if (!contentDialog || !contentDialog.open) return;
+    const fields = contentFields(state.content);
+    for (const key of CONTENT_TEXT_KEYS) {
+      const node = document.getElementById(`dm-content-${key}`);
+      if (node && node.value !== String(fields[key])) node.value = fields[key];
+    }
+    for (let index = 0; index < 3; index += 1) {
+      for (const key of ['title', 'copy']) {
+        const node = document.getElementById(`dm-content-carousel-${index}-${key}`);
+        const value = String(fields.carousel[index][key]);
+        if (node && node.value !== value) node.value = value;
+      }
+    }
+
+    const imageState = contentImageState(state.content);
+    const img = imageState === 'upload' ? state.content.image : null;
+    const altInput = $('#dm-content-alt');
+    const focusX = $('#dm-content-focus-x');
+    const focusY = $('#dm-content-focus-y');
+    if (altInput) {
+      const value = img ? String(img.alt || '') : '';
+      if (altInput.value !== value) altInput.value = value;
+      altInput.placeholder = img ? (img.name || '换入的图片') : '换入图片后可填';
+    }
+    if (focusX) {
+      const value = img ? String(contentClampNumber(img.focusX, 50)) : '50';
+      if (focusX.value !== value) focusX.value = value;
+    }
+    if (focusY) {
+      const value = img ? String(contentClampNumber(img.focusY, 50)) : '50';
+      if (focusY.value !== value) focusY.value = value;
+    }
+    if (contentFileInfo) {
+      if (img) {
+        contentFileInfo.textContent = `已换入：${img.name} · ${contentBytesLabel(img.size)} · ${img.alt ? 'alt 已填' : 'alt 未填，用文件名'}`;
+      } else if (imageState === 'none') {
+        contentFileInfo.textContent = '无图占位：预览显示「无图」的诚实占位，不显示示例插画。';
+      } else {
+        contentFileInfo.textContent = '还没有换图：预览仍用默认耳机示意。';
+      }
+    }
+    if (contentFileInput && imageState !== 'upload' && contentFileInput.value) contentFileInput.value = '';
+
+    const presetState = {
+      default: contentFieldsEqual(fields, contentDefaults()),
+      short: contentFieldsEqual(fields, CONTENT_PRESET_SHORT),
+      long: contentFieldsEqual(fields, CONTENT_PRESET_LONG),
+      noimage: imageState === 'none',
+      empty: !!(state.content && state.content.emptyData === true),
+      error: !!(state.content && state.content.loadState === 'error'),
+    };
+    for (const button of $$('[data-dm-content-preset]', contentDialog)) {
+      button.setAttribute('aria-pressed', String(presetState[button.dataset.dmContentPreset] === true));
+    }
+
+    const locked = !!(state.content && state.content.locked === true);
+    const upload = imageState === 'upload';
+    for (const node of $$('[data-dm-content-field]', contentDialog)) {
+      const path = node.dataset.dmContentField || '';
+      node.disabled = locked || ((path === 'image.alt' || path.startsWith('image.focus')) && !upload);
+    }
+    for (const node of $$('[data-dm-content-preset]', contentDialog)) node.disabled = locked;
+    if (contentFileInput) contentFileInput.disabled = locked;
+    if (contentImageDefault) contentImageDefault.disabled = locked || imageState === 'default';
+    if (contentBlocksReset) contentBlocksReset.disabled = locked || !contentBlocksDiffer(state.content);
+    if (contentUndo) {
+      contentUndo.disabled = locked || !contentUndoStack.length;
+      contentUndo.setAttribute('aria-label', contentUndoStack.length ? `撤销上次内容修改：${contentUndoStack[contentUndoStack.length - 1].label}` : '撤销上次内容修改');
+    }
+    if (contentUndoHint) contentUndoHint.textContent = contentUndoStack.length ? `将撤销：${contentUndoStack[contentUndoStack.length - 1].label}` : '还没有可撤销的修改';
+    if (contentReset) contentReset.disabled = locked || state.content === null;
+    if (contentLock) {
+      contentLock.setAttribute('aria-pressed', String(locked));
+      contentLock.textContent = locked ? '解锁我的内容' : '锁定我的内容';
+    }
+
+    const info = contentSceneInfo();
+    if (contentBlocksSupport) {
+      contentBlocksSupport.textContent = info.split
+        ? '当前版式 LAY-02（左文右物）只渲染「首屏」和「页脚」；「细节标题」「细节轮播」在这里没有对应块。你的顺序与显隐设置会原样保留，切回其它版式后生效。'
+        : '这四个区块是 WEB-01 产品页的顶层结构；只改顺序与显隐，不改样式。';
+    }
+    const blocks = contentBlocks(state.content);
+    const signature = JSON.stringify([blocks.order, blocks.hidden, locked, info.kind]);
+    if (signature !== contentBlocksSignature) {
+      renderContentBlocks();
+      if (contentBlockPreview) contentBlockPreview.textContent = '聚焦或点一个区块按钮，这里会先说清它将移动或隐藏什么。';
+    }
+  }
+
+  function syncContentUi() {
+    if (!contentBar) return;
+    const isWeb = activeStudioEntry === 'WEB-01';
+    contentBar.hidden = !isWeb;
+    if (!isWeb) return;
+    if (contentBarState) contentBarState.textContent = contentSummaryText();
+    if (contentBarUndo) {
+      const top = contentUndoStack.length ? contentUndoStack[contentUndoStack.length - 1] : null;
+      contentBarUndo.hidden = !top;
+      contentBarUndo.disabled = !!(state.content && state.content.locked === true);
+      contentBarUndo.setAttribute('aria-label', top ? `撤销上次内容修改：${top.label}` : '撤销上次内容修改');
+    }
+    if (contentDialog && contentDialog.open) syncContentDialog();
+  }
+
+  function contentBytesLabel(bytes) {
+    const value = Number(bytes) || 0;
+    if (value >= 1024 * 1024) return `${(value / (1024 * 1024)).toFixed(2)} MB`;
+    if (value >= 1024) return `${Math.max(1, Math.round(value / 1024))} KB`;
+    return `${value} B`;
+  }
+
+  function contentCommit(next, label) {
+    contentPushUndo(state.content, label);
+    state.content = next;
+    contentRefreshAfterChange();
+  }
+
+  function contentPushUndo(snapshot, label) {
+    contentUndoStack.push({ snapshot, label });
+    if (contentUndoStack.length > 24) contentUndoStack.shift();
+  }
+
+  function contentOpenDialog(trigger) {
+    if (!contentDialog || contentDialog.open) return;
+    contentDialogReturnFocus = trigger instanceof Element ? trigger : contentOpen;
+    contentReturnScroll = studioViewport ? studioViewport.scrollTop : 0;
+    contentEditSession = null;
+    if (typeof contentDialog.showModal === 'function') contentDialog.showModal();
+    else contentDialog.setAttribute('open', '');
+    syncContentUi();
+    if (contentStatus) {
+      contentStatus.textContent = contentIsActive(state.content)
+        ? '正在编辑你的内容；每次修改都能撤销。'
+        : '还没有换入内容；改一个字或选一张图就开始。';
+    }
+    if (contentBody) contentBody.scrollTop = 0;
+    const heading = $('#dm-content-title');
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true, focusVisible: false });
+    }
+    if (!studioPrefersReducedMotion()) {
+      const panel = contentDialog.querySelector('.dm-contentdlg__panel');
+      const style = getComputedStyle(document.documentElement);
+      if (panel) {
+        panel.animate([
+          { opacity: 0, transform: 'translateY(var(--space-8))' },
+          { opacity: 1, transform: 'translateY(var(--space-0))' },
+        ], {
+          duration: (parseFloat(style.getPropertyValue('--duration-standard')) || 200) * motionTimeScale(),
+          easing: style.getPropertyValue('--ease-emphasized').trim() || 'ease',
+        });
+      }
+    }
+  }
+
+  function contentCloseDialog() {
+    if (!contentDialog || !contentDialog.open || contentDialog.dataset.closing) return;
+    contentEditSession = null;
+    if (studioPrefersReducedMotion()) {
+      contentDialog.close();
+      return;
+    }
+    const panel = contentDialog.querySelector('.dm-contentdlg__panel');
+    if (!panel) {
+      contentDialog.close();
+      return;
+    }
+    contentDialog.dataset.closing = 'true';
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      delete contentDialog.dataset.closing;
+      if (contentDialog.open) contentDialog.close();
+    };
+    try {
+      const style = getComputedStyle(document.documentElement);
+      const duration = (parseFloat(style.getPropertyValue('--duration-fast')) || 150) * motionTimeScale();
+      const animation = panel.animate([
+        { opacity: 1, transform: 'translateY(var(--space-0))' },
+        { opacity: 0, transform: 'translateY(var(--space-4))' },
+      ], { duration, easing: style.getPropertyValue('--ease-exit').trim() || 'ease-in', fill: 'forwards' });
+      animation.finished.then(finish, finish);
+      window.setTimeout(finish, duration + 120);
+    } catch {
+      finish();
+    }
+  }
+
+  function contentDialogClosed() {
+    if (!contentDialog) return;
+    delete contentDialog.dataset.closing;
+    contentEditSession = null;
+    if (studioViewport) studioViewport.scrollTop = contentReturnScroll;
+    const target = contentDialogReturnFocus;
+    contentDialogReturnFocus = null;
+    window.setTimeout(() => {
+      if (target && target.isConnected && typeof target.focus === 'function') target.focus({ preventScroll: true });
+      else if (contentOpen && contentOpen.isConnected) contentOpen.focus({ preventScroll: true });
+    }, 0);
+  }
+
+  function contentUndoLast() {
+    if (!contentUndoStack.length) return;
+    if (state.content && state.content.locked === true) return;
+    const entry = contentUndoStack.pop();
+    state.content = entry.snapshot;
+    contentEditSession = null;
+    contentRefreshAfterChange();
+    contentSetStatus(`已撤销：${entry.label}。`);
+    if (!contentDialog || !contentDialog.open) {
+      if (contentBarUndo && contentBarUndo.hidden && contentOpen) contentOpen.focus({ preventScroll: true });
+    }
+  }
+
+  function contentApplyPreset(preset) {
+    if (!preset) return;
+    if (state.content && state.content.locked === true) return;
+    contentEditSession = null;
+    const current = state.content;
+    const imageState = contentImageState(current);
+    let next = null;
+    let undoLabel = '';
+    let message = '';
+    if (preset === 'default' || preset === 'short' || preset === 'long') {
+      const fields = preset === 'short' ? CONTENT_PRESET_SHORT : preset === 'long' ? CONTENT_PRESET_LONG : contentDefaults();
+      if (contentFieldsEqual(contentFields(current), fields)) {
+        contentSetStatus('文案已经是这一组，没有改动。');
+        return;
+      }
+      next = contentClone(current);
+      next.fields = contentMergeFields(fields);
+      undoLabel = `换文案：${preset === 'short' ? '短文案' : preset === 'long' ? '超长中文' : '默认'}`;
+      message = `已填入「${preset === 'short' ? '短文案' : preset === 'long' ? '超长中文' : '默认'}」文案；图片与区块不动，可撤销。`;
+    } else if (preset === 'noimage') {
+      if (imageState === 'none') {
+        contentSetStatus('现在已经是无图占位。');
+        return;
+      }
+      next = contentClone(current);
+      next.image = null;
+      next.imageState = 'none';
+      undoLabel = '图片：无图占位';
+      message = '已把图片设为无图占位（诚实占位，不显示示例插画）；可撤销。';
+    } else if (preset === 'empty') {
+      const on = current && current.emptyData === true;
+      next = contentClone(current);
+      if (on) delete next.emptyData;
+      else {
+        next.emptyData = true;
+        delete next.loadState;
+      }
+      undoLabel = `状态：${on ? '清除空数据' : '空数据'}`;
+      message = on ? '已清除空数据状态；可撤销。' : '已切到空数据；再点一次可清除。可撤销。';
+    } else if (preset === 'error') {
+      const on = current && current.loadState === 'error';
+      next = contentClone(current);
+      if (on) delete next.loadState;
+      else {
+        next.loadState = 'error';
+        delete next.emptyData;
+      }
+      undoLabel = `状态：${on ? '清除加载失败' : '加载失败'}`;
+      message = on ? '已清除加载失败状态；可撤销。' : '已切到加载失败；再点一次可清除。可撤销。';
+    } else return;
+    contentCommit(next, undoLabel);
+    contentSetStatus(message);
+  }
+
+  function contentApplyBlockAction(action, id) {
+    const def = contentBlockDef(id);
+    if (!def) return;
+    if (state.content && state.content.locked === true) return;
+    const current = state.content;
+    const previewText = contentBlockPreviewFor(action, id);
+    const next = contentClone(current);
+    next.blocks = contentBlocks(next);
+    let label = '';
+    let message = '';
+    if (action === 'up' || action === 'down') {
+      const index = next.blocks.order.indexOf(id);
+      const swapWith = action === 'up' ? index - 1 : index + 1;
+      if (index < 0 || swapWith < 0 || swapWith >= next.blocks.order.length) return;
+      [next.blocks.order[index], next.blocks.order[swapWith]] = [next.blocks.order[swapWith], next.blocks.order[index]];
+      label = `${action === 'up' ? '上移' : '下移'}${def.label}`;
+      message = `已${label}。新顺序：${contentBlockOrderText(next.blocks.order)}。可撤销。`;
+    } else if (action === 'toggle') {
+      const hidden = next.blocks.hidden.includes(id);
+      if (hidden) next.blocks.hidden = next.blocks.hidden.filter((value) => value !== id);
+      else next.blocks.hidden.push(id);
+      label = `${hidden ? '显示' : '隐藏'}${def.label}`;
+      message = hidden ? `已显示「${def.label}」。可撤销。` : `已隐藏「${def.label}」：${def.hint}。可撤销。`;
+    } else return;
+    contentCommit(next, label);
+    if (contentSceneInfo().split && (id === 'details' || id === 'carousel')) {
+      message += ' 当前 LAY-02 不显示这个区块，设置已保留，切回其它版式后生效。';
+    }
+    contentSetStatus(message);
+    if (contentBlockPreview) contentBlockPreview.textContent = previewText;
+  }
+
+  function contentBlocksRestore() {
+    if (!contentBlocksDiffer(state.content)) return;
+    if (state.content && state.content.locked === true) return;
+    contentEditSession = null;
+    const next = contentClone(state.content);
+    next.blocks = { order: [...CONTENT_BLOCK_ORDER], hidden: [] };
+    contentCommit(next, '恢复默认区块');
+    contentSetStatus('已恢复默认区块顺序，全部区块显示。可撤销。');
+  }
+
+  function contentRestoreDefaultImage() {
+    if (contentImageState(state.content) === 'default') return;
+    if (state.content && state.content.locked === true) return;
+    contentEditSession = null;
+    const next = contentClone(state.content);
+    delete next.image;
+    delete next.imageState;
+    contentCommit(next, '用回默认示意');
+    contentSetStatus('已用回默认耳机示意，文案与区块不动。可撤销。');
+  }
+
+  function contentResetAll() {
+    if (state.content === null) return;
+    if (state.content && state.content.locked === true) return;
+    contentEditSession = null;
+    contentPushUndo(state.content, '恢复原内容');
+    state.content = null;
+    contentRefreshAfterChange();
+    contentSetStatus('已恢复原内容（默认耳机示例）。可撤销。');
+    if (contentBlockPreview) contentBlockPreview.textContent = '聚焦或点一个区块按钮，这里会先说清它将移动或隐藏什么。';
+  }
+
+  function contentToggleLock() {
+    const current = state.content;
+    const next = contentClone(current);
+    const locked = !(current && current.locked === true);
+    next.locked = locked;
+    contentCommit(next, locked ? '锁定我的内容' : '解锁我的内容');
+    contentSetStatus(locked
+      ? '已锁定我的内容：字段、预设、图片与区块按钮暂时停用；预览和导出仍用这份内容。再点一次解锁。'
+      : '已解锁我的内容，可以继续修改。');
+  }
+
+  function contentReadFile(file) {
+    if (!file) return;
+    if (state.content && state.content.locked === true) return;
+    if (!file.type || !file.type.startsWith('image/') || file.type === 'image/svg+xml') {
+      contentSetStatus('请选择 PNG、JPEG、WebP 或 GIF 图片。');
+      return;
+    }
+    if (file.size > CONTENT_IMAGE_MAX_BYTES) {
+      contentSetStatus(`图片 ${contentBytesLabel(file.size)}，超过 1.5 MB 上限；没有换图。`);
+      return;
+    }
+    const seq = ++contentFileReadSeq;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (seq !== contentFileReadSeq) return;
+      if (!contentDialog || !contentDialog.open) return;
+      const url = typeof reader.result === 'string' ? reader.result : '';
+      if (!/^data:image\//.test(url)) {
+        contentSetStatus('这张图读不出来，换一张试试。');
+        return;
+      }
+      const current = state.content;
+      const previous = current && current.image && typeof current.image === 'object' ? current.image : null;
+      const next = contentClone(current);
+      next.image = {
+        dataUrl: url,
+        name: file.name || 'image',
+        size: file.size || 0,
+        type: file.type || '',
+        alt: previous ? (previous.alt || '') : '',
+        focusX: previous ? contentClampNumber(previous.focusX, 50) : 50,
+        focusY: previous ? contentClampNumber(previous.focusY, 50) : 50,
+      };
+      delete next.imageState;
+      contentPushUndo(current, `换入图片 ${file.name || 'image'}`);
+      state.content = next;
+      if (contentFileInput) contentFileInput.value = '';
+      contentRefreshAfterChange();
+      contentSetStatus(`已换入 ${file.name || 'image'} · ${contentBytesLabel(file.size || 0)} · 仅本机预览。可撤销。`);
+    };
+    reader.onerror = () => {
+      if (seq === contentFileReadSeq) contentSetStatus('这张图读不出来，换一张试试。');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function contentShowBlockPreview(button) {
+    if (!contentBlockPreview || !button) return;
+    const text = button.getAttribute('data-dm-block-preview');
+    if (text) contentBlockPreview.textContent = text;
+  }
+
+  function contentHandleInput(event) {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    const path = target.dataset ? target.dataset.dmContentField : '';
+    if (!path) return;
+    if (state.content && state.content.locked === true) return;
+    if (contentFieldValue(state.content, path) === String(target.value)) return;
+    if (!contentEditSession || contentEditSession.path !== path) {
+      contentEditSession = { path, pushed: false };
+    }
+    if (!contentEditSession.pushed) {
+      contentPushUndo(state.content, `修改${contentFieldLabel(path)}`);
+      contentEditSession.pushed = true;
+    }
+    const next = contentApplyField(path, target.value);
+    if (!next) return;
+    state.content = next;
+    contentRefreshAfterChange();
+  }
+
+  function contentHandleChange(event) {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    if (target === contentFileInput) {
+      const file = target.files && target.files[0];
+      contentReadFile(file);
+      return;
+    }
+    if (target.dataset && target.dataset.dmContentField) {
+      contentSetStatus('已保存到本机 · 可撤销。', { quiet: true });
+    }
+  }
+
+  function contentHandleFocusIn(event) {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    const field = target.closest('[data-dm-content-field]');
+    if (field) contentEditSession = { path: field.dataset.dmContentField, pushed: false };
+    const button = target.closest('[data-dm-content-block-action]');
+    if (button) contentShowBlockPreview(button);
+  }
+
+  function contentHandleFocusOut(event) {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    const field = target.closest('[data-dm-content-field]');
+    if (field && contentEditSession && contentEditSession.path === field.dataset.dmContentField) contentEditSession = null;
+  }
+
+  function contentHandlePointerOver(event) {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    const button = target.closest('[data-dm-content-block-action]');
+    if (!button) return;
+    // A focused action's explanation wins while the keyboard user is on it;
+    // a stationary pointer lighting up a different button must not replace it.
+    const active = document.activeElement;
+    if (active && active !== button && active.matches && active.matches('[data-dm-content-block-action]')) return;
+    contentShowBlockPreview(button);
+  }
+
+  function contentHandleClick(event) {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    if (target.closest('#dm-content-close')) { contentCloseDialog(); return; }
+    const presetButton = target.closest('[data-dm-content-preset]');
+    if (presetButton) { contentApplyPreset(presetButton.dataset.dmContentPreset); return; }
+    if (target.closest('#dm-content-image-default')) { contentRestoreDefaultImage(); return; }
+    if (target.closest('#dm-content-blocks-reset')) { contentBlocksRestore(); return; }
+    if (target.closest('#dm-content-undo')) { contentUndoLast(); return; }
+    if (target.closest('#dm-content-reset')) { contentResetAll(); return; }
+    if (target.closest('#dm-content-lock')) { contentToggleLock(); return; }
+    const blockButton = target.closest('[data-dm-content-block-action]');
+    if (blockButton) {
+      contentApplyBlockAction(blockButton.dataset.dmContentBlockAction, blockButton.dataset.dmContentBlockId);
+    }
+  }
+
+  function bindContentEvents() {
+    if (contentOpen) contentOpen.addEventListener('click', () => contentOpenDialog(contentOpen));
+    if (contentBarUndo) contentBarUndo.addEventListener('click', () => contentUndoLast());
+    if (!contentDialog) return;
+    contentDialog.addEventListener('click', contentHandleClick);
+    contentDialog.addEventListener('input', contentHandleInput);
+    contentDialog.addEventListener('change', contentHandleChange);
+    contentDialog.addEventListener('focusin', contentHandleFocusIn);
+    contentDialog.addEventListener('focusout', contentHandleFocusOut);
+    contentDialog.addEventListener('pointerover', contentHandlePointerOver);
+    contentDialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      contentCloseDialog();
+    });
+    contentDialog.addEventListener('close', contentDialogClosed);
+  }
+
   function sceneOptions(entry) {
     return {
       layouts: state.selection.layout || [],
@@ -2235,6 +3271,7 @@
         tasks: state.sceneTasks,
         openMenu: state.sceneOpenMenu,
         draft: state.sceneDraft,
+        content: state.content,
       },
     };
   }
@@ -2329,6 +3366,10 @@
       }
     };
     Promise.allSettled(animations.map((animation) => animation.finished)).then(finish);
+    // Remove the old-block picture just before the cross-fade window closes.
+    // Without this, a 100 ms post-swap sample can still see two task lists
+    // (the old ghost + the live block) for a frame and count the old rows.
+    window.setTimeout(finish, Math.max(1, duration - 10));
   }
 
   function renderStudioPreview(entryId) {
@@ -2955,6 +3996,7 @@
     syncTuningUI();
     syncMotionUI();
     renderQuickRail(entry);
+    syncContentUi();
     const inspectToggle = $('#dm-studio-inspect');
     if (inspectToggle) inspectToggle.setAttribute('aria-pressed', 'false');
     if (studioViewport) studioViewport.classList.remove('is-inspecting');
@@ -3498,6 +4540,7 @@
           tasks: ((window.DesignStudio.sceneVariants && window.DesignStudio.sceneVariants.DEFAULT_TASKS) || []).map((task) => ({ ...task })),
           openMenu: null,
           draft: '',
+          content: state.content,
         },
       },
     );
@@ -3859,6 +4902,10 @@
     }
     lines.push('');
     lines.push(`补充：${userNote && userNote.value.trim() ? userNote.value.trim() : '无'}`);
+    if (contentAddsPromptLines()) {
+      lines.push('');
+      lines.push(...contentPromptLines());
+    }
     return lines.join('\n');
   }
 
@@ -3935,6 +4982,11 @@
     if (tweaks.length) bits.push(`预览微调：${tweaks.join('、')}`);
     else bits.push('密度、字级和动效强度保持默认');
 
+    if (contentAddsPromptLines()) bits.push(...contentHumanBits());
+    else if (contentIsActive(state.content) && contentDiffersFromDefault(state.content) && state.selection.primary !== 'WEB-01') {
+      bits.push('你在 WEB-01 换入的内容已保存在本机；当前主风格不是 WEB-01，所以没有写进这份提示词');
+    }
+
     const note = userNote && userNote.value ? userNote.value.trim() : '';
     if (note) bits.push(`补充要求：${note.replace(/[。．.!！]+$/, '')}`);
 
@@ -3952,23 +5004,45 @@
     const dm1Text = currentPrompt();
     let text = dm1Text;
     let note = '通用说明 DM1 · 给没装 Skill 的会话；完整规则随文自带。';
+    const contentForcesDm1 = contentAddsPromptLines();
     if (promptFormat === 'dm2') {
-      const result = currentDm2Export();
-      if (result.ok) {
-        text = result.code;
-        note = `已安装 Skill · 短码 DM2 ${String(result.code).match(/v=([\d.]+)/)?.[1] || '2.0.0'} · ${text.length} 字符（DM1 ${dm1Text.length} 字符）。没有捆绑 tokenizer，只报字符数，不把字符当 token。`;
-      } else {
-        // resolved.fallbackDM1 is a generic legacy fallback that can drop the
-        // current picks; the live DM1 text always reflects what is selected.
+      if (contentForcesDm1) {
         text = dm1Text;
-        note = `短码生成失败：${result.error} · 已给出 DM1 回退。`;
+        note = '短码 DM2 v2.2.0 不能表达换入的内容、图片或区块；已改用带「用户内容」的 DM1 全文，没有丢你的内容。图片只在素材清单里，不写进提示词。';
+      } else {
+        const result = currentDm2Export();
+        if (result.ok) {
+          text = result.code;
+          note = `已安装 Skill · 短码 DM2 ${String(result.code).match(/v=([\d.]+)/)?.[1] || '2.0.0'} · ${text.length} 字符（DM1 ${dm1Text.length} 字符）。没有捆绑 tokenizer，只报字符数，不把字符当 token。`;
+        } else {
+          // resolved.fallbackDM1 is a generic legacy fallback that can drop the
+          // current picks; the live DM1 text always reflects what is selected.
+          text = dm1Text;
+          note = `短码生成失败：${result.error} · 已给出 DM1 回退。`;
+        }
       }
     }
-    for (const button of $$('[data-dm-prompt-format]')) button.setAttribute('aria-pressed', String(button.dataset.dmPromptFormat === promptFormat));
+    const effectivePromptFormat = contentForcesDm1 ? 'dm1' : promptFormat;
+    for (const button of $$('[data-dm-prompt-format]')) {
+      const isDm2 = button.dataset.dmPromptFormat === 'dm2';
+      button.setAttribute('aria-pressed', String(button.dataset.dmPromptFormat === effectivePromptFormat));
+      button.disabled = isDm2 && contentForcesDm1;
+      if (isDm2) {
+        if (contentForcesDm1) button.title = 'DM2 短码还表达不了换入的内容、图片或区块；已改用 DM1 全文。';
+        else button.removeAttribute('title');
+      }
+    }
     const formatLabel = $('#dm-prompt-format-label');
-    if (formatLabel) formatLabel.textContent = promptFormat === 'dm2' ? 'MY MENU · DM2 短码' : 'MY MENU · DM1';
+    if (formatLabel) formatLabel.textContent = contentForcesDm1
+      ? 'MY MENU · DM1 · 内容回退'
+      : (promptFormat === 'dm2' ? 'MY MENU · DM2 短码' : 'MY MENU · DM1');
     const protocolNote = $('#dm-prompt-protocol-note');
     if (protocolNote) protocolNote.textContent = note;
+    if (promptMaterials) {
+      const material = contentMaterialLine();
+      if (promptMaterials.textContent !== material) promptMaterials.textContent = material;
+      promptMaterials.hidden = !material;
+    }
     const changed = promptOutput.value !== text;
     promptOutput.value = text;
     if (promptCount) promptCount.textContent = `${text.length} 字`;
@@ -4186,6 +5260,7 @@
       if (studioTab) { setStudioTab(studioTab.dataset.dmStudioTab); return; }
       const promptFormatButton = target.closest('[data-dm-prompt-format]');
       if (promptFormatButton) {
+        if (promptFormatButton.disabled) return;
         promptFormat = promptFormatButton.dataset.dmPromptFormat === 'dm2' ? 'dm2' : 'dm1';
         try { localStorage.setItem('dm.promptFormat.v3', promptFormat); } catch {}
         updatePrompt();
@@ -4394,8 +5469,15 @@
       const ok = await copyText(text);
       if (ok) {
         if (copyStatus) {
-          const what = promptFormat === 'dm2' ? 'DM2 短码' : 'DM1 通用说明（自带规则）';
-          copyStatus.textContent = `已复制 ${what}，共 ${text.length} 字符。到 AI 对话框的输入框里，按 ⌘V（Windows：Ctrl+V）粘贴。`;
+          const contentForcesDm1 = contentAddsPromptLines();
+          const what = contentForcesDm1
+            ? 'DM1 通用说明（带你的内容，未用短码）'
+            : (promptFormat === 'dm2' ? 'DM2 短码' : 'DM1 通用说明（自带规则）');
+          let statusText = `已复制 ${what}，共 ${text.length} 字符。到 AI 对话框的输入框里，按 ⌘V（Windows：Ctrl+V）粘贴。`;
+          if (contentForcesDm1 && contentImageState(state.content) === 'upload') {
+            statusText += ` 复制后请随消息附上 ${state.content.image.name}（本地图片，不写进提示词）。`;
+          }
+          copyStatus.textContent = statusText;
         }
       } else {
         if (copyStatus) copyStatus.textContent = '复制没有成功。已展开「机器可读原文」，请手动全选（⌘A / Ctrl+A）后复制。';
@@ -4585,6 +5667,7 @@
   loadSlotPicks();
   loadSlotMotion();
   loadTuning();
+  loadContentState();
   try { if (localStorage.getItem('dm.promptFormat.v3') === 'dm2') promptFormat = 'dm2'; } catch {}
   auditCapabilities();
   renderSections();
@@ -4597,6 +5680,7 @@
   renderResearch();
   renderMotionRefs();
   bindEvents();
+  bindContentEvents();
   syncMotionUI();
   const counts = Object.fromEntries(sectionOrder.map((id) => [id, (sectionEntries.get(id) || []).length]));
   const heroCounts = $('#dm-hero-counts');
