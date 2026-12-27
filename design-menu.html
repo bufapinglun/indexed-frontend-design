@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="像点菜一样选择前端设计风格：官网风格、App 界面、页面版式、配色、字体与参考书架；一键生成可直接粘贴给 AI 的提示词。">
+  <meta name="description" content="像点菜一样选择前端设计风格：官网风格、App 界面、20 个独立组件、17 个命名动效、页面版式、配色、字体与参考书架；一键生成可直接粘贴给 AI 的提示词。">
   <title>设计菜单 · Design Menu</title>
   <link rel="stylesheet" href="design-tokens.css">
   <link rel="stylesheet" href="design-system.css">
@@ -93,6 +93,7 @@
           </div>
           <button class="dm-filter-btn" type="button" id="dm-only-selected" aria-pressed="false" hidden>只看已选 <span id="dm-only-count">0</span></button>
           <p class="ds-type-caption dm-toolbar__count" aria-live="polite"><span id="dm-count-lead">共</span> <span id="dm-visible-count">0</span> <span id="dm-count-unit">张</span></p>
+          <p class="ds-type-caption dm-toolbar__library-count" id="dm-library-count">组件 20 · 动效 17</p>
         </div>
         <nav class="dm-jumps" aria-label="板块跳转" id="dm-jumps"></nav>
       </div>
@@ -152,13 +153,13 @@
   <footer class="ds-footer">
     <div class="ds-container ds-footer-inner">
       <p class="ds-type-caption">图片来自公开官网 / App Store 页面，截取于 2026-12-25；仅作设计研究参考，版权与商标归原公司所有。</p>
-      <p class="ds-type-caption">Design Menu Studio v4.0.0 · 与 indexed-frontend-design Skill 配套 · 本页可离线使用</p>
+      <p class="ds-type-caption">Design Menu Studio v4.1.0 · 与 indexed-frontend-design Skill 配套 · 本页可离线使用</p>
     </div>
   </footer>
 
   <div class="dm-dock" id="dm-dock" hidden>
     <div class="dm-dock__inner">
-      <button class="ds-btn ds-btn--secondary dm-dock__menu" type="button" id="dm-dock-menu">我的菜单 · <span id="dm-dock-count">0</span> 项<span id="dm-dock-components" hidden> · <span id="dm-dock-comp-count">0</span> 组件</span></button>
+      <button class="ds-btn ds-btn--secondary dm-dock__menu" type="button" id="dm-dock-menu">我的菜单 · <span id="dm-dock-count">0</span> 项<span id="dm-dock-components" hidden> · <span id="dm-dock-comp-count">0</span> 组件</span><span id="dm-dock-motion" hidden> · 动效 <span id="dm-dock-motion-count">0</span></span></button>
       <button class="ds-btn ds-btn--primary" type="button" id="dm-dock-prompt">生成 prompt</button>
     </div>
   </div>

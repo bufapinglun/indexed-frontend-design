@@ -52,6 +52,8 @@
   const DEFAULT_VISIBLE = 999;
   const MAX_PROMPT = 1600;
   const MAX_COMPONENT_PICKS = 6;
+  const MOTION_PICKS_STORAGE_KEY = 'design-menu-motion-picks-v1';
+  const MAX_MOTION_PICKS = 3;
   const CONTENT_STORAGE_KEY = 'design-menu-content-v1';
   const CONTENT_IMAGE_MAX_BYTES = Math.round(1.5 * 1024 * 1024);
   const CONTENT_TEXT_KEYS = ['name', 'kicker', 'title1', 'title2', 'lead', 'price', 'cta'];
@@ -119,6 +121,7 @@
     componentCart: [],
     componentCartSlots: {},
     componentPaletteCarry: [],
+    motionPicks: [],
     slotPicks: {},
     slotMotion: {},
     tuning: { density: 'comfortable', scale: 'standard' },
@@ -179,6 +182,9 @@
   const dockCount = $('#dm-dock-count');
   const dockComponents = $('#dm-dock-components');
   const dockCompCount = $('#dm-dock-comp-count');
+  const dockMotion = $('#dm-dock-motion');
+  const dockMotionCount = $('#dm-dock-motion-count');
+  const libraryCount = $('#dm-library-count');
   const openMenuBtn = $('#dm-open-menu');
   const detailDialog = $('#dm-detail');
   const promptDialog = $('#dm-prompt');
@@ -286,8 +292,14 @@
   function selectedCount() { return getSelectedIds().length; }
   function isSelected(id) { return getSelectedIds().includes(id); }
   const componentFamilies = new Map((DATA.component_system?.families || []).map((f) => [f.id, f]));
+  const motionPresets = DATA.motion_presets || [];
+  const motionPresetIndex = new Map(motionPresets.map((preset) => [preset.id, preset]));
+  // Stable library source per family: computed once, prefers a live editable scene.
+  const libraryFamilySource = new Map();
 
   function familyOf(id) { return componentFamilies.get(id) || null; }
+  function motionPresetOfId(id) { return motionPresetIndex.get(id) || null; }
+  function pickedMotionPresets() { return state.motionPicks.map(motionPresetOfId).filter(Boolean); }
   function componentKey(entryId, familyId) { return `${entryId}::${familyId}`; }
   function splitComponentKey(key) {
     const i = String(key || '').indexOf('::');
@@ -605,6 +617,23 @@
     state.componentCartSlots = cartSlots;
     state.componentPaletteCarry = Array.isArray(raw.paletteCarry) ? raw.paletteCarry.filter((key) => cart.includes(key)) : [];
   }
+  function saveMotionPicks() {
+    try { localStorage.setItem(MOTION_PICKS_STORAGE_KEY, JSON.stringify(state.motionPicks)); } catch {}
+  }
+  function loadMotionPicks() {
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(MOTION_PICKS_STORAGE_KEY) || 'null'); } catch {}
+    if (raw && !Array.isArray(raw) && Array.isArray(raw.picks)) raw = raw.picks;
+    if (!Array.isArray(raw)) return;
+    const clean = [];
+    for (const id of raw) {
+      if (!motionPresetIndex.has(id) || clean.includes(id)) continue;
+      clean.push(id);
+      if (clean.length >= MAX_MOTION_PICKS) break;
+    }
+    state.motionPicks = clean;
+    saveMotionPicks();
+  }
   function saveSlotPicks() {
     try { localStorage.setItem(SLOT_PICKS_STORAGE_KEY, JSON.stringify({ version: 1, picks: state.slotPicks })); } catch {}
   }
@@ -738,6 +767,202 @@
     syncUi();
     const variant = getVariantObject(family, slotId ? getSlotVariant(entryId, familyId, slotId) : getChosenVariant(entryId, familyId));
     showToast(`已点菜：${entry.id} · ${family.name_zh} · ${variant ? variant.label : ''}`);
+  }
+
+  // ── Library sections: component families + motion presets ──────────────
+  // The source entry for each family is chosen once and reused for the
+  // "在样板里看" link and for the cart key. Prefer a scene that really renders
+  // this family now (then a live editable scene).
+  function sourceEntryForFamily(familyId) {
+    if (libraryFamilySource.has(familyId)) return libraryFamilySource.get(familyId);
+    const candidates = entries.filter((entry) => (entry.components || []).includes(familyId));
+    if (!candidates.length) { libraryFamilySource.set(familyId, null); return null; }
+    const ranked = candidates.slice().sort((a, b) => (capabilityOf(b) === '实景可操作' ? 1 : 0) - (capabilityOf(a) === '实景可操作' ? 1 : 0));
+    let chosen = null;
+    if (window.DesignStudio && window.DesignStudio.renderPreview) {
+      for (const entry of ranked) {
+        try {
+          if (window.DesignStudio.sceneKind && !window.DesignStudio.sceneKind(entry)) continue;
+          const probe = window.DesignStudio.renderPreview(entry, () => null, {
+            layouts: [],
+            themeEntryId: entry.section === 'layout' ? 'WEB-01' : entry.id,
+            sceneState: {
+              bag: 0,
+              bought: false,
+              toast: '',
+              tasks: ((window.DesignStudio.sceneVariants && window.DesignStudio.sceneVariants.DEFAULT_TASKS) || []).map((task) => ({ ...task })),
+              openMenu: null,
+              draft: '',
+            },
+          });
+          if (probe.querySelector(`[data-dmp-family="${familyId}"]`)) { chosen = entry; break; }
+        } catch {}
+      }
+    }
+    if (!chosen) chosen = ranked[0] || candidates[0];
+    libraryFamilySource.set(familyId, chosen.id);
+    return chosen.id;
+  }
+  function libraryFamilyKey(familyId) {
+    return state.componentCart.find((key) => splitComponentKey(key)[1] === familyId) || null;
+  }
+  function libraryDisplayVariant(familyId) {
+    const family = familyOf(familyId);
+    if (!family) return null;
+    const picked = pickedComponents().find((item) => item.family.id === familyId);
+    if (picked) return picked.variantId;
+    const sourceId = sourceEntryForFamily(familyId);
+    const choice = sourceId && state.componentPicks[sourceId] ? state.componentPicks[sourceId][familyId] : null;
+    return isKnownVariant(family, choice) ? choice : family.default_variant;
+  }
+  function paintLibraryFamily(familyId, variantId) {
+    const family = familyOf(familyId);
+    const preview = document.querySelector(`[data-dm-lib-preview="${CSS.escape(familyId)}"]`);
+    if (!family || !preview || !window.DesignStudio || !window.DesignStudio.renderFamilyMarkup) return;
+    if (preview.dataset.dmLibShown === variantId) return;
+    preview.dataset.dmLibShown = variantId;
+    preview.innerHTML = window.DesignStudio.renderFamilyMarkup(family, variantId)
+      || '<span class="ds-type-caption">这一款暂无可预览的组件。</span>';
+    neutralizeLibraryPreview(preview);
+    if (preview.parentElement) preview.parentElement.scrollTop = 0;
+  }
+  function neutralizeLibraryPreview(preview) {
+    if (!preview) return;
+    preview.setAttribute('inert', '');
+    preview.setAttribute('aria-hidden', 'true');
+    // Markup is a specimen, not a control surface. Keep its look, drop its
+    // keyboard/click affordances so the library never triggers studio logic.
+    for (const button of [...preview.querySelectorAll('button')]) {
+      const chip = document.createElement('span');
+      for (const attr of [...button.attributes]) {
+        if (attr.name === 'type' || attr.name === 'disabled') continue;
+        if (attr.name === 'data-dmp-toast-close' || attr.name === 'data-dmp-toast-undo') continue;
+        chip.setAttribute(attr.name, attr.value);
+      }
+      while (button.firstChild) chip.appendChild(button.firstChild);
+      button.replaceWith(chip);
+    }
+    for (const input of [...preview.querySelectorAll('input')]) {
+      const mark = document.createElement('span');
+      mark.className = `dm-lib__check${input.checked ? ' is-on' : ''}`;
+      mark.setAttribute('aria-hidden', 'true');
+      input.replaceWith(mark);
+    }
+    for (const node of preview.querySelectorAll('[tabindex]')) node.setAttribute('tabindex', '-1');
+  }
+  function setLibraryFamilyVariant(familyId, variantId) {
+    const family = familyOf(familyId);
+    if (!family || !isKnownVariant(family, variantId)) return;
+    const meta = dm2VariantMeta(family, variantId);
+    const canonical = meta && meta.id ? meta.id : variantId;
+    const sourceId = sourceEntryForFamily(familyId);
+    if (sourceId) {
+      state.componentPicks[sourceId] = state.componentPicks[sourceId] || {};
+      state.componentPicks[sourceId][familyId] = canonical;
+    }
+    const existingKey = libraryFamilyKey(familyId);
+    if (existingKey) {
+      const [entryId] = splitComponentKey(existingKey);
+      if (entryId && entryId !== sourceId) {
+        state.componentPicks[entryId] = state.componentPicks[entryId] || {};
+        state.componentPicks[entryId][familyId] = canonical;
+      }
+      const slotId = state.componentCartSlots[existingKey];
+      if (entryId && slotId) {
+        state.slotPicks[entryId] = state.slotPicks[entryId] || {};
+        state.slotPicks[entryId][slotId] = canonical;
+        saveSlotPicks();
+      }
+    }
+    saveComponentState();
+    paintLibraryFamily(familyId, canonical);
+    syncLibraryUi();
+    if (promptDialog && promptDialog.open) {
+      renderMenuGroups();
+      updatePrompt();
+    }
+    if (existingKey) {
+      const variant = family.variants.find((item) => item.id === canonical);
+      showToast(`已更新点菜：${family.name_zh} · ${variant ? variant.label : canonical}`);
+    }
+  }
+  function toggleLibraryFamilyPick(familyId) {
+    const family = familyOf(familyId);
+    if (!family) return;
+    const existingKey = libraryFamilyKey(familyId);
+    if (existingKey) {
+      const [entryId] = splitComponentKey(existingKey);
+      if (entryId) toggleComponentPick(entryId, familyId);
+      return;
+    }
+    const sourceId = sourceEntryForFamily(familyId);
+    if (!sourceId) return;
+    toggleComponentPick(sourceId, familyId, null);
+  }
+  function toggleMotionPick(presetId) {
+    const preset = motionPresetOfId(presetId);
+    if (!preset) return;
+    const i = state.motionPicks.indexOf(presetId);
+    if (i >= 0) {
+      state.motionPicks.splice(i, 1);
+      saveMotionPicks();
+      syncUi();
+      showToast(`已从点菜移除动效：${preset.id} ${preset.name}`);
+      return;
+    }
+    if (state.motionPicks.length >= MAX_MOTION_PICKS) {
+      showToast(`动效最多点 ${MAX_MOTION_PICKS} 个，请先移除一个。`);
+      return;
+    }
+    state.motionPicks.push(presetId);
+    saveMotionPicks();
+    syncUi();
+    showToast(`已点菜：${preset.id} ${preset.name}`);
+  }
+  const LIBRARY_MOTION_STATIC = {
+    'MO-01': '内容直接可见：opacity 1、位移归零。',
+    'MO-02': '内容直接可见：opacity 1。',
+    'MO-03': '内容直接可见：opacity 1、scale 1。',
+    'MO-04': '内容直接可见：opacity 1、位移归零。',
+    'MO-05': '列表全部直接可见，没有错峰延迟。',
+    'MO-06': '按钮保持 scale 1，不缩放。',
+    'MO-07': '卡片保持原位，没有上移与阴影变化。',
+    'MO-08': '提示条直接出现在终态：opacity 1、位移归零。',
+    'MO-09': '数字直接显示最终值 39，不滚动。',
+    'MO-10': '轨道停在静止位置，不位移、不吸附滚动。',
+    'MO-11': '条目保持原位与不透明度 1，没有拖拽浮起。',
+    'MO-12': '浮层直接显示终态：opacity 1、scale 1、位移归零。',
+    'MO-13': '地图保持 scale 1，没有缩放呼吸。',
+    'MO-14': '光标保持可见，不闪烁。',
+    'MO-15': '骨架保持可见的不透明静态占位，不呼吸。',
+    'MO-16': '加载图标静止在终态，不旋转。',
+  };
+  function playLibraryMotion(presetId, button) {
+    const preset = motionPresetOfId(presetId);
+    if (!preset) return;
+    const card = document.querySelector(`[data-dm-lib-motion="${CSS.escape(presetId)}"]`);
+    const status = card ? card.querySelector('[data-dm-lib-motion-status]') : null;
+    if (presetId === 'MO-17') {
+      const reduced = studioPrefersReducedMotion();
+      if (status) status.textContent = `静态规则：prefers-reduced-motion: reduce 时关闭动画与过渡、静态呈现终态。当前系统：${reduced ? '已开启减弱动效' : '未开启'}。`;
+      return;
+    }
+    if (studioPrefersReducedMotion()) {
+      if (status) status.textContent = `系统已开启减弱动效：不播放。静态终态：${LIBRARY_MOTION_STATIC[presetId] || '内容直接呈现最终状态。'}`;
+      if (button) button.textContent = '↻ 重播';
+      return;
+    }
+    const target = card ? card.querySelector('[data-dm-mo-target]') : null;
+    if (!target) {
+      if (status) status.textContent = '这一张暂时没有可播放的目标。';
+      return;
+    }
+    const played = playResolvedMotion({ ok: true, target, presetId });
+    if (status) status.textContent = played ? `正在播放 · ${preset.timing || ''}` : '这段动画暂时无法播放。';
+    if (button) {
+      button.textContent = '↻ 重播';
+      button.setAttribute('aria-label', `重播 ${preset.id} ${preset.name}`);
+    }
   }
 
   // ── Scene trial state (demo-local, not saved into My Menu) ────────────
@@ -924,7 +1149,7 @@
       state.search = raw.search.slice(0, 120);
       if (searchInput) searchInput.value = state.search;
     }
-    state.onlySelected = !!raw.onlySelected && selectedCount() > 0;
+    state.onlySelected = !!raw.onlySelected && (selectedCount() > 0 || pickedComponents().length > 0 || state.motionPicks.length > 0);
     restoredScrollY = Number.isFinite(raw.scrollY) ? Math.max(0, Number(raw.scrollY)) : 0;
   }
   function saveBrowseState() {
@@ -1137,6 +1362,28 @@
       ...(family.variants || []).flatMap((variant) => [variant.id, variant.label, variant.hint || '']),
     ].filter(Boolean).join(' ').toLowerCase(),
   ]));
+  const flattenLibraryText = (value) => {
+    if (value == null) return '';
+    if (typeof value === 'string' || typeof value === 'number') return String(value);
+    if (Array.isArray(value)) return value.map(flattenLibraryText).join(' ');
+    if (typeof value === 'object') return Object.values(value).map(flattenLibraryText).join(' ');
+    return '';
+  };
+  // Independent indexes for the two library sections. They never change the
+  // classic entry search index / visible count.
+  const libraryFamilySearchIndex = new Map((DATA.component_system.families || []).map((family) => [
+    family.id,
+    [
+      family.id, family.atlas_id, family.name, family.name_zh, family.group, family.summary, family.default_variant,
+      flattenLibraryText(family.notes), flattenLibraryText(family.design), flattenLibraryText(family.axes), flattenLibraryText(family.motions),
+      ...(family.variants || []).flatMap((variant) => [variant.id, variant.label, variant.hint || '']),
+    ].filter(Boolean).join(' ').toLowerCase(),
+  ]));
+  const libraryMotionSearchIndex = new Map(motionPresets.map((preset) => [
+    preset.id,
+    [preset.id, preset.name, preset.motionClass || '', preset.timing, preset.summary, preset.appearance, preset.whenToUse]
+      .filter(Boolean).join(' ').toLowerCase(),
+  ]));
 
   function renderComponentHits(tokens) {
     if (!componentHits) return;
@@ -1232,13 +1479,45 @@
       }
     }
 
+    // Component + motion libraries have their own indexes; the classic
+    // visible count above stays entries-only (78 at rest).
+    const pickedFamilyIds = new Set(pickedComponents().map((item) => item.family.id));
+    const pickedMotionIds = new Set(state.motionPicks);
+    let libraryFamilyShown = 0;
+    let libraryFamilyMatched = 0;
+    for (const card of $$('[data-dm-lib-family]')) {
+      const familyId = card.dataset.dmLibFamily;
+      let matches = !tokens.length || tokens.every((token) => (libraryFamilySearchIndex.get(familyId) || '').includes(token));
+      if (state.onlySelected && !pickedFamilyIds.has(familyId)) matches = false;
+      card.hidden = !matches;
+      if (matches) libraryFamilyMatched += 1;
+      if (!card.hidden) libraryFamilyShown += 1;
+    }
+    let libraryMotionShown = 0;
+    let libraryMotionMatched = 0;
+    for (const card of $$('[data-dm-lib-motion]')) {
+      const presetId = card.dataset.dmLibMotion;
+      let matches = !tokens.length || tokens.every((token) => (libraryMotionSearchIndex.get(presetId) || '').includes(token));
+      if (state.onlySelected && !pickedMotionIds.has(presetId)) matches = false;
+      card.hidden = !matches;
+      if (matches) libraryMotionMatched += 1;
+      if (!card.hidden) libraryMotionShown += 1;
+    }
+    const componentSection = document.getElementById('dm-sec-component');
+    if (componentSection) componentSection.hidden = filterActive ? libraryFamilyMatched === 0 : false;
+    const motionSection = document.getElementById('dm-sec-motion');
+    if (motionSection) motionSection.hidden = filterActive ? libraryMotionMatched === 0 : false;
+
     if (countLead) countLead.textContent = filterActive ? '匹配' : '共';
     if (visibleCount) visibleCount.textContent = String(filterActive ? shown : entries.length);
     if (countUnit) countUnit.textContent = '张';
     if (totalCount) totalCount.textContent = String(entries.length);
-    if (empty) empty.hidden = shown !== 0;
+    if (empty) empty.hidden = filterActive ? (shown + libraryFamilyShown + libraryMotionShown) !== 0 : shown !== 0;
+    if (libraryCount) libraryCount.textContent = filterActive
+      ? `组件 ${libraryFamilyShown} / ${(DATA.component_system.families || []).length} · 动效 ${libraryMotionShown} / ${motionPresets.length}`
+      : `组件 ${(DATA.component_system.families || []).length} · 动效 ${motionPresets.length}`;
     if (onlySelectedBtn) {
-      onlySelectedBtn.hidden = selectedCount() === 0;
+      onlySelectedBtn.hidden = selectedCount() === 0 && pickedFamilyIds.size === 0 && state.motionPicks.length === 0;
       onlySelectedBtn.setAttribute('aria-pressed', String(state.onlySelected));
     }
     if (onlySelectedCount) onlySelectedCount.textContent = String(selectedCount());
@@ -1381,8 +1660,255 @@
     return card;
   }
 
+  // ── Library sections: markup (components) ──────────────────────────────
+  function renderLibraryFamilyCard(family) {
+    const card = el('article', 'dm-lib-card dm-lib-card--component');
+    card.dataset.dmLibFamily = family.id;
+    card.id = `dm-lib-family-${family.id}`;
+    card.setAttribute('aria-labelledby', `dm-lib-family-title-${family.id}`);
+
+    const head = el('div', 'dm-lib-card__head');
+    const meta = el('p', 'dm-lib-card__meta');
+    meta.append(el('span', 'dm-lib-card__atlas', family.atlas_id), el('span', 'dm-lib-card__latin', family.name));
+    if (family.group) meta.append(el('span', 'dm-lib-card__group', family.group));
+    head.append(meta);
+    const title = el('h3', 'ds-type-title-sm', family.name_zh);
+    title.id = `dm-lib-family-title-${family.id}`;
+    head.append(title);
+    head.append(el('p', 'ds-type-body-sm ds-muted dm-lib-card__summary', family.summary || ''));
+    card.append(head);
+
+    const stage = el('div', 'dm-lib-card__stage dm-lib-card__stage--component');
+    const preview = el('div', 'dmp dm-lib__preview');
+    preview.dataset.dmLibPreview = family.id;
+    preview.setAttribute('inert', '');
+    preview.setAttribute('aria-hidden', 'true');
+    stage.append(preview);
+    stage.tabIndex = 0;
+    stage.setAttribute('role', 'group');
+    stage.setAttribute('aria-label', `${family.name_zh} 组件预览，可滚动查看完整内容`);
+    card.append(stage);
+
+    const controls = el('div', 'dm-lib-card__controls');
+    const field = el('div', 'dm-lib-field');
+    const label = el('label', 'dm-lib-field__label', '款式');
+    label.htmlFor = `dm-lib-variant-${family.id}`;
+    const select = el('select', 'ds-select dm-lib__select');
+    select.id = `dm-lib-variant-${family.id}`;
+    select.dataset.dmLibVariant = family.id;
+    select.setAttribute('aria-label', `${family.name_zh} 款式`);
+    for (const variant of family.variants || []) {
+      const option = el('option', '', variant.label);
+      option.value = variant.id;
+      if (variant.id === family.default_variant) option.selected = true;
+      select.append(option);
+    }
+    field.append(label, select);
+    controls.append(field);
+
+    const actions = el('div', 'dm-lib-card__actions');
+    const pick = el('button', 'ds-btn ds-btn--secondary dm-lib__pick', '点菜');
+    pick.type = 'button';
+    pick.dataset.dmLibPick = family.id;
+    pick.setAttribute('aria-pressed', 'false');
+    pick.setAttribute('aria-label', `点菜组件 ${family.name_zh}`);
+    const sourceId = sourceEntryForFamily(family.id);
+    const view = el('button', 'ds-btn ds-btn--ghost dm-lib__view', '在样板里看');
+    view.type = 'button';
+    if (sourceId) {
+      view.dataset.dmOpenStudio = sourceId;
+      view.dataset.dmOpenBlock = family.id;
+      view.setAttribute('aria-label', `在 ${sourceId} 样板里看 ${family.name_zh}`);
+    } else {
+      view.disabled = true;
+      view.setAttribute('aria-label', `${family.name_zh} 暂无样板`);
+    }
+    actions.append(pick, view);
+    controls.append(actions);
+    card.append(controls);
+    return card;
+  }
+
+  function renderComponentLibrarySection() {
+    const families = DATA.component_system.families || [];
+    const variantTotal = families.reduce((n, family) => n + (family.variants || []).length, 0);
+    const section = el('section', 'ds-section dm-section dm-lib-section');
+    section.id = 'dm-sec-component';
+    section.setAttribute('aria-labelledby', 'dm-sec-title-component');
+    const container = el('div', 'ds-container');
+    const head = el('div', 'dm-section__head');
+    const titleRow = el('div', 'dm-section__title-row');
+    const title = el('h2', 'ds-type-headline', '组件库');
+    title.id = 'dm-sec-title-component';
+    const picked = el('p', 'ds-type-caption dm-lib__picked');
+    picked.dataset.dmLibPicked = 'component';
+    picked.textContent = `已点 0 / ${MAX_COMPONENT_PICKS}`;
+    titleRow.append(title, picked);
+    head.append(titleRow);
+    head.append(el('p', 'ds-type-body ds-prose ds-muted dm-section__desc',
+      `${families.length} 个组件家族 · ${variantTotal} 款。每一张卡都是一个真实组件样本，预览框可滚动看全；换款只重画这一张卡，点菜后进入「我的菜单」，按 CP 号 : 款式 ID 写进提示词。最多点 ${MAX_COMPONENT_PICKS} 个。`));
+    container.append(head);
+    const grid = el('div', 'dm-lib__grid');
+    grid.id = 'dm-lib-component-grid';
+    for (const family of families) grid.append(renderLibraryFamilyCard(family));
+    container.append(grid);
+    section.append(container);
+    return section;
+  }
+
+  // ── Library sections: markup (motion) ──────────────────────────────────
+  function motionDemoMarkup(id) {
+    const demo = (inner) => `<div class="dm-lib-mo__demo">${inner}</div>`;
+    const tile = (text) => `<span class="dm-lib-mo__tile" data-dm-mo-target="${id}">${text}</span>`;
+    if (id === 'MO-01') return demo(tile('<span class="dm-lib-mo__glyph" aria-hidden="true">↑</span>淡入上移'));
+    if (id === 'MO-02') return demo(tile('<span class="dm-lib-mo__glyph" aria-hidden="true">◐</span>淡入'));
+    if (id === 'MO-03') return demo(tile('缩放入场'));
+    if (id === 'MO-04') return demo(tile('右侧滑入 <span aria-hidden="true">→</span>'));
+    if (id === 'MO-05') return demo(`<div class="dm-lib-mo__list" data-dm-mo-target="MO-05">
+      <span class="dm-lib-mo__row"><span class="dm-lib-mo__dot" aria-hidden="true"></span>先看主风格</span>
+      <span class="dm-lib-mo__row"><span class="dm-lib-mo__dot" aria-hidden="true"></span>再定版式</span>
+      <span class="dm-lib-mo__row"><span class="dm-lib-mo__dot" aria-hidden="true"></span>配好配色</span>
+      <span class="dm-lib-mo__row"><span class="dm-lib-mo__dot" aria-hidden="true"></span>补齐细节</span>
+    </div>`);
+    if (id === 'MO-06') return demo(tile('按一下'));
+    if (id === 'MO-07') return demo(tile('悬停浮起'));
+    if (id === 'MO-08') return demo(`<span class="dm-lib-mo__toast" data-dm-mo-target="MO-08"><span class="dm-lib-mo__tick" aria-hidden="true">✓</span><span>已保存到草稿</span></span>`);
+    if (id === 'MO-09') return demo(`<span class="dm-lib-mo__digit"><span class="dm-lib-mo__digit-track" data-dm-mo-target="MO-09"><span>38</span><span>39</span></span></span>`);
+    if (id === 'MO-10') return demo(`<div class="dm-lib-mo__snap mo-snap-x">
+      <span class="dm-lib-mo__snapitem" data-dm-mo-target="MO-10">01</span>
+      <span class="dm-lib-mo__snapitem">02</span>
+      <span class="dm-lib-mo__snapitem">03</span>
+    </div>`);
+    if (id === 'MO-11') return demo(tile('<span class="dm-lib-mo__handle" aria-hidden="true">⋮⋮</span>拖拽中的条目'));
+    if (id === 'MO-12') return demo(`<span class="dm-lib-mo__pop"><span class="dm-lib-mo__popanchor">更多操作 <span aria-hidden="true">⌄</span></span><span class="dm-lib-mo__panel" data-dm-mo-target="MO-12"><b>编辑</b><span>复制链接</span><span>删除</span></span></span>`);
+    if (id === 'MO-13') return demo(`<span class="dm-lib-mo__map" data-dm-mo-target="MO-13"><span class="dm-lib-mo__pin" aria-hidden="true">◎</span><span>定位回中</span></span>`);
+    if (id === 'MO-14') return demo(`<span class="dm-lib-mo__otp"><span class="dm-lib-mo__cell">8</span><span class="dm-lib-mo__cell">8</span><span class="dm-lib-mo__cell">8</span><span class="dm-lib-mo__caret" data-dm-mo-target="MO-14"></span></span>`);
+    if (id === 'MO-15') return demo(`<span class="dm-lib-mo__skeleton" data-dm-mo-target="MO-15"><span></span><span></span><span></span></span>`);
+    if (id === 'MO-16') return demo(`<span class="dm-lib-mo__loader"><span class="dm-lib-mo__spinner" data-dm-mo-target="MO-16"></span><span>加载中</span></span>`);
+    if (id === 'MO-17') return demo(`<span class="dm-lib-mo__still"><span class="dm-lib-mo__stillmark" aria-hidden="true">⊘</span><span>prefers-reduced-motion</span></span>`);
+    return demo('');
+  }
+
+  function renderLibraryMotionCard(preset) {
+    const card = el('article', 'dm-lib-card dm-lib-card--motion');
+    card.dataset.dmLibMotion = preset.id;
+    card.id = `dm-lib-motion-${preset.id}`;
+    card.setAttribute('aria-labelledby', `dm-lib-motion-title-${preset.id}`);
+    const head = el('div', 'dm-lib-card__head');
+    const meta = el('p', 'dm-lib-card__meta');
+    meta.append(el('span', 'dm-lib-card__atlas', preset.id), el('span', 'dm-lib-card__latin', preset.timing || '—'));
+    head.append(meta);
+    const title = el('h3', 'ds-type-title-sm', preset.name);
+    title.id = `dm-lib-motion-title-${preset.id}`;
+    head.append(title);
+    card.append(head);
+
+    const stage = el('div', 'dm-lib-card__stage dm-lib-mo__stage');
+    stage.setAttribute('aria-hidden', 'true');
+    stage.innerHTML = motionDemoMarkup(preset.id);
+    card.append(stage);
+
+    const facts = el('dl', 'dm-lib-mo__facts');
+    for (const [key, value] of [['外观', preset.appearance], ['何时用', preset.whenToUse]]) {
+      const row = el('div', 'dm-lib-mo__fact');
+      row.append(el('dt', 'dm-lib-mo__factkey', key), el('dd', 'dm-lib-mo__facttext', value || ''));
+      facts.append(row);
+    }
+    card.append(facts);
+
+    const controls = el('div', 'dm-lib-card__controls');
+    const actions = el('div', 'dm-lib-card__actions');
+    const replay = el('button', 'ds-btn ds-btn--secondary dm-lib__replay', preset.id === 'MO-17' ? '查看规则' : '▶ 播放');
+    replay.type = 'button';
+    replay.dataset.dmLibMotionPlay = preset.id;
+    replay.setAttribute('aria-label', preset.id === 'MO-17' ? '查看 MO-17 减弱动效的静态规则' : `播放 ${preset.id} ${preset.name}`);
+    const pick = el('button', 'ds-btn ds-btn--secondary dm-lib__pick', '点菜');
+    pick.type = 'button';
+    pick.dataset.dmLibMotionPick = preset.id;
+    pick.setAttribute('aria-pressed', 'false');
+    pick.setAttribute('aria-label', `点菜动效 ${preset.id} ${preset.name}`);
+    actions.append(replay, pick);
+    controls.append(actions);
+    const status = el('p', 'ds-type-caption dm-lib-mo__status');
+    status.dataset.dmLibMotionStatus = preset.id;
+    status.setAttribute('aria-live', 'polite');
+    status.textContent = preset.id === 'MO-17'
+      ? '静态规则：prefers-reduced-motion: reduce 时关闭动画与过渡。'
+      : (studioPrefersReducedMotion() ? '系统已开启减弱动效：点「播放」只显示静态终态。' : '点「播放」，只在这一张卡上播放一次。');
+    controls.append(status);
+    card.append(controls);
+    return card;
+  }
+
+  function renderMotionLibrarySection() {
+    const section = el('section', 'ds-section dm-section dm-lib-section');
+    section.id = 'dm-sec-motion';
+    section.setAttribute('aria-labelledby', 'dm-sec-title-motion');
+    const container = el('div', 'ds-container');
+    const head = el('div', 'dm-section__head');
+    const titleRow = el('div', 'dm-section__title-row');
+    const title = el('h2', 'ds-type-headline', '动效库');
+    title.id = 'dm-sec-title-motion';
+    const picked = el('p', 'ds-type-caption dm-lib__picked');
+    picked.dataset.dmLibPicked = 'motion';
+    picked.textContent = `已点 0 / ${MAX_MOTION_PICKS}`;
+    titleRow.append(title, picked);
+    head.append(titleRow);
+    head.append(el('p', 'ds-type-body ds-prose ds-muted dm-section__desc',
+      `${motionPresets.length} 个命名动效。逐张点「播放 / 重播」看一次真实反馈；点菜只记成「动效库偏好」，不绑定对象，也不覆盖对象专用动效与强度。最多 ${MAX_MOTION_PICKS} 条。`));
+    container.append(head);
+    const grid = el('div', 'dm-lib__grid');
+    grid.id = 'dm-lib-motion-grid';
+    for (const preset of motionPresets) grid.append(renderLibraryMotionCard(preset));
+    container.append(grid);
+    section.append(container);
+    return section;
+  }
+
+  function syncLibraryUi() {
+    const comps = pickedComponents();
+    const pickedFamilies = new Map();
+    for (const item of comps) if (!pickedFamilies.has(item.family.id)) pickedFamilies.set(item.family.id, item);
+    const motionPicked = new Set(state.motionPicks);
+    for (const card of $$('[data-dm-lib-family]')) {
+      const familyId = card.dataset.dmLibFamily;
+      const family = familyOf(familyId);
+      if (!family) continue;
+      const picked = pickedFamilies.get(familyId) || null;
+      const variantId = picked ? picked.variantId : libraryDisplayVariant(familyId);
+      const select = card.querySelector('[data-dm-lib-variant]');
+      if (select && variantId && [...select.options].some((option) => option.value === variantId) && select.value !== variantId) {
+        select.value = variantId;
+      }
+      paintLibraryFamily(familyId, variantId);
+      const pick = card.querySelector('[data-dm-lib-pick]');
+      if (pick) {
+        pick.setAttribute('aria-pressed', String(!!picked));
+        pick.textContent = picked ? '已点菜' : '点菜';
+        pick.setAttribute('aria-label', picked ? `从点菜移除组件 ${family.name_zh}` : `点菜组件 ${family.name_zh}`);
+      }
+      card.classList.toggle('is-picked', !!picked);
+    }
+    for (const card of $$('[data-dm-lib-motion]')) {
+      const presetId = card.dataset.dmLibMotion;
+      const preset = motionPresetOfId(presetId);
+      if (!preset) continue;
+      const picked = motionPicked.has(presetId);
+      const pick = card.querySelector('[data-dm-lib-motion-pick]');
+      if (pick) {
+        pick.setAttribute('aria-pressed', String(picked));
+        pick.textContent = picked ? '已点菜' : '点菜';
+        pick.setAttribute('aria-label', picked ? `从动效偏好移除 ${preset.id} ${preset.name}` : `点菜动效 ${preset.id} ${preset.name}`);
+      }
+      card.classList.toggle('is-picked', picked);
+    }
+    for (const node of $$('[data-dm-lib-picked="component"]')) node.textContent = `已点 ${pickedFamilies.size} / ${MAX_COMPONENT_PICKS}`;
+    for (const node of $$('[data-dm-lib-picked="motion"]')) node.textContent = `已点 ${state.motionPicks.length} / ${MAX_MOTION_PICKS}`;
+  }
+
   function renderSections() {
     sectionsRoot.replaceChildren();
+    let librariesInserted = false;
     DATA.sections.forEach((section) => {
       const items = sectionEntries.get(section.id) || [];
       if (!items.length) return;
@@ -1425,7 +1951,24 @@
       container.appendChild(more);
       sectionEl.appendChild(container);
       sectionsRoot.appendChild(sectionEl);
+      if (section.id === 'app') {
+        sectionsRoot.appendChild(renderComponentLibrarySection());
+        sectionsRoot.appendChild(renderMotionLibrarySection());
+        librariesInserted = true;
+      }
     });
+    if (!librariesInserted) {
+      const layout = document.getElementById('dm-sec-layout');
+      const component = renderComponentLibrarySection();
+      const motion = renderMotionLibrarySection();
+      if (layout) {
+        sectionsRoot.insertBefore(component, layout);
+        sectionsRoot.insertBefore(motion, layout);
+      } else {
+        sectionsRoot.append(component, motion);
+      }
+    }
+    syncLibraryUi();
   }
 
   function syncStickyOffset() {
@@ -1490,8 +2033,9 @@
   function syncUi() {
     const count = selectedCount();
     const picked = pickedComponents();
+    if (menuCounts) menuCounts.textContent = `已选 ${count} / ${maxTotal()} · 组件 ${picked.length} / ${MAX_COMPONENT_PICKS} · 动效 ${state.motionPicks.length} / ${MAX_MOTION_PICKS}`;
     const clearSelection = document.getElementById('dm-clear-selection');
-    if (clearSelection) clearSelection.disabled = count === 0 && picked.length === 0 && !clearUndoSnapshot;
+    if (clearSelection) clearSelection.disabled = count === 0 && picked.length === 0 && state.motionPicks.length === 0 && !clearUndoSnapshot;
     if (headerCount) {
       const previous = headerCount.dataset.dmCount;
       headerCount.textContent = String(count);
@@ -1507,9 +2051,11 @@
     if (dockCount) dockCount.textContent = String(count);
     if (dockComponents) dockComponents.hidden = picked.length === 0;
     if (dockCompCount) dockCompCount.textContent = String(picked.length);
-    if (openMenuBtn) openMenuBtn.setAttribute('aria-label', `打开我的菜单，已选 ${count} 项，已点 ${picked.length} 个组件`);
+    if (dockMotion) dockMotion.hidden = state.motionPicks.length === 0;
+    if (dockMotionCount) dockMotionCount.textContent = String(state.motionPicks.length);
+    if (openMenuBtn) openMenuBtn.setAttribute('aria-label', `打开我的菜单，已选 ${count} 项，已点 ${picked.length} 个组件，${state.motionPicks.length} 个动效偏好`);
     if (dock) {
-      const showDock = count > 0 || picked.length > 0;
+      const showDock = count > 0 || picked.length > 0 || state.motionPicks.length > 0;
       const wasHidden = dock.hidden;
       dock.hidden = !showDock;
       if (showDock && wasHidden && !studioPrefersReducedMotion()) {
@@ -1519,13 +2065,13 @@
         ], { duration: 300 * motionTimeScale(), easing: cssEasing('--ease-enter') }));
       }
     }
-    if (document.body) document.body.classList.toggle('dm-has-dock', count > 0 || picked.length > 0);
+    if (document.body) document.body.classList.toggle('dm-has-dock', count > 0 || picked.length > 0 || state.motionPicks.length > 0);
     if (onlySelectedBtn) {
-      onlySelectedBtn.hidden = count === 0;
+      onlySelectedBtn.hidden = count === 0 && picked.length === 0 && state.motionPicks.length === 0;
       onlySelectedBtn.setAttribute('aria-pressed', String(state.onlySelected));
     }
     if (onlySelectedCount) onlySelectedCount.textContent = String(count);
-    if (count === 0 && state.onlySelected) state.onlySelected = false;
+    if (count === 0 && picked.length === 0 && state.motionPicks.length === 0 && state.onlySelected) state.onlySelected = false;
 
     for (const add of $$('[data-dm-add]')) {
       const id = add.dataset.dmAdd;
@@ -1545,6 +2091,7 @@
     }
     updateStudioPickState();
     syncContentUi();
+    syncLibraryUi();
     applyFilters();
   }
 
@@ -4568,7 +5115,7 @@
   function renderMenuGroups() {
     if (!menuGroups) return;
     const comps = pickedComponents();
-    if (menuCounts) menuCounts.textContent = `已选 ${selectedCount()} / ${maxTotal()} · 组件 ${comps.length} / ${MAX_COMPONENT_PICKS}`;
+    if (menuCounts) menuCounts.textContent = `已选 ${selectedCount()} / ${maxTotal()} · 组件 ${comps.length} / ${MAX_COMPONENT_PICKS} · 动效 ${state.motionPicks.length} / ${MAX_MOTION_PICKS}`;
     renderMenuEffect();
     renderMenuTaste();
     const groupDefs = [
@@ -4580,7 +5127,7 @@
     ];
     let html = '';
     const populatedGroups = groupDefs.filter((group) => group.ids.length);
-    if (!populatedGroups.length && !comps.length) {
+    if (!populatedGroups.length && !comps.length && !state.motionPicks.length) {
       menuGroups.innerHTML = `<div class="dm-menu-empty">
         <p class="ds-type-title-sm">还没有选任何设计</p>
         <p class="ds-type-caption">回到目录，点一张「官网风格」或「App 界面」最容易开始；打开任意卡片，也能在组件检查器里单独点菜。</p>
@@ -4642,6 +5189,20 @@
     if (comps.length) html += `<section class="dm-menu-group" aria-labelledby="dm-menu-g-components">
       <div class="dm-menu-group__head"><h3 class="ds-type-title-sm" id="dm-menu-g-components">点菜组件</h3><span class="ds-type-caption">${comps.length} / ${MAX_COMPONENT_PICKS}</span></div>
       <ul class="dm-menu-list">${compItems}</ul>
+    </section>`;
+    const motionPicked = pickedMotionPresets();
+    const motionItems = motionPicked.map((preset) => `<li class="dm-menu-pick dm-menu-pick--motion" data-dm-motion-pick="${escHtml(preset.id)}">
+      <div class="dm-menu-pick__text">
+        <span class="dm-menu-pick__id">${escHtml(preset.id)}</span>
+        <span class="dm-menu-pick__name">${escHtml(preset.name)}</span>
+        <span class="dm-menu-pick__taste">${escHtml(preset.timing)} · ${escHtml(preset.whenToUse || '')}</span>
+      </div>
+      <button class="dm-menu-pick__remove" type="button" data-dm-remove-motion="${escHtml(preset.id)}" aria-label="移除动效点菜 ${escHtml(preset.name)}">移除</button>
+    </li>`).join('');
+    if (motionPicked.length) html += `<section class="dm-menu-group" aria-labelledby="dm-menu-g-motion">
+      <div class="dm-menu-group__head"><h3 class="ds-type-title-sm" id="dm-menu-g-motion">动效点菜</h3><span class="ds-type-caption">${motionPicked.length} / ${MAX_MOTION_PICKS}</span></div>
+      <p class="ds-type-caption dm-lib-menu__note">不绑定具体对象；适合的场景使用，不覆盖对象专用动效与强度。</p>
+      <ul class="dm-menu-list">${motionItems}</ul>
     </section>`;
     const emptyDimensions = groupDefs.filter((group) => !group.ids.length);
     if (emptyDimensions.length) {
@@ -4847,18 +5408,22 @@
   function currentPrompt() {
     const ids = getSelectedIds();
     const comps = pickedComponents();
-    if (!ids.length && !comps.length) return '';
+    const motionPicked = pickedMotionPresets();
+    if (!ids.length && !comps.length && !motionPicked.length) return '';
     const primary = state.selection.primary ? byId.get(state.selection.primary) : null;
     const layouts = state.selection.layout.map((id) => byId.get(id)).filter(Boolean);
     const palette = state.selection.palette ? byId.get(state.selection.palette) : null;
     const type = state.selection.type ? byId.get(state.selection.type) : null;
     const refs = state.selection.reference.map((id) => byId.get(id)).filter(Boolean);
     const lines = [];
-    lines.push(`DM1 · v${DATA.version || '1.2.0'} · ${ids.length ? `选择：${ids.join(' + ')}` : '仅组件点菜'}`);
+    const scopeLabel = ids.length
+      ? `选择：${ids.join(' + ')}`
+      : (comps.length ? (motionPicked.length ? '仅组件与动效库偏好' : '仅组件点菜') : '仅动效库偏好');
+    lines.push(`DM1 · v${DATA.version || '1.2.0'} · ${scopeLabel}`);
     lines.push('');
-    lines.push(comps.length
-      ? '只读「选择」与「组件点菜」中引用的菜单 ID（不读未选项/整本）；有 frontend-design Skill 就用 menu-lookup；组件款式用 component-lookup。'
-      : '只读以下 ID 的菜单条目（不读未选项/整本）；有 frontend-design Skill 就用 menu-lookup。');
+    if (comps.length) lines.push('只读「选择」与「组件点菜」中引用的菜单 ID（不读未选项/整本）；有 frontend-design Skill 就用 menu-lookup；组件款式用 component-lookup。');
+    else if (!ids.length && motionPicked.length) lines.push('只读「动效库偏好」的 MO 号（design-motion.css / design-menu.motion-presets.json）；有 frontend-design Skill 就按 MO 名称查 atlas-lookup。');
+    else lines.push('只读以下 ID 的菜单条目（不读未选项/整本）；有 frontend-design Skill 就用 menu-lookup。');
     lines.push('');
     if (primary) lines.push(`主风格：${primary.prompt}`);
     else if (comps.length) lines.push('主风格：未整卡选择；组件默认只借款式，只有显式标注的项带来源配色。');
@@ -4885,6 +5450,17 @@
     if (comps.length) {
       lines.push('');
       lines.push(...componentPromptLines(comps));
+    }
+    if (motionPicked.length) {
+      lines.push('');
+      lines.push('动效库偏好（不绑定具体对象；适合的场景使用，不覆盖对象专用动效与强度）：');
+      for (const preset of motionPicked) {
+        lines.push(`- ${preset.id} ${preset.name} · ${preset.timing || '系统偏好驱动'} · ${preset.summary || ''}`);
+      }
+      if (motionPicked.some((preset) => preset.id === 'MO-17')) {
+        lines.push('其中 MO-17 是系统规则：prefers-reduced-motion: reduce 时关闭动画与过渡、静态呈现终态。');
+      }
+      lines.push('这些偏好只指导合适的场景；对象自己声明的动效与局部覆盖、以及全局「动效强度」优先，保持原样。');
     }
     lines.push('');
     lines.push('优先级：项目 DESIGN.md/tokens/可访问性 > 我的补充 > 同维度覆盖（PAL/TYP/LAY）> 主风格 > 参考；未选维度沿用项目或主风格。');
@@ -4919,7 +5495,8 @@
   function humanRecap() {
     const ids = getSelectedIds();
     const comps = pickedComponents();
-    if (!ids.length && !comps.length) return '还没有选任何设计。先回菜单看两张图，点一张喜欢的，再回来。';
+    const motionPicked = pickedMotionPresets();
+    if (!ids.length && !comps.length && !motionPicked.length) return '还没有选任何设计。先回菜单看两张图，点一张喜欢的，再回来。';
     const bits = [];
     const primary = state.selection.primary ? byId.get(state.selection.primary) : null;
     const layouts = state.selection.layout.map((id) => byId.get(id)).filter(Boolean);
@@ -4929,6 +5506,7 @@
 
     if (primary) bits.push(`用「${primary.name_zh}」做主风格`);
     else if (comps.length) bits.push('只借组件，不选整张页面风格');
+    else if (motionPicked.length) bits.push('只点动效库偏好，不选整张页面风格');
     else bits.push('主风格还没选');
 
     if (layouts.length) {
@@ -4962,6 +5540,10 @@
       if (pending.length) {
         bits.push(`有 ${pending.length} 个组件位置待定（${pending.map((item) => item.family.name_zh).join('、')}），请先补选一个位置，不要让 AI 猜`);
       }
+    }
+
+    if (motionPicked.length) {
+      bits.push(`动效库偏好：${motionPicked.map((preset) => `${preset.id} ${preset.name}（${preset.timing}）`).join('、')}；不绑定具体对象，适合的场景使用，不覆盖对象专用动效与强度`);
     }
 
     const motionOverrides = activeSlotMotionOverrides();
@@ -5005,10 +5587,14 @@
     let text = dm1Text;
     let note = '通用说明 DM1 · 给没装 Skill 的会话；完整规则随文自带。';
     const contentForcesDm1 = contentAddsPromptLines();
+    const motionForcesDm1 = state.motionPicks.length > 0;
     if (promptFormat === 'dm2') {
       if (contentForcesDm1) {
         text = dm1Text;
         note = '短码 DM2 v2.2.0 不能表达换入的内容、图片或区块；已改用带「用户内容」的 DM1 全文，没有丢你的内容。图片只在素材清单里，不写进提示词。';
+      } else if (motionForcesDm1) {
+        text = dm1Text;
+        note = '短码 DM2 v2.2.0 不能表达「动效库偏好」；已改用 DM1 全文，没有丢你的动效选择。';
       } else {
         const result = currentDm2Export();
         if (result.ok) {
@@ -5022,20 +5608,21 @@
         }
       }
     }
-    const effectivePromptFormat = contentForcesDm1 ? 'dm1' : promptFormat;
+    const effectivePromptFormat = (contentForcesDm1 || motionForcesDm1) ? 'dm1' : promptFormat;
     for (const button of $$('[data-dm-prompt-format]')) {
       const isDm2 = button.dataset.dmPromptFormat === 'dm2';
       button.setAttribute('aria-pressed', String(button.dataset.dmPromptFormat === effectivePromptFormat));
-      button.disabled = isDm2 && contentForcesDm1;
+      button.disabled = isDm2 && (contentForcesDm1 || motionForcesDm1);
       if (isDm2) {
         if (contentForcesDm1) button.title = 'DM2 短码还表达不了换入的内容、图片或区块；已改用 DM1 全文。';
+        else if (motionForcesDm1) button.title = 'DM2 短码还表达不了动效库偏好；已改用 DM1 全文。';
         else button.removeAttribute('title');
       }
     }
     const formatLabel = $('#dm-prompt-format-label');
     if (formatLabel) formatLabel.textContent = contentForcesDm1
       ? 'MY MENU · DM1 · 内容回退'
-      : (promptFormat === 'dm2' ? 'MY MENU · DM2 短码' : 'MY MENU · DM1');
+      : (motionForcesDm1 ? 'MY MENU · DM1 · 动效库回退' : (promptFormat === 'dm2' ? 'MY MENU · DM2 短码' : 'MY MENU · DM1'));
     const protocolNote = $('#dm-prompt-protocol-note');
     if (protocolNote) protocolNote.textContent = note;
     if (promptMaterials) {
@@ -5127,6 +5714,11 @@
       state.sceneDraft = field.value;
     });
     document.addEventListener('change', (event) => {
+      const libraryVariant = event.target instanceof Element ? event.target.closest('[data-dm-lib-variant]') : null;
+      if (libraryVariant) {
+        setLibraryFamilyVariant(libraryVariant.dataset.dmLibVariant, libraryVariant.value);
+        return;
+      }
       const carryToggle = event.target instanceof Element ? event.target.closest('[data-dm-carry-palette]') : null;
       if (carryToggle) {
         const key = carryToggle.dataset.dmCarryPalette;
@@ -5242,6 +5834,14 @@
     document.addEventListener('click', (event) => {
       const target = event.target instanceof Element ? event.target : null;
       if (!target) return;
+      const libPick = target.closest('[data-dm-lib-pick]');
+      if (libPick) { event.preventDefault(); toggleLibraryFamilyPick(libPick.dataset.dmLibPick); return; }
+      const libMotionPick = target.closest('[data-dm-lib-motion-pick]');
+      if (libMotionPick) { event.preventDefault(); toggleMotionPick(libMotionPick.dataset.dmLibMotionPick); return; }
+      const libMotionPlay = target.closest('[data-dm-lib-motion-play]');
+      if (libMotionPlay) { event.preventDefault(); playLibraryMotion(libMotionPlay.dataset.dmLibMotionPlay, libMotionPlay); return; }
+      const libMotionRemove = target.closest('[data-dm-remove-motion]');
+      if (libMotionRemove) { event.preventDefault(); toggleMotionPick(libMotionRemove.dataset.dmRemoveMotion); return; }
       const quickPick = target.closest('[data-dm-quick-carousel]');
       if (quickPick) { chooseQuickCarousel(quickPick.dataset.dmQuickCarousel); return; }
       const quickScope = target.closest('[data-dm-quick-scope]');
@@ -5470,9 +6070,10 @@
       if (ok) {
         if (copyStatus) {
           const contentForcesDm1 = contentAddsPromptLines();
+          const motionForcesDm1 = state.motionPicks.length > 0;
           const what = contentForcesDm1
             ? 'DM1 通用说明（带你的内容，未用短码）'
-            : (promptFormat === 'dm2' ? 'DM2 短码' : 'DM1 通用说明（自带规则）');
+            : (motionForcesDm1 ? 'DM1 通用说明（带动效库偏好，未用短码）' : (promptFormat === 'dm2' ? 'DM2 短码' : 'DM1 通用说明（自带规则）'));
           let statusText = `已复制 ${what}，共 ${text.length} 字符。到 AI 对话框的输入框里，按 ⌘V（Windows：Ctrl+V）粘贴。`;
           if (contentForcesDm1 && contentImageState(state.content) === 'upload') {
             statusText += ` 复制后请随消息附上 ${state.content.image.name}（本地图片，不写进提示词）。`;
@@ -5499,6 +6100,7 @@
         state.slotMotion = clearUndoSnapshot.slotMotion || {};
         state.componentCartSlots = clearUndoSnapshot.componentCartSlots || {};
         state.componentPaletteCarry = clearUndoSnapshot.componentPaletteCarry || [];
+        state.motionPicks = clearUndoSnapshot.motionPicks || [];
         clearUndoSnapshot = null;
         window.clearTimeout(clearUndoTimer);
         clearSelection.textContent = '清空我的菜单';
@@ -5506,6 +6108,7 @@
         saveComponentState();
         saveSlotPicks();
         saveSlotMotion();
+        saveMotionPicks();
         syncUi();
         renderMenuGroups();
         updatePrompt();
@@ -5520,6 +6123,7 @@
         slotMotion: JSON.parse(JSON.stringify(state.slotMotion)),
         componentCartSlots: { ...state.componentCartSlots },
         componentPaletteCarry: [...state.componentPaletteCarry],
+        motionPicks: [...state.motionPicks],
       };
       state.selection = { primary: null, layout: [], palette: null, type: null, reference: [] };
       state.componentCart = [];
@@ -5528,11 +6132,13 @@
       state.slotMotion = {};
       state.componentCartSlots = {};
       state.componentPaletteCarry = [];
+      state.motionPicks = [];
       state.onlySelected = false;
       saveSelection();
       saveComponentState();
       saveSlotPicks();
       saveSlotMotion();
+      saveMotionPicks();
       syncUi();
       renderMenuGroups();
       updatePrompt();
@@ -5542,7 +6148,7 @@
       clearUndoTimer = window.setTimeout(() => {
         clearUndoSnapshot = null;
         clearSelection.textContent = '清空我的菜单';
-        clearSelection.disabled = selectedCount() === 0 && pickedComponents().length === 0;
+        clearSelection.disabled = selectedCount() === 0 && pickedComponents().length === 0 && state.motionPicks.length === 0;
       }, 8000);
     });
     for (const dialog of [detailDialog, promptDialog]) {
@@ -5662,10 +6268,11 @@
   // ── Boot ───────────────────────────────────────────────────────────────
   syncThemeButton();
   loadSelection();
-  loadBrowseState();
   loadComponentState();
   loadSlotPicks();
   loadSlotMotion();
+  loadMotionPicks();
+  loadBrowseState();
   loadTuning();
   loadContentState();
   try { if (localStorage.getItem('dm.promptFormat.v3') === 'dm2') promptFormat = 'dm2'; } catch {}

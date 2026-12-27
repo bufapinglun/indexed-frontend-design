@@ -1,5 +1,12 @@
 # Changelog
 
+## v4.1.0 — 2026-12-27
+
+- **组件库 below App界面.** 20 families × 100 variants, real `DesignStudio.renderFamilyMarkup` previews, per-card variant select, 点菜 via existing componentCart/componentPicks (stable source per family; variant updates picked dish without duplicates; max 6), 在样板里看 link. Native section after App before layouts; old 78 menu cards/6 jump links/counts remain.
+- **动效库.** All 17 `DATA.motion_presets` (MO-01…MO-17) in real per-card demos using existing motion classes/`playResolvedMotion`; play/replay only (no autoplay loops); MO-05/09/10/14/15/16 special demos, MO-17 reduced-motion policy card. `state.motionPicks` max 3 separate persisted list; does not change `state.selection`, selectedCount or global motion strength.
+- **Prompt honesty.** Motion-only states work; DM1 gets a “动效库偏好（不绑定具体对象…）” block; any motion pick forces explicit DM1 fallback because DM2 cannot express it (removing restores exact prior DM2). My Menu/dock/only-selected/search and clear+undo include library picks.
+- **Verification:** review6 98/98 (20 families, 100 variants rendered, 17 motion animations, persistence, max limits, prompt fallback, search); review3 201; review4-flow 522; acceptance 337/0/3 skip; studio 94; review5 456; design-check 0/0; DM2 59.
+
 ## v4.0.0 — 2026-12-27
 
 - **换成用户内容.** WEB-01 Studio “换入我的内容” edits product name, eyebrow, two-line title, lead, price, CTA and three carousel titles; presets for short copy, long Chinese, no-image, empty-data, load-error. Content is state-independent and persists to `design-menu-content-v1` across layout changes/reload; user image upload (≤1.5MB via FileReader) adds alt and focus X/Y, affects hero + detail crop framing, is local-only and never written into prompts. A material line lists the filename to attach separately.
