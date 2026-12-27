@@ -74,7 +74,13 @@
             </details>
           </div>
         </div>
-        <p class="dm-hero__lede ds-type-body">看图，点一下，复制给 AI。<span class="ds-muted">官网、App、版式、配色、字体与参考书架，都在下面的卡里。</span><a class="dm-hero__compare" href="design-compare.html" aria-label="打开同内容款式对照工具">只比一处差异 →</a></p>
+        <div class="dm-hero__first" id="dm-hero-first">
+          <p class="dm-hero__claim ds-type-lead" id="dm-hero-claim">说不清喜欢什么样的设计？<span class="dm-hero__claimline">先看图选，再把选择交给 AI。</span></p>
+          <div class="dm-hero__firstrow">
+            <a class="ds-btn ds-btn--primary ds-btn--lg dm-hero__cta" id="dm-hero-start" href="design-compare.html?pref=1" aria-describedby="dm-hero-hint">先看图选 <span aria-hidden="true">→</span></a>
+            <p class="ds-type-caption dm-hero__firsthint" id="dm-hero-hint">同一副耳机、同一段文字和配色，只改版式。<span class="dm-hero__nowrap">点「我喜欢这个」</span>，再回菜单改细节。</p>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -146,7 +152,7 @@
   <footer class="ds-footer">
     <div class="ds-container ds-footer-inner">
       <p class="ds-type-caption">图片来自公开官网 / App Store 页面，截取于 2026-12-25；仅作设计研究参考，版权与商标归原公司所有。</p>
-      <p class="ds-type-caption">Design Menu Studio v3.8.0 · 与 indexed-frontend-design Skill 配套 · 本页可离线使用</p>
+      <p class="ds-type-caption">Design Menu Studio v3.9.0 · 与 indexed-frontend-design Skill 配套 · 本页可离线使用</p>
     </div>
   </footer>
 
@@ -192,6 +198,14 @@
           <h2 class="ds-type-title" id="dm-detail-title"></h2>
           <p class="ds-type-body-sm ds-muted dm-studio__summary" id="dm-studio-summary"></p>
         </div>
+        <section class="dm-quick" id="dm-quick" aria-labelledby="dm-quick-title" hidden>
+          <div class="dm-quick__head">
+            <h3 class="ds-type-title-sm" id="dm-quick-title">就地改细节</h3>
+            <p class="ds-type-caption dm-quick__note">只改下面这一处，其他地方照旧。</p>
+          </div>
+          <div class="dm-quick__body" id="dm-quick-body"></div>
+          <p class="dm-quick__status ds-type-caption" id="dm-quick-status"></p>
+        </section>
         <div class="dm-studio__tabs" role="tablist" aria-label="设计详情视图">
           <button class="dm-studio__tab" type="button" role="tab" id="dm-studio-tab-components" data-dm-studio-tab="components" aria-controls="dm-studio-panel-components" aria-selected="true">组件选配 <span class="dm-studio__tab-count" id="dm-studio-comp-count">0</span></button>
           <button class="dm-studio__tab" type="button" role="tab" id="dm-studio-tab-details" data-dm-studio-tab="details" aria-controls="dm-studio-panel-details" aria-selected="false" tabindex="-1">设计详情</button>
@@ -261,15 +275,26 @@
           </div>
         </div>
         <div class="dm-prompt__col">
-          <div class="dm-prompt__output-head">
-            <h3 class="ds-type-title-sm">给 AI 的提示词</h3>
-            <span class="ds-type-caption" id="dm-prompt-count">0 字</span>
-          </div>
-          <label class="ds-visually-hidden" for="dm-prompt-output">生成的提示词</label>
-          <textarea class="ds-textarea dm-prompt__output" id="dm-prompt-output" readonly></textarea>
-          <p class="ds-type-caption ds-mt-8">只引用已选 ID 与已点菜组件；未选中的条目不会进入提示词。1600 字是提醒线（字符数，不是 token 数）；超限会变黄提醒，仍可复制。</p>
+          <section class="dm-prompt__recap" aria-labelledby="dm-prompt-recap-title">
+            <div class="dm-prompt__recap-head">
+              <h3 class="ds-type-title-sm" id="dm-prompt-recap-title">先用一句话说清</h3>
+              <span class="ds-type-caption">复制前核对</span>
+            </div>
+            <p class="ds-type-body dm-prompt__human" id="dm-prompt-human"></p>
+          </section>
+          <details class="dm-prompt__machine" id="dm-prompt-machine">
+            <summary class="dm-prompt__machine-summary">
+              <span class="dm-prompt__machine-title">机器可读原文</span>
+              <span class="ds-type-caption" id="dm-prompt-count">0 字</span>
+            </summary>
+            <div class="dm-prompt__machinebody">
+              <label class="ds-visually-hidden" for="dm-prompt-output">生成的提示词</label>
+              <textarea class="ds-textarea dm-prompt__output" id="dm-prompt-output" readonly></textarea>
+              <p class="ds-type-caption ds-mt-8">只引用已选 ID 与已点菜组件；未选中的条目不会进入提示词。1600 字是提醒线（字符数，不是 token 数）；超限会变黄提醒，仍可复制。</p>
+            </div>
+          </details>
           <div class="ds-cluster ds-mt-16">
-            <button class="ds-btn ds-btn--primary" type="button" id="dm-copy-prompt">复制提示词</button>
+            <button class="ds-btn ds-btn--primary" type="button" id="dm-copy-prompt">复制给 AI</button>
             <button class="ds-btn ds-btn--ghost" type="button" id="dm-clear-selection">清空我的菜单</button>
             <span class="ds-type-caption" id="dm-copy-status" role="status" aria-live="polite"></span>
           </div>

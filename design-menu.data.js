@@ -2,8 +2,8 @@
 window.DESIGN_MENU = {
   "schema": "design-menu/1",
   "name": "Design Menu / 设计菜单",
-  "version": "3.8.0",
-  "skill_version": "3.8.0",
+  "version": "3.9.0",
+  "skill_version": "3.9.0",
   "generated_at": "2026-12-25",
   "prompt_format": "DM1",
   "page": "design-menu.html",
@@ -6315,7 +6315,7 @@ window.DESIGN_MENU = {
   ],
   "component_system": {
     "schema": "design-menu-components/1",
-    "version": "3.8.0",
+    "version": "3.9.0",
     "updated": "2026-12-26",
     "source": "Workspace atlas CP-01…CP-20 + design-system.css; recipes classified by subagents.",
     "note": "Component families add a live component sandbox on top of each Design Menu card. Recipes are recommended component sets, not a literal inventory of the source website.",
@@ -7183,6 +7183,159 @@ window.DESIGN_MENU = {
           },
           "ui_caption": "语义 × 展示 × 动作 × 重复触发 · 一条消息只讲一件事；旧款式 ID 仍是同一组轴的别名。",
           "ui_note": "只改当前槽位的消息：成功/失败决定图标与文案，标准/胶囊/叠放决定版面，关闭/撤销是真实按钮；缺省值就是旧的 success。"
+        },
+        "implementationPriority": {
+          "policy": "project-first",
+          "order": [
+            "project",
+            "adaptedDependency",
+            "upstream"
+          ],
+          "rule": "按 1→2→3 读取：先读本项目实现，再看项目适配依赖，最后才是可选上游参考。2/3 未安装，不能当成现有实现。",
+          "project": [
+            {
+              "name": "设计点菜 Studio · CP-01 场景",
+              "file": "design-studio.js",
+              "symbols": [
+                "sceneToastBody",
+                "toastAxisValues",
+                "toastActionsMarkup",
+                "toastFamilyMarkup",
+                "dismissToastBlock",
+                "onToastDelegatedClick",
+                "ensureToastDelegation"
+              ],
+              "selectors": [
+                "[data-dmp-toast]",
+                "[data-dmp-toast-close]",
+                "[data-dmp-toast-undo]",
+                "[data-dmp-toast-source]"
+              ],
+              "kind": "inline-scene-renderer",
+              "importable": false,
+              "entry": "sceneToastBody(text, variant, context) → [data-dmp-toast]",
+              "wiredIn": "renderProductStage → slot buy.toast；renderTaskList → slot add.toast",
+              "surface": "window.DesignStudio.renderPreview(entry, getVariant, options)；IIFE 内联，无 ES export，没有独立 UiToast 包文件。",
+              "status": "本项目已接线：共享 variantMeta 轴 + 关闭/撤销 button + live region；不是可 import 的组件。"
+            },
+            {
+              "name": "组件图鉴 · toast 演示",
+              "file": "component-gallery.js",
+              "symbols": [
+                "showToast",
+                "dismissToast"
+              ],
+              "selectors": [
+                "[data-toast]",
+                "#toaster"
+              ],
+              "kind": "gallery-demo",
+              "importable": false,
+              "entry": "component-gallery.html#toast → [data-toast] 闭包",
+              "status": "图鉴演示：4.2s 自动消失、最多 3 条、aria-live；不是 CP-01 的轴实现。"
+            }
+          ],
+          "adaptedDependency": {
+            "name": "Sonner",
+            "from": "components.manifest.json · components[id=toast].upstream",
+            "wrapperName": "UiToast",
+            "repo": "https://github.com/emilkowalski/sonner",
+            "docs": "https://sonner.emilkowal.ski/",
+            "npm": [
+              "sonner"
+            ],
+            "versionSeen": "2.0.8",
+            "license": "MIT",
+            "runtime": "React",
+            "install": "pnpm add sonner",
+            "shadcn": "npx shadcn@latest add sonner",
+            "installed": false,
+            "status": "参考 / 未安装",
+            "evidence": "基线仓库根没有 package.json / node_modules；design-studio.js 与 component-gallery.js 都没有 import sonner；components.manifest.json 只是上游选型登记，UiToast 只是命名计划、没有实现文件。",
+            "note": "只有决定换用 Sonner 时才可选安装；当前轴组合是无依赖的内联实现。"
+          },
+          "upstream": [
+            {
+              "name": "Sonner",
+              "url": "https://github.com/emilkowalski/sonner",
+              "note": "堆叠 toast、promise 状态、滑动与键盘关闭；仅参考。"
+            }
+          ]
+        },
+        "interactionContract": {
+          "entry": "sceneToastBody(text, variant, context)",
+          "publicSurface": "window.DesignStudio.renderPreview(entry, getVariant, options) → WEB-01 buy.toast / APP-01 add.toast",
+          "inputs": [
+            {
+              "name": "text",
+              "required": true,
+              "type": "string",
+              "note": "成功文案；semantics=error 时标题改用 context.errorText，不沿用成功句子。"
+            },
+            {
+              "name": "variant",
+              "required": true,
+              "type": "string",
+              "note": "走共享 variantMeta：旧别名 success|error|action|stacked|lozenge|frosted；轴 semantics=success|error × display=standard|pill|stack|frosted × action=none|close|undo × repeat=single|merged。"
+            },
+            {
+              "name": "context.errorText",
+              "required": false,
+              "type": "string",
+              "note": "错误标题；缺省 '操作未完成，请重试'。"
+            },
+            {
+              "name": "context.meta / context.errorMeta",
+              "required": false,
+              "type": "string",
+              "note": "辅助行；缺省分别是 本地演示 · 刚刚 / 没有保存任何改动 · 请重试。"
+            },
+            {
+              "name": "context.count",
+              "required": false,
+              "type": "number",
+              "note": "repeat=merged 的合并计数；>0 显示 ×N。购买场景由 design-menu 的 state 传入。"
+            },
+            {
+              "name": "context.sourceText / context.taskId",
+              "required": false,
+              "type": "string",
+              "note": "sourceText 用于关闭后的同文案抑制键；taskId 写到 data-dmp-task-id，供应用内任务撤销用。"
+            }
+          ],
+          "current": {
+            "controlledProp": null,
+            "onChange": null,
+            "state": "由 design-menu.js 的 state.sceneToast 驱动（text/empty）；design-studio 不拥有状态。",
+            "domRead": "data-dmp-toast-semantics / display / action / repeat / count / source",
+            "setter": "重新触发（set state.sceneToast）或点击关闭；没有对外 setToast。",
+            "note": "没有 onChange，也没有 JS 计时器；关闭后 lastClosedToast 按 entryId 抑制同文案再显示。"
+          },
+          "implemented": [
+            "共享 variantMeta 的四个轴与六个旧别名（lozenge→pill、stacked→stack 等）。",
+            "role=status/aria-live=polite（成功）或 role=alert/aria-live=assertive（错误）；错误文案不复用成功句。",
+            "close/undo 是真实 button（关闭有 aria-label，≥44×44）；action=none 时按钮全部移除。",
+            "close：block.hidden=true + data-dmp-toast-dismissed=true，记住 sourceText；后续不同触发可再次显示。",
+            "undo：APP-01 用任务快照恢复原分组/位置并归还焦点；WEB-01 发 dmp:toast-undo，design-menu.js 扣减购物袋。",
+            "repeat=merged 显示 ×N 计数；display=stack 有两层装饰 ghost，pill 有底线，frosted 有磨砂底色。",
+            "data-dmp-toast-* 镜像轴值，便于检查器与验收脚本读取。"
+          ],
+          "missing": [
+            "CP-01 场景没有自动消失计时器，也没有 hover/focus 暂停；toast 会一直留到 close 或 state.sceneToast 清空。",
+            "display=stack 只是静态两层 ghost，没有悬停展开或逐条关闭。",
+            "关闭后不把焦点送回触发按钮；同一 state 重复触发会被 lastClosedToast 抑制（需要换文案/重新触发）。",
+            "没有 toast 队列（同一 scene 只有一个 state.sceneToast 字符串），也没有 promise/loading 状态。",
+            "没有计时器/hover 暂停的自动化断言（因为尚未实现）。"
+          ],
+          "acceptance": [
+            "选 CP-01:error+pill+undo+merged（或旧别名 lozenge/action）：DOM 的 data-dmp-toast-* 与 role 随轴变化；错误为 alert+assertive 且不复用成功句。",
+            "点 [data-dmp-toast-close]：block.hidden 为 true；不改其它槽位；下一次真实触发出现新文案。",
+            "APP-01 删除任务 → undo：任务回到原分组/原位置并归还焦点；WEB-01 购买 → undo（dmp:toast-undo）：购物袋数减一。",
+            "context.count=2 且 repeat=merged：只出现一条 toast，计数芯片为 ×2；action=none：无关闭/撤销按钮。",
+            "关闭按钮是 <button> 且 aria-label=关闭消息，命中区 ≥44×44；重焦/键盘 Enter 可操作。",
+            "320px 与 375px 宽：toast 不产生横向文档溢出（toast 的 320 用例待补）。",
+            "同文案关闭后不自动复现；新触发 / 新文案后重现（lastClosedToast）。"
+          ]
         }
       },
       {
@@ -7453,7 +7606,165 @@ window.DESIGN_MENU = {
             "preset": "MO-10",
             "trigger": "滑动"
           }
-        ]
+        ],
+        "implementationPriority": {
+          "policy": "project-first",
+          "order": [
+            "project",
+            "adaptedDependency",
+            "upstream"
+          ],
+          "rule": "按 1→2→3 读取：先读本项目实现，再看项目适配依赖，最后才是可选上游参考。2/3 未安装，不能当成现有实现。",
+          "project": [
+            {
+              "name": "设计点菜 Studio · CP-05 场景",
+              "file": "design-studio.js",
+              "symbols": [
+                "sceneCarouselBody",
+                "carouselInnerMarkup",
+                "CAROUSEL_LAYOUTS",
+                "carouselPeekInner",
+                "carouselGridInner",
+                "carouselFullInner",
+                "carouselStackInner",
+                "carouselCoverInner",
+                "carouselThumbsInner",
+                "carouselSetCurrent",
+                "carouselKeyboardAction",
+                "onCarouselClick",
+                "onCarouselKeydown",
+                "onCarouselScroll",
+                "carouselCurrentByEntry"
+              ],
+              "selectors": [
+                "[data-dmp-carousel]",
+                "[data-dmp-carousel-current]",
+                "[data-dmp-carousel-go]",
+                "[data-dmp-carousel-item]",
+                ".dmp-thumb"
+              ],
+              "kind": "inline-scene-renderer",
+              "importable": false,
+              "entry": "sceneCarouselBody(variant, entryId, state) → [data-dmp-carousel]",
+              "variantSymbols": {
+                "peek": "carouselPeekInner",
+                "grid": "carouselGridInner",
+                "full": "carouselFullInner",
+                "stack": "carouselStackInner",
+                "cover": "carouselCoverInner",
+                "thumbs": "carouselThumbsInner"
+              },
+              "wiredIn": "renderProductStage → sceneBlock(..., slot: below.carousel)；WEB-01 product-stage 场景",
+              "surface": "window.DesignStudio.renderPreview(entry, getVariant, options)；IIFE 内联，无 ES export，没有独立 UiCarousel 包文件。",
+              "status": "本项目已接线：内联渲染 + 事件委托；不是可 import 的组件。"
+            },
+            {
+              "name": "组件图鉴 · carousel 演示",
+              "file": "component-gallery.js",
+              "symbols": [],
+              "selectors": [
+                "[data-carousel]",
+                "[data-carousel-track]",
+                "[data-carousel-dot]",
+                "data-carousel-prev"
+              ],
+              "kind": "gallery-demo",
+              "importable": false,
+              "entry": "component-gallery.html#carousel → $('[data-carousel]') 闭包",
+              "status": "图鉴演示：4 张横向滚动卡 + 前后按钮/分页点；无缩略图、无方向键；不是可 import 组件，也不是 CP-05:thumbs 的成品。"
+            }
+          ],
+          "adaptedDependency": {
+            "name": "Embla Carousel",
+            "from": "components.manifest.json · components[id=carousel].upstream",
+            "wrapperName": "UiCarousel",
+            "repo": "https://github.com/davidjerleke/embla-carousel",
+            "docs": "https://www.embla-carousel.com/",
+            "npm": [
+              "embla-carousel",
+              "embla-carousel-react"
+            ],
+            "versionSeen": "8.6.0",
+            "license": "MIT",
+            "runtime": "TS / React / Vue / Svelte",
+            "install": "pnpm add embla-carousel-react embla-carousel",
+            "installed": false,
+            "status": "参考 / 未安装",
+            "evidence": "基线仓库根没有 package.json / node_modules；design-studio.js 与 component-gallery.js 都没有 import embla；components.manifest.json 只是上游选型登记，UiCarousel 只是命名计划、没有实现文件。",
+            "note": "只有在决定换用 Embla 时才可选安装；当前六变体是无依赖的内联实现。"
+          },
+          "upstream": [
+            {
+              "name": "Embla Carousel",
+              "url": "https://github.com/davidjerleke/embla-carousel",
+              "note": "指针/触控手势、吸附与响应式 slide；仅参考。"
+            }
+          ]
+        },
+        "interactionContract": {
+          "entry": "sceneCarouselBody(variant, entryId, state)",
+          "publicSurface": "window.DesignStudio.renderPreview(entry, getVariant, options) → WEB-01 product-stage → [data-dmp-slot=\"below.carousel\"]",
+          "inputs": [
+            {
+              "name": "variant",
+              "required": true,
+              "values": [
+                "peek",
+                "grid",
+                "full",
+                "stack",
+                "cover",
+                "thumbs"
+              ],
+              "note": "DM2 pick CP-05:<variant>。thumbs = 大图 + 缩略图。CP-05 没有 axes 组合。"
+            },
+            {
+              "name": "state.carouselItems",
+              "required": false,
+              "type": "Array<string | { id, num?, title?, copy? }>",
+              "note": "id 需稳定且唯一（当前不校验重复 id）。缺省或 [] 会回退内置 CAROUSEL_ITEMS 三条：quiet / endurance / light。"
+            },
+            {
+              "name": "entryId",
+              "required": true,
+              "type": "string",
+              "note": "同一槽位的内部状态键：carouselCurrentByEntry(entryId → item.id)。"
+            }
+          ],
+          "current": {
+            "controlledProp": null,
+            "onChange": null,
+            "state": "carouselCurrentByEntry（模块内 Map）",
+            "domRead": "data-dmp-carousel-current / data-dmp-carousel-count",
+            "setter": "carouselSetCurrent(root, itemId)（内部，不是公开 API）",
+            "note": "没有 current 入参、没有 onChange 回调、没有 CustomEvent；宿主回调需要另加。"
+          },
+          "implemented": [
+            "六变体：peek 横向 scroll-snap + 露边；grid 网格；full 全幅 + 数字分页；stack 叠片；cover 封面；thumbs 缩略图。",
+            "键盘 ArrowLeft / ArrowRight / Home / End；到达边界时 no-op 并用 live region 播报。",
+            "thumbs 是真实 button，aria-pressed 随当前项更新；当前 slide 有 aria-current=true；aria-roledescription=slide；有 live region。",
+            "缩略图、前后按钮、分页点、peek 非当前卡点击都走 carouselSetCurrent；当前项按 item.id 跨变体保留。",
+            "只有 1 条时 carouselRail 和 carouselDots 返回空（没有前后按钮/计数/圆点）；该 1 个缩略图 button 仍显示。",
+            "focus 恢复：从前后按钮或带 data-dmp-carousel-go 的 button 触发后，按锚点找到重绘后的同一控件并 focus；root tabindex=0。",
+            "reduced motion：换项直接重绘并同步 scrollLeft；review-3 reduced 用例通过（无 preview 动画）。"
+          ],
+          "missing": [
+            "没有 Embla 式 pointer drag 惯性 / loop / autoplay / 响应式 slide 参数；peek 只靠原生 overflow-x:auto + scroll-snap-type:x mandatory。",
+            "空态 guard 缺失：state.carouselItems: [] 被 carouselItemsFor 当作缺省 → 回退内置 3 条；没有空态文案；重复 id 不校验。",
+            "没有对外 onChange 回调 / 受控 current / CustomEvent；只能读 DOM data-dmp-carousel-current 或 live region。",
+            "点击 peek 的非当前 article（非可聚焦触发源）重绘后焦点会丢；这里只按 prev/next/go 控件锚点恢复。",
+            "没有专门的触摸/拖拽自动化断言；也没有 autoplay 暂停（规范本身不建议无暂停 autoplay）。"
+          ],
+          "acceptance": [
+            "聚焦 [data-dmp-carousel] 根，按 ArrowRight / ArrowLeft / Home / End：当前 slide 标题改变，首尾不越界。",
+            "thumbs：点第 2 个 .dmp-thumb → 主图标题切到第 2 条；该缩略图 aria-pressed=true，当前 slide aria-current=true。",
+            "切换六变体后当前项的稳定 id 仍保留（review3-v380-final.json 的 preserve.* 已覆盖）。",
+            "state.carouselItems 仅 1 条：无 [data-dmp-carousel-prev]/[data-dmp-carousel-next]、无计数/圆点；1 个缩略图仍在。",
+            "state.carouselItems: []：应显示空态而非内置 3 条（当前未实现，先补 guard 再验收）。",
+            "320px 与 375px 宽：document.documentElement.scrollWidth <= innerWidth，缩略图行不撑破容器（CP-05 的 320 thumbs 用例待补；matrix 的 320 默认态无横向溢出已覆盖）。",
+            "prefers-reduced-motion：切项立即到达；document.getAnimations() 内无 preview 动画。"
+          ]
+        }
       },
       {
         "id": "command",
@@ -7652,6 +7963,146 @@ window.DESIGN_MENU = {
           },
           "ui_caption": "位置 × 呼出 × 状态 × 结果视图 · 「放在哪」和「怎么呼出」是两条独立的轴。",
           "ui_note": "位置改版面（桌面浮层/内嵌/底部底板），呼出改入口（按钮与 ⌘K），状态是可见性，视图是结果的排布；换位置保留查询、活动结果与焦点。"
+        },
+        "implementationPriority": {
+          "policy": "project-first",
+          "order": [
+            "project",
+            "adaptedDependency",
+            "upstream"
+          ],
+          "rule": "按 1→2→3 读取：先读本项目实现，再看项目适配依赖，最后才是可选上游参考。2/3 未安装，不能当成现有实现。",
+          "project": [
+            {
+              "name": "设计点菜 Studio · CP-02 workbench.command",
+              "file": "design-studio.js",
+              "symbols": [
+                "renderWorkbench",
+                "commandAxisValues",
+                "filterWorkbench",
+                "moveWorkbenchActive",
+                "setWorkbenchActive",
+                "openWorkbench",
+                "closeWorkbench",
+                "onWorkbenchClick",
+                "onWorkbenchInput",
+                "onWorkbenchKeydown",
+                "locateWorkbenchTask",
+                "workbenchSession",
+                "captureWorkbenchSession",
+                "restoreWorkbenchSession"
+              ],
+              "selectors": [
+                "[data-dmp-wb-palette]",
+                "[data-dmp-wb-query]",
+                "[data-dmp-wb-result]",
+                "[data-dmp-wb-open]",
+                "[data-dmp-wb-live]"
+              ],
+              "kind": "inline-scene-renderer",
+              "importable": false,
+              "entry": "renderWorkbench(entry, getVariant, options) → sceneBlock(commandFamily, …, { slot: 'workbench.command' })",
+              "wiredIn": "WEB-03 workbench 场景（scene=workbench） → [data-dmp-slot=\"workbench.command\"]",
+              "surface": "window.DesignStudio.renderPreview(entry, getVariant, options)；IIFE 内联，无 ES export，没有独立 UiCommandPalette 包文件。",
+              "status": "本项目已接线：任务搜索/定位面板（不是通用命令执行器）；commandFamilyMarkup / RENDER.command 只是不可交互的静态 family 预览。"
+            },
+            {
+              "name": "组件图鉴 · command 演示",
+              "file": "component-gallery.js",
+              "symbols": [],
+              "selectors": [
+                "[data-cmd-input]",
+                "[data-cmd-item]",
+                "#cmd-list"
+              ],
+              "kind": "gallery-demo",
+              "importable": false,
+              "entry": "component-gallery.html#command-palette → [data-cmd-input] 闭包",
+              "status": "图鉴演示：输入筛选 + ↑↓ + Enter + 点击 + ⌘K 聚焦搜索框；没有 Esc、命令注册或分组键盘；不是 workbench.command。"
+            }
+          ],
+          "adaptedDependency": {
+            "name": "cmdk",
+            "from": "components.manifest.json · components[id=command-palette].upstream",
+            "wrapperName": "UiCommandPalette",
+            "repo": "https://github.com/dip/cmdk",
+            "docs": "https://github.com/dip/cmdk",
+            "npm": [
+              "cmdk"
+            ],
+            "versionSeen": "1.1.1",
+            "license": "MIT",
+            "runtime": "React",
+            "install": "pnpm add cmdk",
+            "shadcn": "npx shadcn@latest add command",
+            "installed": false,
+            "status": "参考 / 未安装",
+            "evidence": "基线仓库根没有 package.json / node_modules；design-studio.js 与 component-gallery.js 都没有 import cmdk；components.manifest.json 只是上游选型登记，UiCommandPalette 只是命名计划、没有实现文件。",
+            "note": "只有决定换用 cmdk 时才可选安装；当前 workbench.command 是无依赖的内联实现。"
+          },
+          "upstream": [
+            {
+              "name": "cmdk",
+              "url": "https://github.com/dip/cmdk",
+              "note": "无障碍筛选、分组结果、键盘选择；仅参考。"
+            }
+          ]
+        },
+        "interactionContract": {
+          "entry": "renderWorkbench(entry, getVariant, options) → workbench.command 槽位",
+          "publicSurface": "window.DesignStudio.renderPreview(entry, getVariant, options) → WEB-03 workbench → [data-dmp-slot=\"workbench.command\"]",
+          "inputs": [
+            {
+              "name": "variant",
+              "required": true,
+              "type": "string",
+              "note": "共享 variantMeta 轴或旧别名：legacy overlay|inline|hero|sheet|twopane；轴 placement=popover|inline|sheet × invoke=both|key|button × state=hidden|open × view=list|twopane|hero。"
+            },
+            {
+              "name": "state.tasks",
+              "required": false,
+              "type": "Array<{ id, text, group, done }>",
+              "note": "唯一数据源，缺省 DEFAULT_TASKS；搜索字段为 text/group/状态/日期（workbenchSearchText）。不是注册的命令。"
+            },
+            {
+              "name": "entryId",
+              "required": true,
+              "type": "string",
+              "note": "workbenchSessions 的模块内键：{open, query, activeId, focus}；跨重渲染保留。"
+            }
+          ],
+          "current": {
+            "controlledProp": null,
+            "onChange": null,
+            "state": "workbenchSessions（entryId → { open, query, activeId, focus }，模块内 Map）",
+            "domRead": "root.dataset.dmpWbState · [data-dmp-wb-query] · [data-dmp-wb-result][aria-selected=true]",
+            "setter": "openWorkbench / closeWorkbench / filterWorkbench（内部）",
+            "note": "没有对外 onSelect/onChange；Enter 只定位任务行（aria-current），不执行命令。"
+          },
+          "implemented": [
+            "轴：placement popover|inline|sheet；invoke both|key|button（⌘K/Ctrl+K 或按钮）；state hidden|open（检查模式预览）；view list|twopane|hero。",
+            "输入即 filterWorkbench：text/group/状态/日期的小写 includes 筛选；count 更新；空结果有 noresult + 清除关键词按钮。",
+            "ArrowUp/ArrowDown 循环选择并更新 aria-selected + aria-activedescendant；Enter 调 locateWorkbenchTask：任务行 aria-current=true、滚到可见带（reduced-motion 用 auto），面板不关闭。",
+            "Esc 经外层 Studio dialog 的 cancel 捕获 closeWorkbench({restoreFocus:true})；关闭按钮也 restoreFocus；打开时让 query 获得焦点。",
+            "query / activeId / focus 存在 workbenchSessions，切换 placement 或进出检查后恢复；inspect 时非选中的面板被收起。",
+            "ARIA：role=dialog + aria-label；input role=combobox、aria-expanded、aria-controls、aria-activedescendant；列表 role=listbox/option + aria-selected。",
+            "320/375 打开面板无横向文档溢出（review4-toast-command 已覆盖）；view=twopane 显示预览面板。"
+          ],
+          "missing": [
+            "不是通用命令面板：只能筛 state.tasks 并定位一行任务；没有命令注册/执行、分组命令定义、最近使用、权限过滤、异步/promise。",
+            "role=dialog 是普通 div：没有 focus trap / inert，Tab 可以移出面板。",
+            "Esc 关闭只挂在 Studio 外层 dialog 的 cancel 捕获上；离开 Studio 复用时要自己补 Escape 监听。",
+            "没有对外 onSelect/onChange 回调或命令事件；Enter 只加 aria-current 并滚动，不关闭面板。",
+            "没有子串之外的模糊搜索/匹配高亮；view=hero/twopane 只是版式，不是权限或行为开关。"
+          ],
+          "acceptance": [
+            "DM2 v2.1.0 base=WEB-03 set=workbench.command@CP-02:sheet+key+open+twopane 可解析；WEB-03 有 3 个 slot，workbench.command 默认 overlay。",
+            "invoke=button：按钮可开；⌘K / Ctrl+K 不响应。invoke=key：按钮被忽略并播报，⌘K / Ctrl+K 可开。",
+            "输入 '周报' 只留匹配任务；空结果出现 noresult 且可清除；点清除后 query 为空、列表恢复、焦点回 query。",
+            "↑↓ 移动 aria-selected 与 aria-activedescendant；Enter 让对应任务行 aria-current=true 并滚到可见带，面板保持打开。",
+            "点关闭或 Esc：palette.hidden、aria-expanded=false、焦点回触发按钮；placement 切换或进出检查后 query/active/focus 保留。",
+            "320px / 375px 打开无横向溢出（review4-toast-command 已覆盖）。"
+          ]
         }
       },
       {

@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.9.0 — 2026-12-27
+
+- **Preference-first home → compare.** Home opens with the product claim 说不清喜欢什么样的设计？先看图选，再把选择交给 AI。 and a primary 先看图选 → to design-compare.html?pref=1. The pref view shows the same Morrow One / copy / palette in LAY-03 vs LAY-02 live, 我喜欢这个, 再看一组 (order swap only), and a named result with byte-exact undo. Committing only sets `layout` (or the one compared dimension), never infers palette/type/primary.
+- **In-place detail editing.** WEB-01 quick rail: real 露边 / 叠片 / 缩略 samples preserve current item; 只借这个组件 vs 沿用这套风格 use real component-cart / whole-card selection; 按住看原版 via pointer, Space/Enter or a tap fallback with zero scroll/focus loss; mobile hides technical slot codes.
+- **Human recap before copy.** My Menu shows 一句人话复述, folds 机器可读原文 in details, primary button 复制给 AI, and after copy explains where to paste (⌘V / Ctrl+V). DM1 self-contained fallback remains for sessions without Skill.
+- **Project-first implementation lookup.** CP-05 then CP-01/CP-02: component-lookup prints real inline symbols and files → project-adapted dependency with honest 参考 / 未安装 status → optional upstream URL, plus necessary params, missing interactions and acceptance actions. No reference link is reported as installed.
+- **Motion & continuity polish.** 200ms FLIP for 再看一组, 150ms soft mobile reveal, 200ms result entrance; quick-edit and hold-original cross-fade only changed blocks with height continuity; all respect reduced motion (0 WAAPI calls). 45 continuity checks, same-document/scroll/focus checks pass.
+- **Evidence.** review4-acceptance 337 pass / 0 fail / 3 intentional skips; review4-flow 522; review4-compare 127; review4-motion 168; review4 lookup 81; review3 201; DM2 59; Studio 94; design-check 0/0. Clean-context rebuild from the copied DM2 verified; 1440 WebM, side-by-side shots and cost-method report saved. No controlled token run was performed — cost doc states methodology only and promises no percentage.
+
 ## v3.8.0 — 2026-12-27
 
 - **WEB-01 original headphone narrative.** Replaced the app-icon-like disc/glyph with one layered original SVG: headband shadow, band, highlight, joint pins, far/near cups, cushion ring, mesh, seam, port. Hero is a full 3/4 silhouette; the three below cards are viewBox crops of the same object (ear-cup seal / charging port / headband arc) for 降噪 / 续航 / 轻量. Art backgrounds are neutral.

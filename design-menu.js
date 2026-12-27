@@ -97,6 +97,9 @@
   let restoredScrollY = 0;
   const studioInspectedByEntry = new Map();
   let studioRevealFrame = 0;
+  let quickOriginalHeld = false;
+  let quickOriginalSticky = false;
+  let quickOriginalPointerId = null;
 
   const tabs = $('#dm-theme-toggle');
   const searchInput = $('#dm-search');
@@ -154,8 +157,13 @@
   const selectedCompCount = $('#dm-comp-selected-count');
   const promptOutput = $('#dm-prompt-output');
   const promptCount = $('#dm-prompt-count');
+  const promptHuman = $('#dm-prompt-human');
+  const promptMachine = $('#dm-prompt-machine');
   const userNote = $('#dm-user-note');
   const copyStatus = $('#dm-copy-status');
+  const quickRail = $('#dm-quick');
+  const quickBody = $('#dm-quick-body');
+  const quickStatus = $('#dm-quick-status');
   const toast = $('#dm-toast');
   const toastText = $('#dm-toast-text');
   const toastUndo = $('#dm-toast-undo');
@@ -1605,6 +1613,20 @@
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || 'ease';
   }
 
+  // A quiet arrival for the prompt recap and its copied result. No layout
+  // movement beyond a token-sized rise, no loop, and nothing at all when the
+  // system asks for reduced motion.
+  function quietReveal(node, options = {}) {
+    if (!node || studioPrefersReducedMotion()) return null;
+    const style = getComputedStyle(document.documentElement);
+    const duration = Math.max(1, (parseFloat(style.getPropertyValue(options.duration || '--duration-standard')) || 200) * motionTimeScale());
+    const fromOpacity = typeof options.opacity === 'number' ? options.opacity : 0.55;
+    const keyframes = options.rise === false
+      ? [{ opacity: fromOpacity }, { opacity: 1 }]
+      : [{ opacity: fromOpacity, transform: 'translateY(var(--space-4))' }, { opacity: 1, transform: 'translateY(var(--space-0))' }];
+    return node.animate(keyframes, { duration, easing: cssEasing(options.easing || '--ease-enter') });
+  }
+
   function animateStudioOpen(trigger) {
     if (!detailDialog || studioPrefersReducedMotion()) return;
     const shell = detailDialog.querySelector('.dm-studio__shell');
@@ -1729,6 +1751,340 @@
       source.appendChild(el('p', 'ds-type-caption', `原创归纳 / 采样 · 置信度：${confidenceLabel(entry.confidence)}`));
     }
     shotsHost.appendChild(source);
+  }
+
+  // ── Quick detail rail: WEB-01 · below.carousel ────────────────────────
+  const QUICK_CAROUSEL_IDS = ['peek', 'stack', 'thumbs'];
+
+  function quickCarouselLabel(variantId) {
+    const family = familyOf('carousel');
+    const meta = family ? dm2VariantMeta(family, variantId) : null;
+    return meta && meta.label ? meta.label : variantId;
+  }
+
+  function quickPreviewCarousel() {
+    const root = previewHost && previewHost.querySelector('[data-dmp-carousel]');
+    if (!root) return null;
+    const id = root.dataset.dmpCarouselCurrent || '';
+    const itemIds = [];
+    for (const node of root.querySelectorAll('[data-dmp-carousel-item]')) {
+      const itemId = node.dataset.dmpCarouselItem;
+      if (itemId && !itemIds.includes(itemId)) itemIds.push(itemId);
+    }
+    const itemNode = id ? root.querySelector(`[data-dmp-carousel-item="${CSS.escape(id)}"]`) : null;
+    const titleNode = itemNode ? itemNode.querySelector('h3') : null;
+    return {
+      id,
+      index: itemIds.indexOf(id) + 1,
+      total: Number(root.dataset.dmpCarouselCount || itemIds.length || 0) || itemIds.length,
+      title: titleNode ? titleNode.textContent.trim() : '',
+    };
+  }
+
+  function quickCarouselMomentText(moment) {
+    if (!moment || !moment.index) return '';
+    return moment.title ? `第 ${moment.index} 张「${moment.title}」` : `第 ${moment.index} 张`;
+  }
+
+  function setQuickFeedback(message) {
+    if (quickStatus) quickStatus.textContent = message || '';
+    if (studioLive && message) studioLive.textContent = message;
+  }
+
+  function quickOriginalActive() {
+    return quickOriginalHeld || quickOriginalSticky;
+  }
+
+  function syncQuickOriginalUI() {
+    const active = quickOriginalActive();
+    for (const hold of $$('[data-dm-original-hold]')) hold.setAttribute('aria-pressed', String(active));
+    for (const toggle of $$('[data-dm-original-toggle]')) {
+      toggle.setAttribute('aria-pressed', String(quickOriginalSticky));
+      toggle.textContent = quickOriginalSticky ? '回到改动后' : '点一下看原版';
+    }
+    for (const state of $$('[data-dm-original-state]')) state.hidden = !active;
+  }
+
+  function syncQuickRail() {
+    if (!quickRail || quickRail.hidden || !quickBody || activeStudioEntry !== 'WEB-01') return;
+    const activeVariant = getDisplaySlotVariant('WEB-01', 'carousel', 'below.carousel');
+    for (const button of $$('[data-dm-quick-carousel]', quickBody)) {
+      button.setAttribute('aria-pressed', String(button.dataset.dmQuickCarousel === activeVariant));
+    }
+    const componentOn = isComponentPicked('WEB-01', 'carousel', 'below.carousel');
+    const pageOn = isSelected('WEB-01');
+    for (const button of $$('[data-dm-quick-scope]', quickBody)) {
+      const on = button.dataset.dmQuickScope === 'component' ? componentOn : pageOn;
+      button.setAttribute('aria-pressed', String(on));
+      if (button.dataset.dmQuickScope === 'component') button.textContent = on ? '✓ 只借这个组件' : '只借这个组件';
+      else button.textContent = on ? '✓ 沿用这套风格' : '沿用这套风格';
+    }
+    const hasOverride = quickHasLocalOverride();
+    const hint = quickBody.querySelector('#dm-quick-orig-hint');
+    for (const hold of $$('[data-dm-original-hold]')) hold.disabled = !hasOverride;
+    for (const toggle of $$('[data-dm-original-toggle]')) toggle.disabled = !hasOverride;
+    if (hint) hint.textContent = hasOverride
+      ? '按住按钮对照改动前的主风格；松开（或按 Esc）就回来。'
+      : '先用上面的三种小样改一处，再按住对照改动前的主风格。';
+    if (!hasOverride && quickOriginalActive()) {
+      quickOriginalHeld = false;
+      quickOriginalSticky = false;
+      if (previewHost && previewHost.dataset.dmOriginalView === 'true') renderQuickOriginalPreview(false);
+    }
+    syncQuickOriginalUI();
+  }
+
+  function quickCarouselAvailable() {
+    if (!window.DesignMenuDM2 || !window.DesignMenuDM2.listSlots) return true;
+    return window.DesignMenuDM2.listSlots('WEB-01', state.selection.layout, { menu: DATA })
+      .some((slot) => slot.id === 'below.carousel' && slot.family === 'carousel');
+  }
+
+  function renderQuickRail(entry) {
+    if (!quickRail || !quickBody) return;
+    const show = !!entry && entry.id === 'WEB-01' && quickCarouselAvailable();
+    quickRail.hidden = !show;
+    if (!show) {
+      quickBody.replaceChildren();
+      quickStatus.textContent = '';
+      return;
+    }
+    const family = familyOf('carousel');
+    if (!family || !window.DesignStudio || !window.DesignStudio.renderFamilyMarkup) {
+      quickRail.hidden = true;
+      return;
+    }
+    const samples = QUICK_CAROUSEL_IDS.map((id) => {
+      const meta = dm2VariantMeta(family, id);
+      const label = meta ? meta.label : id;
+      return `<button class="dm-quick__pick" type="button" data-dm-quick-carousel="${escHtml(id)}" aria-pressed="false">
+        <span class="dm-quick__sample" aria-hidden="true"><span class="dmp dm-quick__sample-page">${window.DesignStudio.renderFamilyMarkup(family, id)}</span></span>
+        <span class="dm-quick__picklabel">${escHtml(label)}</span>
+      </button>`;
+    }).join('');
+    quickBody.innerHTML = `
+      <div class="dm-quick__labelrow">
+        <span class="dm-quick__label" id="dm-quick-carousel-label">下面这张轮播</span>
+        <span class="dm-quick__code">${escHtml(entry.id)} · below.carousel · ${escHtml(family.atlas_id)}</span>
+      </div>
+      <div class="dm-quick__picks" role="group" aria-labelledby="dm-quick-carousel-label">${samples}</div>
+      <div class="dm-quick__scope">
+        <p class="ds-type-caption dm-quick__scope-hint">「只借这个组件」只把下面这张轮播带进菜单，不换整页风格；「沿用这套风格」才把整张卡设为主风格。</p>
+        <div class="dm-quick__scope-actions">
+          <button class="ds-btn ds-btn--secondary" type="button" data-dm-quick-scope="component" aria-pressed="false">只借这个组件</button>
+          <button class="ds-btn ds-btn--secondary" type="button" data-dm-quick-scope="page" aria-pressed="false">沿用这套风格</button>
+        </div>
+      </div>
+      <div class="dm-quick__original">
+        <div class="dm-quick__originalrow">
+          <button class="ds-btn ds-btn--secondary dm-quick__hold" type="button" id="dm-quick-original" data-dm-original-hold aria-pressed="false" disabled>按住看原版</button>
+          <button class="ds-btn ds-btn--ghost" type="button" id="dm-quick-original-toggle" data-dm-original-toggle aria-pressed="false" disabled>点一下看原版</button>
+        </div>
+        <p class="ds-type-caption dm-quick__orig-hint" id="dm-quick-orig-hint">先用上面的三种小样改一处，再按住对照改动前的主风格。</p>
+        <p class="ds-type-caption dm-quick__original-state" id="dm-quick-original-state" data-dm-original-state hidden>正在看原版 · 松开或按 Esc 回到当前</p>
+      </div>`;
+    const theme = window.DesignStudio.theme ? window.DesignStudio.theme(entry) : null;
+    for (const node of quickBody.querySelectorAll('.dm-quick__sample-page')) {
+      if (theme) {
+        for (const [key, themeKey] of Object.entries(INSPECT_COLOR_VARS)) {
+          if (theme[themeKey]) node.style.setProperty(`--dmp-${key}`, theme[themeKey]);
+        }
+      }
+      if (window.DesignStudio.applyThemeLayer) {
+        window.DesignStudio.applyThemeLayer(node, {
+          paletteEntry: state.selection.palette ? byId.get(state.selection.palette) : null,
+          typeEntry: state.selection.type ? byId.get(state.selection.type) : null,
+        });
+      }
+    }
+    quickStatus.textContent = '';
+    syncQuickRail();
+  }
+
+  function quickDefaultSlotVariant(entryId, familyId, slotId) {
+    const family = familyOf(familyId);
+    if (!family) return null;
+    let meta = null;
+    if (window.DesignMenuDM2 && window.DesignMenuDM2.listSlots) {
+      meta = window.DesignMenuDM2.listSlots(entryId, state.selection.layout, { menu: DATA }).find((slot) => slot.id === slotId) || null;
+    }
+    if (!meta) meta = entrySlotMeta(entryId, slotId);
+    const def = meta && meta.default && isKnownVariant(family, meta.default) ? meta.default : family.default_variant;
+    return isKnownVariant(family, def) ? def : family.default_variant;
+  }
+
+  function quickHasLocalOverride() {
+    if (!activeStudioEntry) return false;
+    const entry = byId.get(activeStudioEntry);
+    if (!entry) return false;
+    const slots = window.DesignMenuDM2 && window.DesignMenuDM2.listSlots
+      ? window.DesignMenuDM2.listSlots(activeStudioEntry, state.selection.layout, { menu: DATA })
+      : (entry.slots || []);
+    for (const slot of slots) {
+      const family = familyOf(slot.family);
+      if (!family) continue;
+      const effective = getSlotVariant(activeStudioEntry, slot.family, slot.id);
+      const def = slot.default && isKnownVariant(family, slot.default) ? slot.default : family.default_variant;
+      if (effective && effective !== def) return true;
+    }
+    return false;
+  }
+
+  function renderQuickOriginalPreview(on) {
+    if (!activeStudioEntry || !previewHost) return;
+    const entry = byId.get(activeStudioEntry);
+    if (!entry) return;
+    const top = studioViewport ? studioViewport.scrollTop : 0;
+    settlePreviewSwaps();
+    const node = buildStudioPreview(entry, !!on);
+    const oldRoot = previewHost.querySelector('.dmp');
+    let partial = false;
+    if (oldRoot && node && !studioPrefersReducedMotion()) {
+      const oldBlocks = new Map();
+      for (const block of oldRoot.querySelectorAll('[data-dmp-slot]')) oldBlocks.set(block.dataset.dmpSlot, block);
+      const nextBlocks = [...node.querySelectorAll('[data-dmp-slot]')];
+      // Same scene, same slots: only the blocks whose variant actually changed
+      // cross-fade. The page around them (and the viewport scroll) stays put.
+      if (oldBlocks.size && oldBlocks.size === nextBlocks.length && nextBlocks.every((block) => oldBlocks.has(block.dataset.dmpSlot))) {
+        for (const nextBlock of nextBlocks) {
+          const oldBlock = oldBlocks.get(nextBlock.dataset.dmpSlot);
+          if (oldBlock.dataset.dmpVariant === nextBlock.dataset.dmpVariant) continue;
+          const oldHeight = oldBlock.getBoundingClientRect().height;
+          oldBlock.replaceWith(nextBlock);
+          animatePreviewBlockSwap(oldBlock, nextBlock, oldHeight);
+        }
+        for (const [key, value] of Object.entries(node.dataset)) oldRoot.dataset[key] = value;
+        partial = true;
+      }
+    }
+    if (!partial) previewHost.replaceChildren(node);
+    if (on) previewHost.dataset.dmOriginalView = 'true';
+    else delete previewHost.dataset.dmOriginalView;
+    applyPreviewViewMode();
+    applyTuningToPreview();
+    if (activeStudioFamily) markStudioBlock(activeStudioFamily, false, activeStudioSlot);
+    if (on) previewHost.setAttribute('inert', '');
+    else previewHost.removeAttribute('inert');
+    if (studioViewport) studioViewport.scrollTop = top;
+  }
+
+  function startQuickOriginal(kind) {
+    if (!activeStudioEntry || !previewHost || !quickHasLocalOverride()) return;
+    if (kind === 'sticky') {
+      if (quickOriginalSticky) {
+        endQuickOriginal();
+        return;
+      }
+      quickOriginalSticky = true;
+    } else {
+      quickOriginalHeld = true;
+    }
+    if (previewHost.dataset.dmOriginalView !== 'true') renderQuickOriginalPreview(true);
+    syncQuickOriginalUI();
+    if (studioLive) studioLive.textContent = '正在看原版：改动前的主风格。松开（或按 Esc）回到当前。';
+  }
+
+  function releaseQuickOriginalHold() {
+    if (!quickOriginalHeld) return;
+    quickOriginalHeld = false;
+    if (!quickOriginalSticky) {
+      if (previewHost && previewHost.dataset.dmOriginalView === 'true') renderQuickOriginalPreview(false);
+      if (studioLive) studioLive.textContent = '已回到当前改动。';
+    }
+    syncQuickOriginalUI();
+  }
+
+  function endQuickOriginal(options = {}) {
+    if (!quickOriginalHeld && !quickOriginalSticky) return;
+    quickOriginalHeld = false;
+    quickOriginalSticky = false;
+    quickOriginalPointerId = null;
+    if (previewHost && previewHost.dataset.dmOriginalView === 'true') renderQuickOriginalPreview(false);
+    syncQuickOriginalUI();
+    if (studioLive && !options.silent) studioLive.textContent = '已回到当前改动。';
+  }
+
+  function toggleQuickOriginalSticky() {
+    if (!quickHasLocalOverride()) return;
+    if (quickOriginalSticky) {
+      quickOriginalSticky = false;
+      if (!quickOriginalHeld && previewHost && previewHost.dataset.dmOriginalView === 'true') renderQuickOriginalPreview(false);
+      syncQuickOriginalUI();
+      if (studioLive) studioLive.textContent = '已回到当前改动。';
+      return;
+    }
+    quickOriginalSticky = true;
+    if (!quickOriginalHeld && previewHost && previewHost.dataset.dmOriginalView !== 'true') renderQuickOriginalPreview(true);
+    syncQuickOriginalUI();
+    if (studioLive) studioLive.textContent = '正在看原版：改动前的主风格。再点一下或按 Esc 回到当前。';
+  }
+
+  function chooseQuickCarousel(variantId) {
+    if (activeStudioEntry !== 'WEB-01') return;
+    const family = familyOf('carousel');
+    if (!family || !isKnownVariant(family, variantId)) return;
+    if (quickOriginalActive()) endQuickOriginal({ silent: true });
+    const label = quickCarouselLabel(variantId);
+    const current = getDisplaySlotVariant(activeStudioEntry, 'carousel', 'below.carousel');
+    const before = quickPreviewCarousel();
+    if (current === variantId) {
+      setQuickFeedback(`下面轮播已经是「${label}」，${quickCarouselMomentText(before) || '当前项'}保持不变。`);
+      syncQuickRail();
+      return;
+    }
+    selectStudioBlock('carousel', { slot: 'below.carousel', silent: true, revealInspector: false });
+    setComponentVariant(activeStudioEntry, 'carousel', variantId, 'below.carousel');
+    const after = quickPreviewCarousel();
+    syncQuickRail();
+    setQuickFeedback(after && before && after.id && after.id === before.id
+      ? `已换为「${label}」；${quickCarouselMomentText(after)}保持不变。`
+      : `已换为「${label}」；${quickCarouselMomentText(after) || '当前项'}。`);
+  }
+
+  function chooseQuickScope(scope) {
+    if (activeStudioEntry !== 'WEB-01') return;
+    if (scope === 'component') {
+      const key = componentKey('WEB-01', 'carousel');
+      const inCart = state.componentCart.includes(key);
+      const stored = state.componentCartSlots[key] || null;
+      if (!inCart) {
+        if (state.componentCart.length >= MAX_COMPONENT_PICKS) {
+          setQuickFeedback(`组件最多点 ${MAX_COMPONENT_PICKS} 个，请先移除一个。`);
+          return;
+        }
+        toggleComponentPick('WEB-01', 'carousel', 'below.carousel');
+      } else if (stored !== 'below.carousel') {
+        if (stored) {
+          toggleComponentPick('WEB-01', 'carousel', 'below.carousel');
+        } else {
+          state.componentCartSlots[key] = 'below.carousel';
+          saveComponentState();
+          syncUi();
+        }
+      } else {
+        setQuickFeedback('已经只借了这个轮播组件，没有换整页风格。');
+        syncQuickRail();
+        return;
+      }
+      syncQuickRail();
+      if (isComponentPicked('WEB-01', 'carousel', 'below.carousel')) {
+        setQuickFeedback('已只借这个组件：轮播加进菜单，整页风格没有换。');
+      }
+      return;
+    }
+    if (isSelected('WEB-01')) {
+      setQuickFeedback('已经在沿用这套风格：整张卡是主风格，其他项继承。');
+      syncQuickRail();
+      return;
+    }
+    const previous = state.selection.primary;
+    addOrToggle('WEB-01');
+    syncQuickRail();
+    if (state.selection.primary === 'WEB-01') {
+      setQuickFeedback(previous && previous !== 'WEB-01'
+        ? '已把主风格换成「苹果居中舞台」：沿用这套风格，其他项继承。'
+        : '已沿用这套风格：整张卡设为主风格，其他项继承。');
+    }
   }
 
   function markStudioBlock(familyId, scroll, slotId) {
@@ -1883,12 +2239,15 @@
     };
   }
 
-  function buildStudioPreview(entry) {
-    return window.DesignStudio.renderPreview(
-      entry,
-      (familyId, slotId) => slotId ? getDisplaySlotVariant(entry.id, familyId, slotId) : getChosenVariant(entry.id, familyId),
-      sceneOptions(entry),
-    );
+  function buildStudioPreview(entry, ignoreOverrides = false) {
+    const pick = (familyId, slotId) => {
+      if (ignoreOverrides) {
+        if (slotId) return quickDefaultSlotVariant(entry.id, familyId, slotId) || (familyOf(familyId) && familyOf(familyId).default_variant) || null;
+        return (familyOf(familyId) && familyOf(familyId).default_variant) || getChosenVariant(entry.id, familyId);
+      }
+      return slotId ? getDisplaySlotVariant(entry.id, familyId, slotId) : getChosenVariant(entry.id, familyId);
+    };
+    return window.DesignStudio.renderPreview(entry, pick, sceneOptions(entry));
   }
 
   function applyPreviewViewMode() {
@@ -1897,9 +2256,85 @@
     if (studioInspectMode) neutralizePreviewFocus(previewHost);
   }
 
+  let previewSwapAnimations = [];
+
+  // Variant switches are a continuity move, not a reveal: the old block stays
+  // over the new one just long enough to cross-fade while the new block's own
+  // height eases into place. Everything outside that one block is untouched.
+  function settlePreviewSwaps() {
+    if (!previewHost) return;
+    for (const animation of previewSwapAnimations) {
+      try { animation.cancel(); } catch {}
+    }
+    previewSwapAnimations = [];
+    for (const layer of previewHost.querySelectorAll('.dm-preview-swap')) layer.remove();
+    for (const fresh of previewHost.querySelectorAll('[data-dm-swap-fresh]')) {
+      fresh.removeAttribute('data-dm-swap-fresh');
+      fresh.style.removeProperty('height');
+      fresh.style.removeProperty('overflow');
+    }
+  }
+
+  function animatePreviewBlockSwap(oldNode, freshNode, oldHeight) {
+    if (!previewHost || !oldNode || !freshNode || !freshNode.isConnected) return;
+    if (studioPrefersReducedMotion()) return;
+    const freshRect = freshNode.getBoundingClientRect();
+    const hostRect = previewHost.getBoundingClientRect();
+    const newHeight = freshRect.height;
+    if (!newHeight) return;
+    const duration = Math.max(1, (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--duration-instant')) || 100) * motionTimeScale());
+    const easing = cssEasing('--ease-standard');
+    // The old block becomes an inert picture of the previous variant. Strip its
+    // ids and data-dmp-* handles first so the live block stays the only one any
+    // locator or delegated handler can find while the picture fades out.
+    for (const node of [oldNode, ...oldNode.querySelectorAll('*')]) {
+      node.removeAttribute('id');
+      for (const attr of [...node.attributes]) {
+        if (!attr.name.startsWith('data-dmp-')) continue;
+        node.setAttribute(`data-dm-ghost-${attr.name.slice(9)}`, attr.value);
+        node.removeAttribute(attr.name);
+      }
+    }
+    const layer = document.createElement('div');
+    layer.className = 'dm-preview-swap';
+    layer.setAttribute('aria-hidden', 'true');
+    layer.inert = true;
+    layer.style.top = `${freshRect.top - hostRect.top}px`;
+    layer.style.height = `${oldHeight}px`;
+    layer.appendChild(oldNode);
+    previewHost.appendChild(layer);
+    const animations = [
+      freshNode.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing }),
+      layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration, easing }),
+    ];
+    if (Math.abs(oldHeight - newHeight) > 0.5) {
+      freshNode.setAttribute('data-dm-swap-fresh', '');
+      freshNode.style.height = `${oldHeight}px`;
+      freshNode.style.overflow = 'hidden';
+      animations.push(freshNode.animate([
+        { height: `${oldHeight}px` },
+        { height: `${newHeight}px` },
+      ], { duration, easing }));
+    }
+    previewSwapAnimations.push(...animations);
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      if (layer.isConnected) layer.remove();
+      if (freshNode.hasAttribute('data-dm-swap-fresh')) {
+        freshNode.removeAttribute('data-dm-swap-fresh');
+        freshNode.style.removeProperty('height');
+        freshNode.style.removeProperty('overflow');
+      }
+    };
+    Promise.allSettled(animations.map((animation) => animation.finished)).then(finish);
+  }
+
   function renderStudioPreview(entryId) {
     const entry = byId.get(entryId);
     if (!entry || !previewHost || !window.DesignStudio) return;
+    settlePreviewSwaps();
     const node = buildStudioPreview(entry);
     previewHost.replaceChildren(node);
     applyPreviewViewMode();
@@ -1911,12 +2346,15 @@
   function patchStudioBlock(entryId, familyId, slotId) {
     const entry = byId.get(entryId);
     if (!entry || !previewHost || !window.DesignStudio) return null;
+    settlePreviewSwaps();
     const old = previewHost.querySelector(`[data-dmp-family="${familyId}"]${slotId ? `[data-dmp-slot="${CSS.escape(slotId)}"]` : ''}`);
     if (!old) {
       renderStudioPreview(entryId);
       return null;
     }
-    const oldTop = old.getBoundingClientRect().top;
+    const oldRect = old.getBoundingClientRect();
+    const oldTop = oldRect.top;
+    const oldHeight = oldRect.height;
     const freshRoot = buildStudioPreview(entry);
     const fresh = freshRoot.querySelector(`[data-dmp-family="${familyId}"]${slotId ? `[data-dmp-slot="${CSS.escape(slotId)}"]` : ''}`);
     if (!fresh) {
@@ -1931,15 +2369,7 @@
       const delta = fresh.getBoundingClientRect().top - oldTop;
       if (delta) studioViewport.scrollTop += delta;
     }
-    if (!studioPrefersReducedMotion()) {
-      const style = getComputedStyle(document.documentElement);
-      const duration = (parseFloat(style.getPropertyValue('--duration-standard')) || 200) * motionTimeScale();
-      const easing = style.getPropertyValue('--ease-standard').trim() || 'ease';
-      fresh.animate([
-        { opacity: 0.45, transform: 'translateY(var(--space-4))' },
-        { opacity: 1, transform: 'translateY(var(--space-0))' },
-      ], { duration, easing });
-    }
+    animatePreviewBlockSwap(old, fresh, oldHeight);
     if (studioInspectMode) scheduleStudioReveal();
     return fresh;
   }
@@ -2114,6 +2544,13 @@
     const designFont = [...new Set([displayName, bodyName].filter(Boolean))].join(' / ') || '沿用页面字体';
     const radiusText = expandCssTokenText(family.design && family.design.radius);
     const densityText = expandCssTokenText(family.design && family.design.density);
+    const originalRow = entry.id === 'WEB-01' && quickCarouselAvailable()
+      ? `<div class="dm-insp__original">
+          <button class="ds-btn ds-btn--secondary dm-quick__hold" type="button" data-dm-original-hold aria-pressed="false" disabled>按住看原版</button>
+          <button class="ds-btn ds-btn--ghost" type="button" data-dm-original-toggle aria-pressed="false" disabled>点一下看原版</button>
+          <span class="ds-type-caption dm-quick__original-state" data-dm-original-state hidden>正在看原版 · 松开或按 Esc 回到当前</span>
+        </div>`
+      : '';
     studioInspector.dataset.dmComp = familyId;
     studioInspector.dataset.dmInspected = familyId;
     studioInspector.dataset.dmSlot = slotId;
@@ -2133,6 +2570,7 @@
         <p class="dm-comp__hint" data-dm-comp-hint>${escHtml(variant ? variant.hint : '')}</p>
         ${provenanceLine}
         ${slotReset}
+        ${originalRow}
         <div class="dm-comp__actions">
           <button class="ds-btn ds-btn--secondary dm-comp__add" type="button" data-dm-comp-add="${escHtml(familyId)}" aria-pressed="${String(isComponentPicked(entry.id, familyId, slotId || undefined))}">＋ 点菜组件</button>
           <span class="dm-comp__status"></span>
@@ -2198,6 +2636,7 @@
     if (studioPrefersReducedMotion()) {
       for (const button of $$('[data-dm-replay]', studioInspector)) button.disabled = true;
     }
+    if (originalRow) syncQuickOriginalUI();
   }
 
   // The slot id only applies to the family currently shown in the inspector.
@@ -2440,6 +2879,7 @@
       const count = pickedComponents().filter((item) => item.entry.id === activeStudioEntry).length;
       studioAddStatus.textContent = count ? `本卡已点菜 ${count} 个` : '';
     }
+    syncQuickRail();
   }
 
   function renderStudioComponentList(entryId) {
@@ -2448,6 +2888,13 @@
 
   function buildStudio(entry) {
     variantMoreOpen = false;
+    quickOriginalHeld = false;
+    quickOriginalSticky = false;
+    quickOriginalPointerId = null;
+    if (previewHost) {
+      previewHost.removeAttribute('inert');
+      delete previewHost.dataset.dmOriginalView;
+    }
     if (activeStudioEntry !== entry.id) {
       state.sceneBag = 0;
       state.sceneBought = false;
@@ -2507,6 +2954,7 @@
     updateStudioPickState();
     syncTuningUI();
     syncMotionUI();
+    renderQuickRail(entry);
     const inspectToggle = $('#dm-studio-inspect');
     if (inspectToggle) inspectToggle.setAttribute('aria-pressed', 'false');
     if (studioViewport) studioViewport.classList.remove('is-inspecting');
@@ -3414,8 +3862,93 @@
     return lines.join('\n');
   }
 
+  function humanVariantName(familyId, variantId, fallback) {
+    if (familyId === 'carousel' && variantId === 'thumbs') return '缩略导航';
+    return fallback;
+  }
+
+  // A plain-language recap of the current composition, shown before the
+  // folded machine text. It never invents a choice that is not in state.
+  function humanRecap() {
+    const ids = getSelectedIds();
+    const comps = pickedComponents();
+    if (!ids.length && !comps.length) return '还没有选任何设计。先回菜单看两张图，点一张喜欢的，再回来。';
+    const bits = [];
+    const primary = state.selection.primary ? byId.get(state.selection.primary) : null;
+    const layouts = state.selection.layout.map((id) => byId.get(id)).filter(Boolean);
+    const palette = state.selection.palette ? byId.get(state.selection.palette) : null;
+    const type = state.selection.type ? byId.get(state.selection.type) : null;
+    const refs = state.selection.reference.map((id) => byId.get(id)).filter(Boolean);
+
+    if (primary) bits.push(`用「${primary.name_zh}」做主风格`);
+    else if (comps.length) bits.push('只借组件，不选整张页面风格');
+    else bits.push('主风格还没选');
+
+    if (layouts.length) {
+      bits.push(layouts.length === 1
+        ? `版式用「${layouts[0].name_zh}」`
+        : `版式先用「${layouts[0].name_zh}」，再用「${layouts[1].name_zh}」`);
+    }
+    if (palette) bits.push(`配色用「${palette.name_zh}」`);
+    if (type) bits.push(`字体用「${type.name_zh}」`);
+    if (refs.length) bits.push(`参考书架带上 ${refs.length} 条方法：${refs.map((item) => `「${item.name_zh}」`).join('、')}`);
+
+    for (const item of activeSlotOverrides()) {
+      const owner = byId.get(item.entryId);
+      const slotName = owner ? slotLabel(owner, item.slot) : item.slot;
+      bits.push(`「${slotName}」改用「${humanVariantName(item.family, item.variant, item.label)}」`);
+    }
+
+    const pending = state.selection.primary ? comps.filter((item) => !componentBorrowTarget(item)) : [];
+    if (comps.length) {
+      for (const item of comps) {
+        const variantName = humanVariantName(item.family.id, item.variantId, item.variant ? item.variant.label : item.variantId);
+        let line = `借「${item.entry.name_zh}」的${item.family.name_zh}，用「${variantName}」`;
+        if (item.carryPalette) line += '，连来源配色一起';
+        if (state.selection.primary) {
+          const target = componentBorrowTarget(item);
+          if (target) line += `，放在「${slotLabel(byId.get(state.selection.primary), target)}」`;
+          else line += '，位置还没定';
+        }
+        bits.push(line);
+      }
+      if (pending.length) {
+        bits.push(`有 ${pending.length} 个组件位置待定（${pending.map((item) => item.family.name_zh).join('、')}），请先补选一个位置，不要让 AI 猜`);
+      }
+    }
+
+    const motionOverrides = activeSlotMotionOverrides();
+    if (motionOverrides.length) {
+      const owner = primary || layouts[0] || null;
+      for (const item of motionOverrides) {
+        const slotName = owner ? slotLabel(owner, item.slotId) : item.slotId;
+        bits.push(`「${slotName}」的「${item.trigger}」动效改用「${item.name}」`);
+      }
+    }
+
+    const tweaks = [];
+    if (state.tuning.density === 'compact') tweaks.push('密度紧凑');
+    if (state.tuning.scale === 'display') tweaks.push('字级放大');
+    else if (state.tuning.scale === 'compact') tweaks.push('字级缩小');
+    if (currentMotionLevel() === 'calm') tweaks.push('动效克制');
+    else if (currentMotionLevel() === 'expressive') tweaks.push('动效更生动');
+    if (tweaks.length) bits.push(`预览微调：${tweaks.join('、')}`);
+    else bits.push('密度、字级和动效强度保持默认');
+
+    const note = userNote && userNote.value ? userNote.value.trim() : '';
+    if (note) bits.push(`补充要求：${note.replace(/[。．.!！]+$/, '')}`);
+
+    return `${bits.join('。')}。其他项继承。`;
+  }
+
   function updatePrompt() {
     if (!promptOutput) return;
+    const humanText = humanRecap();
+    const humanChanged = !!promptHuman && promptHuman.textContent !== humanText;
+    if (promptHuman) promptHuman.textContent = humanText;
+    if (humanChanged && promptDialog && promptDialog.open && promptHuman && document.activeElement !== userNote) {
+      quietReveal(promptHuman, { opacity: 0.65 });
+    }
     const dm1Text = currentPrompt();
     let text = dm1Text;
     let note = '通用说明 DM1 · 给没装 Skill 的会话；完整规则随文自带。';
@@ -3450,6 +3983,8 @@
     lastPromptTrigger = trigger || null;
     renderMenuGroups();
     updatePrompt();
+    if (promptMachine) promptMachine.open = false;
+    if (copyStatus) copyStatus.textContent = '';
     if (!promptDialog.open) {
       promptDialog.showModal();
       document.body.classList.add('dm-modal-open');
@@ -3461,6 +3996,7 @@
           { opacity: 1, transform: 'translateY(var(--space-0))' },
         ], { duration: (parseFloat(style.getPropertyValue('--duration-standard')) || 200) * motionTimeScale(), easing: style.getPropertyValue('--ease-emphasized').trim() || 'ease' });
       }
+      if (promptHuman) quietReveal(promptHuman, { opacity: 0.65 });
     }
   }
 
@@ -3578,9 +4114,68 @@
         lastHoverMotionTarget = null;
       });
     }
+    if (quickBody) {
+      document.addEventListener('pointerdown', (event) => {
+        const button = event.target instanceof Element ? event.target.closest('[data-dm-original-hold]') : null;
+        if (!button || button.disabled) return;
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        quickOriginalPointerId = event.pointerId;
+        try { button.setPointerCapture(event.pointerId); } catch {}
+        startQuickOriginal('hold');
+      });
+      const releasePointer = (event) => {
+        if (quickOriginalPointerId === null) return;
+        if (event.pointerId !== undefined && event.pointerId !== quickOriginalPointerId) return;
+        const pointerId = quickOriginalPointerId;
+        quickOriginalPointerId = null;
+        const button = event.target instanceof Element ? event.target.closest('[data-dm-original-hold]') : null;
+        if (button) { try { button.releasePointerCapture(pointerId); } catch {} }
+        releaseQuickOriginalHold();
+      };
+      document.addEventListener('pointerup', releasePointer);
+      document.addEventListener('pointercancel', releasePointer);
+      document.addEventListener('lostpointercapture', () => {
+        if (quickOriginalPointerId === null) return;
+        quickOriginalPointerId = null;
+        releaseQuickOriginalHold();
+      }, true);
+      document.addEventListener('keydown', (event) => {
+        const button = event.target instanceof Element ? event.target.closest('[data-dm-original-hold]') : null;
+        if (!button || button.disabled) return;
+        if (event.key !== ' ' && event.key !== 'Enter' && event.key !== 'Spacebar') return;
+        event.preventDefault();
+        if (event.repeat) return;
+        startQuickOriginal('hold');
+      });
+      document.addEventListener('keyup', (event) => {
+        const button = event.target instanceof Element ? event.target.closest('[data-dm-original-hold]') : null;
+        if (!button) return;
+        if (event.key !== ' ' && event.key !== 'Enter' && event.key !== 'Spacebar') return;
+        event.preventDefault();
+        releaseQuickOriginalHold();
+      });
+    }
+    window.addEventListener('blur', () => {
+      if (quickOriginalActive()) endQuickOriginal({ silent: true });
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && quickOriginalActive()) {
+        event.preventDefault();
+        event.stopPropagation();
+        endQuickOriginal();
+      }
+    }, true);
     document.addEventListener('click', (event) => {
       const target = event.target instanceof Element ? event.target : null;
       if (!target) return;
+      const quickPick = target.closest('[data-dm-quick-carousel]');
+      if (quickPick) { chooseQuickCarousel(quickPick.dataset.dmQuickCarousel); return; }
+      const quickScope = target.closest('[data-dm-quick-scope]');
+      if (quickScope) { chooseQuickScope(quickScope.dataset.dmQuickScope); return; }
+      const quickToggle = target.closest('[data-dm-original-toggle]');
+      if (quickToggle) { toggleQuickOriginalSticky(); return; }
+      const quickHold = target.closest('[data-dm-original-hold]');
+      if (quickHold && event.detail === 0) { toggleQuickOriginalSticky(); return; }
       const studioMode = target.closest('[data-dm-studio-mode]');
       if (studioMode) {
         if (studioInspectMode) setStudioInspect(false);
@@ -3797,7 +4392,20 @@
       const text = promptOutput ? promptOutput.value : '';
       if (!text) return;
       const ok = await copyText(text);
-      if (copyStatus) copyStatus.textContent = ok ? '已复制 ✓' : '复制失败，请手动选择文本复制。';
+      if (ok) {
+        if (copyStatus) {
+          const what = promptFormat === 'dm2' ? 'DM2 短码' : 'DM1 通用说明（自带规则）';
+          copyStatus.textContent = `已复制 ${what}，共 ${text.length} 字符。到 AI 对话框的输入框里，按 ⌘V（Windows：Ctrl+V）粘贴。`;
+        }
+      } else {
+        if (copyStatus) copyStatus.textContent = '复制没有成功。已展开「机器可读原文」，请手动全选（⌘A / Ctrl+A）后复制。';
+        if (promptMachine) promptMachine.open = true;
+        if (promptOutput && typeof promptOutput.select === 'function') {
+          promptOutput.focus();
+          promptOutput.select();
+        }
+      }
+      if (copyStatus) quietReveal(copyStatus, { opacity: 0.5, rise: false });
     });
     const clearSelection = $('#dm-clear-selection');
     if (clearSelection) clearSelection.addEventListener('click', () => {
@@ -3859,6 +4467,10 @@
       if (!dialog) continue;
       dialog.addEventListener('cancel', (event) => {
         event.preventDefault();
+        if (dialog === detailDialog && quickOriginalActive()) {
+          endQuickOriginal();
+          return;
+        }
         requestCloseDialog(dialog);
       });
       dialog.addEventListener('close', () => {

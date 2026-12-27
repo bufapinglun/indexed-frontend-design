@@ -10,8 +10,9 @@
   <link rel="stylesheet" href="design-compare.css">
   <script>
     (() => {
-      const q = new URLSearchParams(location.search).get('theme');
-      document.documentElement.dataset.theme = q === 'ink' ? 'ink' : 'paper';
+      const search = new URLSearchParams(location.search);
+      document.documentElement.dataset.theme = search.get('theme') === 'ink' ? 'ink' : 'paper';
+      document.documentElement.dataset.compareMode = search.get('pref') === '1' ? 'pref' : 'tool';
     })();
   </script>
 </head>
@@ -28,6 +29,7 @@
         </div>
       </div>
       <div class="dc-header-actions">
+        <a class="ds-chip-link dc-pref-entry" id="dc-pref-entry" href="design-compare.html?pref=1">先看图选</a>
         <a class="ds-chip-link" href="design-menu.html">去设计菜单</a>
         <button class="ds-chip-link" type="button" id="dc-theme-toggle" aria-label="切换到墨夜主题">墨夜</button>
       </div>
@@ -35,7 +37,94 @@
   </header>
 
   <main id="main">
-    <section class="ds-section" aria-labelledby="dc-title">
+    <section class="dc-pref" id="dc-pref" aria-labelledby="dc-pref-title">
+      <div class="ds-container dc-pref__wrap">
+        <header class="dc-pref__head">
+          <p class="ds-type-overline">先看图选 · 不用懂设计</p>
+          <h1 class="ds-type-display dc-pref__title" id="dc-pref-title">说不清喜欢什么样的设计？<span class="dc-pref__title-turn">先看图选，再把选择交给 AI。</span></h1>
+          <p class="ds-type-lead dc-pref__lead">同一副 Morrow One，同一段文案，同一套配色。只换构图——你更想多看一眼哪一张？</p>
+          <p class="ds-type-body-sm dc-pref__subnote">你只需要选「版式」这一件事。配色、字体、主风格都不会被顺手猜。</p>
+        </header>
+
+        <div class="dc-pref__toolbar" data-order="ab">
+          <div class="dc-pref__anchors" id="dc-pref-anchorbar" role="group" aria-labelledby="dc-pref-anchor-label">
+            <span class="ds-type-label" id="dc-pref-anchor-label">看同一处</span>
+            <button class="dc-anchor" type="button" data-pref-anchor="top" aria-pressed="true">首屏</button>
+            <button class="dc-anchor" type="button" data-pref-anchor="buy" aria-pressed="false">购买区</button>
+          </div>
+          <p class="ds-type-caption dc-pref__order" id="dc-pref-order-note">左右顺序：A「居中产品页」在左，B「左文右物」在右。</p>
+          <button class="ds-btn ds-btn--secondary dc-pref__swap" type="button" id="dc-pref-swap" aria-label="再看一组：只交换左右位置，排除位置影响">再看一组</button>
+        </div>
+
+        <div class="dc-pref__mobilebar" id="dc-pref-mobilebar" data-order="ab">
+          <p class="ds-type-label" id="dc-pref-mobile-label">手机 · 原地看下一张</p>
+          <div class="dc-ab" role="group" aria-labelledby="dc-pref-mobile-label">
+            <button class="dc-ab__btn" type="button" data-pref-ab="a" aria-pressed="true"><span class="dc-ab__letter">A</span><span id="dc-pref-ab-a">居中产品页</span></button>
+            <button class="dc-ab__btn" type="button" data-pref-ab="b" aria-pressed="false"><span class="dc-ab__letter">B</span><span id="dc-pref-ab-b">左文右物</span></button>
+          </div>
+        </div>
+
+        <div class="dc-pref__grid" id="dc-pref-grid" data-order="ab" data-active="a">
+          <article class="ds-card dc-pref__cand" id="dc-pref-card-a" data-pref-cand="a" data-layout="LAY-03" aria-labelledby="dc-pref-name-a">
+            <header class="dc-pref__candhead">
+              <div class="dc-pref__ident">
+                <p class="ds-type-overline">方案 A · LAY-03</p>
+                <h2 class="ds-type-title dc-pref__name" id="dc-pref-name-a">居中产品页</h2>
+              </div>
+              <button class="ds-btn ds-btn--primary dc-pref__like" type="button" id="dc-pref-like-a" data-pref-like="a" aria-label="我喜欢这个：居中产品页（LAY-03）">我喜欢这个</button>
+            </header>
+            <div class="dc-pref__preview" id="dc-pref-preview-a"></div>
+            <p class="ds-type-caption dc-pref__candcap" id="dc-pref-cap-a">标题、产品居中，整块产品界面当主角。</p>
+          </article>
+
+          <article class="ds-card dc-pref__cand" id="dc-pref-card-b" data-pref-cand="b" data-layout="LAY-02" aria-labelledby="dc-pref-name-b">
+            <header class="dc-pref__candhead">
+              <div class="dc-pref__ident">
+                <p class="ds-type-overline">方案 B · LAY-02</p>
+                <h2 class="ds-type-title dc-pref__name" id="dc-pref-name-b">左文右物</h2>
+              </div>
+              <button class="ds-btn ds-btn--primary dc-pref__like" type="button" id="dc-pref-like-b" data-pref-like="b" aria-label="我喜欢这个：左文右物（LAY-02）">我喜欢这个</button>
+            </header>
+            <div class="dc-pref__preview" id="dc-pref-preview-b"></div>
+            <p class="ds-type-caption dc-pref__candcap" id="dc-pref-cap-b">左边讲价值，右边放产品；窄屏会按它自己的规则上下排。</p>
+          </article>
+        </div>
+
+        <div class="ds-alert ds-alert--warning dc-pref__nodiff" id="dc-pref-nodiff" role="status" hidden>
+          <div>
+            <p class="ds-alert__title">没有可比较的差异</p>
+            <p class="ds-alert__text">这两张在这套锁定参数下结果相同，所以没有生成两份一样的画面；「我喜欢这个」也先不能按。</p>
+          </div>
+        </div>
+
+        <div class="ds-alert ds-alert--warning dc-pref__storage" id="dc-pref-storage-note" role="status" hidden>
+          <div>
+            <p class="ds-alert__title">这个浏览器没有允许本地存储</p>
+            <p class="ds-alert__text">你仍然可以看图，但「我喜欢这个」不会假装记下来。</p>
+          </div>
+        </div>
+
+        <div class="ds-alert ds-alert--success dc-toast dc-pref__result" id="dc-pref-result" hidden>
+          <div class="dc-toast__main">
+            <p class="ds-alert__title" id="dc-pref-result-text"></p>
+            <p class="ds-alert__text" id="dc-pref-result-hint">只改你点的那一个维度；可以撤销，回到点选前的 design-menu-v1 原文。</p>
+          </div>
+          <div class="dc-toast__actions">
+            <button class="ds-btn ds-btn--secondary" type="button" id="dc-pref-undo">撤销</button>
+            <a class="ds-btn ds-btn--secondary" id="dc-pref-next" href="design-menu.html">继续改细节 →</a>
+          </div>
+        </div>
+
+        <section class="dc-notes dc-pref__notes" aria-labelledby="dc-pref-notes-title">
+          <h2 class="ds-type-title" id="dc-pref-notes-title">只记下你选的那一维</h2>
+          <p class="ds-type-body-sm">「我喜欢这个」只写入 <span class="ds-type-code">design-menu-v1</span> 的 <span class="ds-type-code">layout</span>；你原有的主风格、配色、字体与参考都原样保留，不会自动推断。</p>
+          <p class="ds-type-body-sm">「撤销」恢复点选之前的原文；之前没有记录，就把这个键移除。看候选、换顺序、对照都不写入任何东西。</p>
+          <p class="ds-type-body-sm"><a href="design-compare.html">想逐维对照？打开完整一维对照 →</a></p>
+        </section>
+      </div>
+    </section>
+
+    <section class="ds-section dc-tool" id="dc-tool" aria-labelledby="dc-title">
       <div class="ds-container dc-stack">
 
         <header class="dc-intro">
@@ -120,9 +209,25 @@
             <p class="ds-type-caption">只临时放大单个候选；不改 URL，也不写 design-menu-v1。</p>
           </div>
           <div class="ds-card ds-card--flat dc-state">
+            <p class="ds-type-overline">我喜欢这个</p>
+            <p class="ds-type-title-sm dc-state__value" id="dc-like-state">还没点过</p>
+            <p class="ds-type-caption">只有你明确点选，才写入所选的那一个维度；不推断配色、字体或主风格。可撤销。</p>
+          </div>
+          <div class="ds-card ds-card--flat dc-state">
             <p class="ds-type-overline">设计菜单已提交</p>
             <p class="ds-type-title-sm dc-state__value" id="dc-menu-state">正在读取…</p>
-            <p class="ds-type-caption">只从 design-menu-v1 读取；本页从不写入这个键。</p>
+            <p class="ds-type-caption">只读取 design-menu-v1。试一下与切换候选都不写；只有按「我喜欢这个」才写入所选的那一维。</p>
+          </div>
+        </div>
+
+        <div class="ds-alert ds-alert--success dc-toast" id="dc-commit-result" hidden>
+          <div class="dc-toast__main">
+            <p class="ds-alert__title" id="dc-commit-result-text"></p>
+            <p class="ds-alert__text" id="dc-commit-result-hint">只写入你选的这一个维度；其他选择原样保留。</p>
+          </div>
+          <div class="dc-toast__actions">
+            <button class="ds-btn ds-btn--secondary" type="button" id="dc-commit-undo">撤销</button>
+            <a class="ds-btn ds-btn--secondary" id="dc-commit-next" href="design-menu.html">继续改细节 →</a>
           </div>
         </div>
 
@@ -178,7 +283,10 @@
               <div class="dc-preview" id="dc-preview-a"></div>
               <footer class="dc-cand__foot">
                 <p class="ds-type-caption" id="dc-role-a">只变：—</p>
-                <button class="ds-btn ds-btn--secondary dc-try" type="button" data-try="a">试一下 A</button>
+                <div class="dc-cand__actions">
+                  <button class="ds-btn ds-btn--secondary dc-try" type="button" data-try="a">试一下 A</button>
+                  <button class="ds-btn ds-btn--primary dc-like" type="button" id="dc-like-a" data-like="a">我喜欢这个</button>
+                </div>
               </footer>
             </article>
 
@@ -194,7 +302,10 @@
               <div class="dc-preview" id="dc-preview-b"></div>
               <footer class="dc-cand__foot">
                 <p class="ds-type-caption" id="dc-role-b">只变：—</p>
-                <button class="ds-btn ds-btn--secondary dc-try" type="button" data-try="b">试一下 B</button>
+                <div class="dc-cand__actions">
+                  <button class="ds-btn ds-btn--secondary dc-try" type="button" data-try="b">试一下 B</button>
+                  <button class="ds-btn ds-btn--primary dc-like" type="button" id="dc-like-b" data-like="b">我喜欢这个</button>
+                </div>
               </footer>
             </article>
           </div>
@@ -211,6 +322,7 @@
 
         <div class="dc-notes" aria-labelledby="dc-notes-title">
           <h2 class="ds-type-title" id="dc-notes-title">边界与复用</h2>
+          <p class="ds-type-body-sm">想先不看维度？<a href="design-compare.html?pref=1">先看图选偏好 →</a>：同一副耳机、同一段文案和配色，只比较构图，并把你的选择明确记到设计菜单。</p>
           <p class="ds-type-body-sm">当前 <span class="ds-type-code">renderPreview</span> 的数据模型里，WEB-01 只有 <span class="ds-type-code">LAY-03</span> 与 <span class="ds-type-code">LAY-02</span> 两套真实可渲染的整页骨架。所以「版式」只提供这一对；不会把别的版式卡硬套到这份内容上，也不会改文案来凑差异。</p>
           <p class="ds-type-body-sm">这是一件可复用的工具：URL 参数 <span class="ds-type-code">?dim=palette&amp;a=PAL-01&amp;b=PAL-03</span>、<span class="ds-type-code">?dim=type&amp;a=TYP-01&amp;b=TYP-04</span>、<span class="ds-type-code">?dim=layout&amp;a=LAY-03&amp;b=LAY-02</span>，以及 <span class="ds-type-code">?dim=slot&amp;slot=hero.buy&amp;a=pill&amp;b=outline</span> 都能直接打开同一对照。加上 <span class="ds-type-code">&amp;anchor=details</span> 可以指定同一个滚动锚点。</p>
           <p class="ds-type-body-sm">本页不比较动效：静态同屏看不出时长、缓动和触发，拿静帧冒充动效证据会误导。需要动效对照时应另起一个能播放、能重播的播放器，而不是复用这个画面对照。</p>
@@ -223,7 +335,7 @@
 
   <footer class="ds-footer">
     <div class="ds-container">
-      <p class="ds-type-caption">一维对照 · 数据来自 design-menu.data.js（WEB-01、PAL/TYP/LAY 与 component_system）；选择不落盘：本页不调用 localStorage.setItem。</p>
+      <p class="ds-type-caption">一维对照 · 数据来自 design-menu.data.js（WEB-01、PAL/TYP/LAY 与 component_system）；试一下与换候选不写存储；只有按「我喜欢这个」才写入 design-menu-v1 的那一个维度，可撤销。</p>
     </div>
   </footer>
 
